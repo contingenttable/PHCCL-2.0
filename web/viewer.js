@@ -98,6 +98,25 @@ function upcomingCard(f,k){
  </div>`;
 }
 
+/* Quick match / any match that has been created but no ball bowled yet — shown as an upcoming card. */
+function quickUpcomingCard({id,snap:s},k){
+ const tn=s.tournament||'Friendly';
+ return `<div class="vcard vup-card stg" style="--i:${k}">
+  <div class="lc-top">
+   <span class="chip">${icon('zap','vup-ic-sm')}UPCOMING</span>
+   <small>${esc(tn)}${s.venue?` · ${esc(s.venue)}`:''}${s.overs?` · ${s.overs} ov`:''}</small>
+  </div>
+  <div class="vup-vs">
+   <div class="vup-team">${avatar(s.teamA,'sm')}<b>${esc(s.teamA)}</b></div>
+   <span class="vup-sep"><em>VS</em></span>
+   <div class="vup-team vup-away">${avatar(s.teamB,'sm')}<b>${esc(s.teamB)}</b></div>
+  </div>
+  <div class="vup-meta">
+   ${icon('clock','vup-ic')}<span>Waiting to start</span>
+  </div>
+ </div>`;
+}
+
 
 function liveCard({id,snap:s}){
  const i=curInn(s),sig=`${i?.runs}/${i?.wickets}/${i?.balls}`;
@@ -120,10 +139,21 @@ export function live(){
  let body;
  if(loading())body=`<div class="lgrid">${skel(2)}</div>`;
  else if(lv.length)body=`<div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
- else body=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.${up.length?` ${up.length} match${up.length>1?'es':''} coming up.`:''}</p></div>`;
+ else body=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.${(up.length+fixtures.length)?` ${up.length+fixtures.length} match${(up.length+fixtures.length)>1?'es':''} coming up.`:''}</p></div>`;
 
- const upcomingSection=fixtures.length
-  ?`<div class="vsect"><h2>Upcoming fixtures</h2></div><div class="vup-grid stg">${fixtures.map(upcomingCard).join('')}</div>`
+ // Merge fixture-based upcoming + quick-match upcoming into one section.
+ // Fixtures first (tournament context), then quick/unstarted matches.
+ // De-duplicate: if a fixture already has a matchId that appears in `up`, skip the quick card.
+ const fixtureMatchIds=new Set(S.db.fixtures.map(f=>f.matchId).filter(Boolean));
+ const quickUp=up.filter(x=>!fixtureMatchIds.has(x.id));
+ const totalUp=fixtures.length+quickUp.length;
+
+ const upcomingSection=totalUp
+  ?`<div class="vsect"><h2>Upcoming matches</h2></div>
+    <div class="vup-grid">${
+      fixtures.map((f,k)=>upcomingCard(f,k)).join('')+
+      quickUp.map((x,k)=>quickUpcomingCard(x,fixtures.length+k)).join('')
+    }</div>`
   :'';
 
  return vhead('Live scores',lv.length?'Happening now':'Live scores',lv.length?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`:'Follow every ball as it happens')+banner()+body
