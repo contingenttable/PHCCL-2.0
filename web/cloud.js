@@ -21,7 +21,7 @@ export function putCloud({url,key}){url=url.trim().replace(/\/+$/,'');key=key.tr
 let S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:''};
 const store=r=>{try{return r?localStorage:sessionStorage}catch{return null}};
 const persistSession=()=>{try{for(const r of[true,false])store(r)?.removeItem(SESSION);if(S_.token)store(S_.remember)?.setItem(SESSION,JSON.stringify(S_))}catch{}};
-export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={...v,remember:r};return true}}catch{}}return false}
+export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',...v,remember:r};return true}}catch{}}return false}
 export const loggedIn=()=>!!S_.token;
 export const loginUser=()=>shortName(S_.user);
 export const myRoleCached=()=>S_.role||'';
@@ -44,6 +44,16 @@ async function api(path,opts={}){if(opts.authenticated){if(!S_.token)throw Error
 export async function login(who,password,remember=false){const email=toEmail(who);const u=adopt(await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}}),email,remember);await loadRole();return u}
 /* role: 'admin' | 'scorer' | 'none'. Comes from the database (RLS-enforced), the UI only reflects it. */
 export async function loadRole(){try{const r=await api('/rest/v1/rpc/phccl_my_role',{method:'POST',authenticated:true,body:{}});S_.role=typeof r==='string'?r.replace(/"/g,''):'';persistSession()}catch{S_.role=S_.role||''}return S_.role}
+/* Password grant sometimes omits user.id on restore; Go live / league sync need it. */
+export async function ensureAuthUser(){
+ if(!S_.token)return null;
+ await fresh();
+ if(!S_.userId){
+  try{const u=await api('/auth/v1/user',{authenticated:true});S_.userId=u.id||S_.userId;S_.user=u.email||S_.user;persistSession()}catch{return S_.userId||null}
+ }
+ if(!S_.role)await loadRole();
+ return S_.userId||null;
+}
 export const grantScorer=(email,role='scorer')=>api('/rest/v1/rpc/phccl_grant_scorer',{method:'POST',authenticated:true,body:{p_email:toEmail(email),p_role:role}});
 export const revokeScorer=email=>api('/rest/v1/rpc/phccl_revoke_scorer',{method:'POST',authenticated:true,body:{p_email:toEmail(email)}});
 export const listScorers=()=>api('/rest/v1/rpc/phccl_list_scorers',{method:'POST',authenticated:true,body:{}});
@@ -54,7 +64,7 @@ export function logout(){S_={token:null,refresh:null,exp:0,user:null,userId:null
 export async function publish(m,db,project){
  if(!m)throw Error('Match required');
  if(!/^[0-9a-f-]{36}$/i.test(m.id))throw Error('Match identifier incompatible with online publishing');
- if(!S_.userId)throw Error('Scorer sign-in required');
+ if(!await ensureAuthUser())throw Error('Scorer sign-in required');
  // Only the public snapshot is uploaded: no internal ids, tokens or audit data.
  return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
   body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}});
@@ -91,11 +101,41 @@ export function buildScheduleSnapshot(db){
 }
 
 export async function publishSchedule(db){
- if(!cloudReady()||!loggedIn()||!S_.userId)return; // scorer must be signed in
+ if(!cloudReady()||!loggedIn())return;
+ const uid=await ensureAuthUser();if(!uid)return;
  const snap=buildScheduleSnapshot(db);
  return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,
   headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
-  body:{id:SCHEDULE_ID,owner_id:S_.userId,published:true,score_snapshot:snap,updated_at:snap.updatedAt}});
+  body:{id:SCHEDULE_ID,owner_id:uid,published:true,score_snapshot:snap,updated_at:snap.updatedAt}});
+}
+
+/* ---- Private league backup (teams, players, matches — not public) -------- */
+const hint404=err=>{
+ const m=String(err?.message||err||'');
+ if(/schema cache|does not exist|Could not find the table|PGRST205|404/i.test(m))
+  return Error('League table missing — run supabase/migrations/004_league_sync.sql in the SQL Editor');
+ return err instanceof Error?err:Error(m);
+};
+export async function pullLeague(){
+ if(!cloudReady()||!loggedIn())return null;
+ const uid=await ensureAuthUser();if(!uid)return null;
+ try{
+  const rows=await api(`/rest/v1/phccl_league_state?select=payload,updated_at&user_id=eq.${encodeURIComponent(uid)}`,{authenticated:true});
+  const row=Array.isArray(rows)?rows[0]:null;
+  if(!row||!row.payload||typeof row.payload!=='object')return null;
+  return {payload:row.payload,updatedAt:row.updated_at||row.payload.updatedAt||''};
+ }catch(err){throw hint404(err)}
+}
+export async function pushLeague(db){
+ if(!cloudReady()||!loggedIn())return {skipped:true};
+ const uid=await ensureAuthUser();if(!uid)return {skipped:true};
+ const updated_at=db.updatedAt||new Date().toISOString();
+ try{
+  await api('/rest/v1/phccl_league_state?on_conflict=user_id',{method:'POST',authenticated:true,
+   headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+   body:{user_id:uid,payload:db,updated_at}});
+  return {ok:true,at:updated_at};
+ }catch(err){throw hint404(err)}
 }
 
 export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_snapshot,updated_at&id=eq.${SCHEDULE_ID}&published=eq.true`).then(rows=>{

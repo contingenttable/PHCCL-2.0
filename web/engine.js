@@ -1,6 +1,6 @@
 /* local: deterministic cricket scoring projections. No network or DOM dependencies. */
 export const uid=()=>globalThis.crypto?.randomUUID?.() || 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-export const blank=()=>({version:2,players:[],teams:[],tournaments:[],fixtures:[],matches:[],audit:[]});
+export const blank=()=>({version:2,updatedAt:'',players:[],teams:[],tournaments:[],fixtures:[],matches:[],audit:[]});
 export const emptyInnings=(batting,bowling)=>({id:uid(),batting,bowling,events:[],striker:'',nonStriker:'',bowler:'',status:'live',target:null});
 export const normalized=s=>(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');let p=db.players.find(x=>normalized(x.name)===normalized(n));if(!p){p={id:uid(),name:n};db.players.push(p)}return p.id}

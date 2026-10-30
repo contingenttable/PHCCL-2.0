@@ -1,6 +1,6 @@
 /* local app shell: router, theme, event delegation, scoring flows. */
 import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings} from './engine.js';
-import {S,load,persist,name,teamById,matchById,current,hooks} from './state.js';
+import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty} from './state.js';
 import {$,esc,icon,avatar,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
@@ -8,7 +8,7 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
@@ -130,9 +130,31 @@ function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady())return;clearTi
 hooks.persist.push(scheduleBroadcast);
 // Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
-let schedTimer=0;
+let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
-addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{})});
+hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
+ leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(route().page==='settings')render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(route().page==='settings')render()}),1200)});
+addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
+
+const stamp=iso=>Date.parse(iso)||0;
+async function hydrateLeague({announce=false}={}){
+ if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};return}
+ clearTimeout(leagueTimer);
+ try{
+  await ensureAuthUser();
+  S.league={state:'syncing',at:Date.now(),err:''};
+  const remote=await pullLeague();
+  if(remote&&(leagueEmpty(S.db)||stamp(remote.updatedAt)>stamp(S.db.updatedAt)+2000)){
+   skipCloud=true;
+   S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
+   S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
+   S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from Supabase','ok');render();return;
+  }
+  if(!leagueEmpty(S.db))await pushLeague(S.db);
+  S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}
+ }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
+ if(route().page==='settings')render();
+}
 
 /* ---------- scoring helpers ---------- */
 const bpOf=m=>m.rules.ballsPerOver||6;
@@ -344,12 +366,12 @@ document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='s
 document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}});
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const d=Object.fromEntries(new FormData(f)),kind=f.dataset.form;
  try{
-  if(kind==='cloud'){putCloud({url:d.url,key:d.key});S.pub.rows=null;notice('Cloud connection saved','ok');render()}
+  if(kind==='cloud'){putCloud({url:d.url,key:d.key});S.pub.rows=null;notice('Cloud connection saved','ok');render();hydrateLeague({announce:true})}
   else if(['signin','sendcode','verify','pin','setpin'].includes(kind)){
    const btn=e.submitter;if(btn){const r=btn.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};btn.disabled=true}
    try{const label=await gateSubmit(kind,d);
     if(!label){notice('Code sent — check your email','ok');render();return}
-    notice('Welcome, scorer','ok');FX.burst({big:true});const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home'}
+    notice('Welcome, scorer','ok');FX.burst({big:true});const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home';hydrateLeague({announce:true})}
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
 async function restore(input){const f=input.files?.[0];if(!f)return;if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
@@ -370,5 +392,5 @@ async function pinTry(){
 document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-FX.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();
+FX.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
