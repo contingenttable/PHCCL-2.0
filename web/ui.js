@@ -1,0 +1,50 @@
+/* Reusable view components (return HTML strings; every dynamic value is escaped). */
+import {esc,icon,avatar,oversStr,fx} from './util.js';
+import {S,name} from './state.js';
+import {project} from './engine.js';
+import {outcome,resultText,chase} from './insights.js';
+import {ballFace} from './snapshot.js';
+
+export const tabs=(items,active,act)=>`<div class="seg" role="tablist">${items.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" class="${k===active?'on':''}" data-act="${act}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+export const tile=(l,v,s='')=>`<div class="tile"><span class="tl">${esc(l)}</span><b class="tv">${esc(v)}</b>${s?`<small>${esc(s)}</small>`:''}</div>`;
+export const head=(title,{back='',actions='',sub='',eyebrow=''}={})=>`<div class="phead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div class="pt">${eyebrow?`<span class="eyebrow">${esc(eyebrow)}</span>`:''}<h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><div class="pactions">${actions}</div></div>`;
+export const empty=(title,msg,cta='')=>`<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>${esc(title)}</h3><p class="muted">${esc(msg)}</p>${cta?`<div class="row c">${cta}</div>`:''}</div>`;
+export const tbl=(heads,rows,cls='')=>`<div class="tscroll"><table class="tbl ${cls}"><thead><tr>${heads.map((h,i)=>`<th${i?' class="n"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+export const pl=id=>`<a class="pl" href="#/player/${esc(id)}">${esc(name(id))}</a>`;
+export const tl=id=>`<a class="pl" href="#/team/${esc(id)}">${esc(name(id))}</a>`;
+export const formChips=f=>`<span class="form">${f.map(r=>`<i class="fc ${r}" title="${r==='W'?'Won':r==='L'?'Lost':'Tied'}">${r}</i>`).join('')||'<small class="muted">No results yet</small>'}</span>`;
+
+export function dismissal(kind,{bowlerId,fielderId,assistId}={}){
+ const f=fielderId?name(fielderId):'',b=bowlerId?name(bowlerId):'';
+ switch(kind){case'bowled':return `b ${b}`;case'caught':return f&&f===b?`c & b ${b}`:`c ${f} b ${b}`;case'lbw':return `lbw b ${b}`;case'stumped':return `st ${f} b ${b}`;
+  case'run_out':return `run out (${f}${assistId?'/'+name(assistId):''})`;case'hit_wicket':return `hit wicket b ${b}`;case'retired_out':return 'retired out';default:return String(kind||'')}
+}
+export function ballChip(e){
+ const f=ballFace({bat:e.bat,wide:e.wide,noBall:e.noBall,bye:e.bye,legBye:e.legBye,wicket:e.wicket});
+ return `<span class="ball ${f.c}"><i>${esc(f.t)}</i></span>`;
+}
+const BK=['bowled','caught','lbw','stumped','hit_wicket'];
+export function ballText(e){
+ const b=name(e.bowlerId),s=name(e.strikerId),n=(x,w)=>`${x} ${w}${x===1?'':'s'}`;let d;
+ if(e.wicket){const w=e.wicket;d=`OUT! ${name(w.playerId)} ${dismissal(w.kind,{bowlerId:BK.includes(w.kind)?e.bowlerId:null,fielderId:w.fielderId,assistId:w.assistId})}`}
+ else if(e.wide)d=e.wide>1?`wide, ${n(e.wide-1,'extra run')}`:'wide';
+ else if(e.noBall)d=`no ball${e.bat?`, ${n(e.bat,'run')} off the bat`:''}${e.bye?`, ${n(e.bye,'bye')}`:''}${e.legBye?`, ${n(e.legBye,'leg bye')}`:''}`;
+ else if(e.bye)d=n(e.bye,'bye');else if(e.legBye)d=n(e.legBye,'leg bye');
+ else if(e.bat===6)d='SIX!';else if(e.bat===4)d='FOUR!';else if(e.bat>0)d=n(e.bat,'run');else d='no run';
+ return `${b} to ${s}, ${d}${e.comment?` — ${e.comment}`:''}`;
+}
+export function inningsLine(m,inn){const p=project(inn,m.rules);return {team:inn.batting,runs:p.runs,wkts:p.wickets,overs:p.overs,p}}
+
+export function matchCard(m){
+ const live=m.status!=='completed',o=outcome(m),t=S.db.tournaments.find(x=>x.id===m.tournamentId),started=m.innings.some(i=>i.events.some(e=>e.type==='ball'));
+ const last=m.innings.at(-1),rows=[m.teamA,m.teamB].map(tid=>{const inn=m.innings.find(i=>i.batting===tid),p=inn&&inn.events.some(e=>e.type==='ball')?project(inn,m.rules):null,cur=live&&last?.batting===tid;
+  return `<div class="mc-row${o&&o.winner===tid?' win':''}${cur?' cur':''}"><span class="mc-team">${avatar(name(tid),'sm')}<b>${esc(name(tid))}</b></span><span class="mc-sc">${p?`<b>${p.runs}/${p.wickets}</b> <small>(${p.overs})</small>`:`<small>${inn?'Yet to bat':'Yet to bat'}</small>`}</span></div>`}).join('');
+ let foot='';if(o)foot=`<span class="res">${esc(resultText(m,name))}</span>`;
+ else if(last?.target){const c=chase(m,last);foot=`<span class="res">${esc(name(last.batting))} need ${c.need} from ${c.left} balls</span>`}
+ else foot=`<span class="res">${started?esc(name(last.batting))+' batting':'Match not started'}</span>`;
+ return `<a class="mc card" href="#/match/${esc(m.id)}"><div class="mc-top"><span class="chip ${live?'live':'done'}">${live?(started?'LIVE':'UPCOMING'):'RESULT'}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}<div class="mc-foot">${foot}${icon('next','chev')}</div></a>`;
+}
+export function shareText(m){
+ const parts=m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const p=project(i,m.rules);return `${name(i.batting)} ${p.runs}/${p.wickets} (${p.overs})`});
+ const o=outcome(m);return `🏏 ${name(m.teamA)} vs ${name(m.teamB)}\n${parts.join('\n')}\n${o?resultText(m,name):m.status==='completed'?'Completed':'LIVE'}\nScored on PHCCL 2.0`;
+}

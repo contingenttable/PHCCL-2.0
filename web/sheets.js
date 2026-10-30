@@ -1,0 +1,104 @@
+/* Bottom sheets / dialogs: player picker, wicket, extras, forms, confirm, search. All promise-based. */
+import {esc,icon,avatar} from './util.js';
+import {S,name} from './state.js';
+
+export function openSheet(title,html,{cls=''}={}){
+ const root=document.getElementById('sheetRoot'),prev=document.activeElement,wrap=document.createElement('div');
+ wrap.className='sheet-wrap';
+ wrap.innerHTML=`<div class="sheet-bg" data-close></div><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab" aria-hidden="true"></div><header class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">${icon('x')}</button></header><div class="sheet-body">${html}</div></section>`;
+ root.appendChild(wrap);document.body.classList.add('no-scroll');
+ let resolve;const done=new Promise(r=>resolve=r);let closed=false;
+ const key=e=>{if(e.key==='Escape'&&wrap===root.lastElementChild)close(null)};
+ const close=(v=null)=>{if(closed)return;closed=true;document.removeEventListener('keydown',key);wrap.classList.remove('in');wrap.classList.add('out');
+  setTimeout(()=>{wrap.remove();if(!root.children.length)document.body.classList.remove('no-scroll');try{prev?.focus?.()}catch{}},170);resolve(v)};
+ document.addEventListener('keydown',key);
+ wrap.addEventListener('click',e=>{if(e.target.closest('[data-close]'))close(null)});
+ requestAnimationFrame(()=>{wrap.classList.add('in');(wrap.querySelector('[data-autofocus]')||wrap.querySelector('.sheet-body button, .sheet-body select'))?.focus({preventScroll:true})});
+ return {el:wrap,body:wrap.querySelector('.sheet-body'),close,done};
+}
+export const closeAllSheets=()=>document.querySelectorAll('#sheetRoot .sheet-wrap [data-close]').forEach(b=>b.closest('.sheet-wrap')&&b.click());
+
+export function confirmSheet(title,msg,{ok='Confirm',danger=false}={}){
+ const s=openSheet(title,`<p class="muted">${esc(msg)}</p><div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'danger':'primary'}" data-ok>${esc(ok)}</button></div>`,{cls:'sm'});
+ s.body.querySelector('[data-ok]').onclick=()=>s.close(true);return s.done.then(v=>!!v);
+}
+
+export function formSheet(title,fields,{submit='Save',danger=false,note=''}={}){
+ const f=fields.map(x=>{const id='f_'+x.name,req=x.required?' required':'';
+  if(x.type==='select')return `<label for="${id}">${esc(x.label)}</label><select id="${id}" name="${x.name}"${req}>${x.options.map(([v,l])=>`<option value="${esc(v)}"${String(v)===String(x.value??'')?' selected':''}>${esc(l)}</option>`).join('')}</select>`;
+  if(x.type==='checks')return `<fieldset><legend>${esc(x.label)}</legend><div class="checks">${x.options.map(([v,l])=>`<label class="chk"><input type="checkbox" name="${x.name}" value="${esc(v)}"${(x.value||[]).includes(v)?' checked':''}><span>${esc(l)}</span></label>`).join('')||'<p class="muted">Nothing to choose yet.</p>'}</div></fieldset>`;
+  if(x.type==='textarea')return `<label for="${id}">${esc(x.label)}</label><textarea id="${id}" name="${x.name}" rows="${x.rows||5}" placeholder="${esc(x.placeholder||'')}"${req}>${esc(x.value||'')}</textarea>`;
+  return `<label for="${id}">${esc(x.label)}</label><input id="${id}" name="${x.name}" type="${x.type||'text'}" value="${esc(x.value??'')}" placeholder="${esc(x.placeholder||'')}"${x.min!=null?` min="${x.min}"`:''}${x.max!=null?` max="${x.max}"`:''}${x.maxlength?` maxlength="${x.maxlength}"`:' maxlength="120"'} autocomplete="off"${x.inputmode?` inputmode="${x.inputmode}"`:''}${req}>`}).join('');
+ const s=openSheet(title,`<form class="form">${f}${note?`<p class="mini">${esc(note)}</p>`:''}<div class="sheet-actions"><button type="button" class="btn" data-close>Cancel</button><button class="btn ${danger?'danger':'primary'}" type="submit">${esc(submit)}</button></div></form>`);
+ const first=s.body.querySelector('input,textarea');if(first&&matchMedia('(pointer:fine)').matches)first.focus();
+ s.body.querySelector('form').onsubmit=e=>{e.preventDefault();const out={};for(const x of fields){if(x.type==='checks')out[x.name]=[...s.body.querySelectorAll(`[name="${x.name}"]:checked`)].map(i=>i.value);else out[x.name]=s.body.querySelector(`[name="${x.name}"]`).value.trim()}s.close(out)};
+ return s.done;
+}
+
+/* Choose an existing player or type a brand-new one. candidates: [{id,sub,disabled,note}] */
+export function pickPlayer(title,candidates,{allowNew=true,hint=''}={}){
+ const list=candidates.map(c=>`<button class="pick" data-id="${esc(c.id)}"${c.disabled?' disabled':''}>${avatar(name(c.id),'sm')}<span><b>${esc(name(c.id))}</b><small>${esc(c.disabled?(c.note||'Unavailable'):(c.sub||''))}</small></span>${icon('next','chev')}</button>`).join('')||'<p class="muted empty">No players left in this squad — add a new one below.</p>';
+ const s=openSheet(title,`${hint?`<p class="mini">${esc(hint)}</p>`:''}<div class="picklist">${list}</div>${allowNew?`<form class="newp"><label for="np">Not listed? Add a new player</label><div class="inline"><input id="np" placeholder="Full name" maxlength="80" autocomplete="off"><button class="btn primary" type="submit">${icon('plus')}Add</button></div></form>`:''}`);
+ s.body.addEventListener('click',e=>{const b=e.target.closest('.pick');if(b&&!b.disabled)s.close({id:b.dataset.id})});
+ const f=s.body.querySelector('.newp');if(f)f.onsubmit=e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v)s.close({newName:v})};
+ return s.done;
+}
+
+const KINDS=[['bowled','Bowled'],['caught','Caught'],['lbw','LBW'],['run_out','Run out'],['stumped','Stumped'],['hit_wicket','Hit wicket'],['retired_out','Retired out']];
+const BOWLER_KINDS=['bowled','caught','lbw','stumped','hit_wicket'];
+export function wicketSheet({striker,nonStriker,fielders,freeHit,bowler}){
+ const st={kind:freeHit?'run_out':'bowled',who:striker,runs:0,del:'legal',fielder:'',assist:'',newField:''};
+ const s=openSheet('Wicket!',`<div id="wk"></div>`);
+ const chip=(attr,v,l,on,dis)=>`<button type="button" class="opt${on?' on':''}" ${attr}="${esc(v)}"${dis?' disabled':''}>${esc(l)}</button>`;
+ const opts=(sel,empty)=>`<option value="">${esc(empty)}</option>`+fielders.map(id=>`<option value="${esc(id)}"${sel===id?' selected':''}>${esc(name(id))}</option>`).join('');
+ const draw=()=>{const k=st.kind,needF=['caught','run_out','stumped'].includes(k);
+  if(!['run_out','retired_out'].includes(k))st.who=striker;
+  s.body.querySelector('#wk').innerHTML=`<h3 class="sh">How out?</h3><div class="opts">${KINDS.map(([v,l])=>chip('data-k',v,l,st.kind===v,freeHit&&BOWLER_KINDS.includes(v))).join('')}</div>${freeHit?'<p class="mini warn">Free hit — only run-out (or retired) is allowed.</p>':''}
+  <h3 class="sh">Who is out?</h3><div class="opts">${[striker,nonStriker].filter(Boolean).map((id,i)=>chip('data-w',id,`${name(id)} ${i?'(non-striker)':'(striker)'}`,st.who===id,!['run_out','retired_out'].includes(k)&&id!==striker)).join('')}</div>
+  ${k==='run_out'?`<h3 class="sh">Runs completed before the run-out</h3><div class="opts">${[0,1,2,3].map(n=>chip('data-r',n,n,st.runs===n)).join('')}</div><h3 class="sh">Delivery</h3><div class="opts">${[['legal','Normal'],['wide','Wide'],['noBall','No ball']].map(([v,l])=>chip('data-d',v,l,st.del===v)).join('')}</div>`:''}
+  ${needF?`<h3 class="sh">${k==='caught'?'Caught by':k==='stumped'?'Wicket-keeper':'Fielder who threw / broke wicket'}</h3><select id="wf">${opts(st.fielder,'Select fielder')}</select><input id="wfn" placeholder="…or type a new fielder name" maxlength="80" value="${esc(st.newField)}">`:''}
+  ${k==='run_out'?`<h3 class="sh">Assist (optional)</h3><select id="wa">${opts(st.assist,'None')}</select>`:''}
+  <p class="mini" id="werr" role="alert"></p><div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn danger" id="wgo">Confirm wicket</button></div>`};
+ draw();
+ s.body.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
+  if(t.dataset.k){st.kind=t.dataset.k;draw()}else if(t.dataset.w){st.who=t.dataset.w;draw()}else if(t.dataset.r!=null){st.runs=+t.dataset.r;draw()}else if(t.dataset.d){st.del=t.dataset.d;draw()}
+  else if(t.id==='wgo'){const needF=['caught','run_out','stumped'].includes(st.kind);const fid=s.body.querySelector('#wf')?.value||'',nf=s.body.querySelector('#wfn')?.value.trim()||'';
+   if(needF&&!fid&&!nf)return s.body.querySelector('#werr').textContent='Please choose the fielder.';
+   s.close({kind:st.kind,playerId:st.who,fielderId:fid||null,newFielder:nf||null,assistId:s.body.querySelector('#wa')?.value||null,runs:st.runs,delivery:st.del})}});
+ s.body.addEventListener('change',e=>{if(e.target.id==='wf'){st.fielder=e.target.value}if(e.target.id==='wa'){st.assist=e.target.value}});
+ s.body.addEventListener('input',e=>{if(e.target.id==='wfn')st.newField=e.target.value});
+ return s.done;
+}
+
+export function extrasSheet(type='wide'){
+ const st={type,n:0,src:'bat'};
+ const s=openSheet('Extras',`<div id="ex"></div>`,{cls:'sm'});
+ const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
+ const draw=()=>{const t=st.type;if(['bye','legBye'].includes(t)&&st.n<1)st.n=1;
+  const nums=t==='wide'?[[0,'Wide only'],[1,'+1 run'],[2,'+2 runs'],[3,'+3 runs'],[4,'+4 (boundary)']]:t==='noBall'?[0,1,2,3,4,6].map(n=>[n,String(n)]):[1,2,3,4].map(n=>[n,String(n)]);
+  s.body.querySelector('#ex').innerHTML=`<div class="opts">${[['wide','Wide'],['noBall','No ball'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-t',v,l,t===v)).join('')}</div>
+  <h3 class="sh">${t==='wide'?'Additional runs':t==='noBall'?'Runs scored on the no-ball':'Runs'}</h3><div class="opts">${nums.map(([n,l])=>chip('data-n',n,l,st.n===n)).join('')}</div>
+  ${t==='noBall'&&st.n>0?`<h3 class="sh">Runs came from</h3><div class="opts">${[['bat','Bat'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-s',v,l,st.src===v)).join('')}</div>`:''}
+  <p class="mini">${t==='wide'||t==='noBall'?'The wide / no-ball penalty run is added automatically. The ball is not counted.':'Counted as a legal ball; no runs charged to the bowler.'}</p>
+  <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="xgo">Add to score</button></div>`};
+ draw();
+ s.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){st.type=b.dataset.t;st.n=0;draw()}else if(b.dataset.n!=null){st.n=+b.dataset.n;draw()}else if(b.dataset.s){st.src=b.dataset.s;draw()}
+  else if(b.id==='xgo'){const{type:t,n}=st;let d;
+   if(t==='wide')d=n===4?{wide:5,completed:0}:{wide:1+n,completed:n};
+   else if(t==='noBall')d=n&&st.src!=='bat'?{noBall:1,[st.src]:n}:{noBall:1,bat:n};
+   else d={[t]:n};
+   s.close(d)}});
+ return s.done;
+}
+
+export function searchSheet(){
+ const s=openSheet('Search',`<input id="q" data-autofocus placeholder="Search players, teams, matches…" autocomplete="off" maxlength="60"><div id="qr" class="picklist"></div>`);
+ const run=()=>{const q=s.body.querySelector('#q').value.trim().toLowerCase();const db=S.db;
+  const row=(href,n,sub)=>`<a class="pick" href="${href}" data-close>${avatar(n,'sm')}<span><b>${esc(n)}</b><small>${esc(sub)}</small></span>${icon('next','chev')}</a>`;
+  const pl=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).slice(0,8).map(p=>row('#/player/'+p.id,p.name,'Player · '+(db.teams.find(t=>t.roster.includes(p.id))?.name||'No team')));
+  const tm=db.teams.filter(t=>!q||t.name.toLowerCase().includes(q)).slice(0,6).map(t=>row('#/team/'+t.id,t.name,`Team · ${t.roster.length} players`));
+  const mt=q?db.matches.filter(m=>(name(m.teamA)+' '+name(m.teamB)).toLowerCase().includes(q)).slice(0,5).map(m=>row('#/match/'+m.id,name(m.teamA)+' vs '+name(m.teamB),'Match · '+m.status)):[];
+  s.body.querySelector('#qr').innerHTML=[...tm,...pl,...mt].join('')||'<p class="muted empty">Nothing found.</p>'};
+ s.body.querySelector('#q').addEventListener('input',run);run();return s.done;
+}

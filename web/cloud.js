@@ -1,0 +1,63 @@
+// PHCCL public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
+import {buildSnapshot} from './snapshot.js';
+
+/* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/003_admin_roles.sql.
+   Passwords are NEVER stored in this code — change them in the Supabase dashboard (Authentication → Users). */
+export const userDomain=()=>String((globalThis.PHCCL_PUBLIC_CLOUD||{}).userDomain||'phccl.example').replace(/^@/,'');
+export const toEmail=v=>{v=String(v||'').trim().toLowerCase();return v.includes('@')?v:`${v}@${userDomain()}`};
+export const shortName=e=>{e=String(e||'');return e.endsWith('@'+userDomain())?e.slice(0,-(userDomain().length+1)):e};
+const cfgKey='phccl-v3-cloud-settings',SESSION='phccl-scorer-session';
+export const getCloud=()=>{const configured=globalThis.PHCCL_PUBLIC_CLOUD||{};try{return {...configured,...JSON.parse(localStorage.getItem(cfgKey)||'{}')}}catch{return configured}};
+export const cloudReady=()=>{const c=getCloud();return !!(c.url&&c.key)};
+export function putCloud({url,key}){url=url.trim().replace(/\/+$/,'');key=key.trim();
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))throw Error('Enter the official https://PROJECT.supabase.co URL');
+ if(key.length<25)throw Error('Enter the Supabase publishable / anon key');
+ let claims='';try{claims=atob((key.split('.')[1]||'').replace(/-/g,'+').replace(/_/g,'/'))}catch{}
+ if(/service_role/i.test(claims)||/^sb_secret_/i.test(key))throw Error('That is a secret / service-role key. Never put it in a browser — use the publishable / anon key');
+ localStorage.setItem(cfgKey,JSON.stringify({url,key}))}
+
+/* ---- scorer session -------------------------------------------------------
+   Kept in sessionStorage (cleared when the tab closes). "Remember this device" moves it to localStorage. */
+let S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:''};
+const store=r=>{try{return r?localStorage:sessionStorage}catch{return null}};
+const persistSession=()=>{try{for(const r of[true,false])store(r)?.removeItem(SESSION);if(S_.token)store(S_.remember)?.setItem(SESSION,JSON.stringify(S_))}catch{}};
+export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={...v,remember:r};return true}}catch{}}return false}
+export const loggedIn=()=>!!S_.token;
+export const loginUser=()=>shortName(S_.user);
+export const myRoleCached=()=>S_.role||'';
+export const isAdmin=()=>S_.role==='admin';
+const adopt=(r,email,remember)=>{S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember};persistSession();return S_.user};
+
+async function raw(path,{method='GET',body,bearer,headers={}}={}){
+ const {url,key}=getCloud();if(!url||!key)throw Error('Save the Supabase URL and publishable key first');
+ const res=await fetch(url+path,{method,headers:{apikey:key,Authorization:'Bearer '+(bearer||key),'Content-Type':'application/json',...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+ let data=await res.text();try{data=JSON.parse(data)}catch{}
+ if(!res.ok)throw Error((typeof data==='object'&&data&&(data.msg||data.message||data.error_description||data.error))||`Server HTTP ${res.status}`);return data;
+}
+async function fresh(){ // refresh a token that is about to expire; if the refresh fails the scorer must sign in again
+ if(!S_.token||!S_.refresh||Date.now()<S_.exp-60000)return;
+ try{adopt(await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:S_.refresh}}),S_.user,S_.remember)}
+ catch(e){if(Date.now()>S_.exp)logout();throw Error('Session expired — sign in again')}
+}
+async function api(path,opts={}){if(opts.authenticated){if(!S_.token)throw Error('Scorer sign-in required');await fresh();return raw(path,{...opts,bearer:S_.token})}return raw(path,opts)}
+
+export async function login(who,password,remember=false){const email=toEmail(who);const u=adopt(await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}}),email,remember);await loadRole();return u}
+/* role: 'admin' | 'scorer' | 'none'. Comes from the database (RLS-enforced), the UI only reflects it. */
+export async function loadRole(){try{const r=await api('/rest/v1/rpc/phccl_my_role',{method:'POST',authenticated:true,body:{}});S_.role=typeof r==='string'?r.replace(/"/g,''):'';persistSession()}catch{S_.role=S_.role||''}return S_.role}
+export const grantScorer=(email,role='scorer')=>api('/rest/v1/rpc/phccl_grant_scorer',{method:'POST',authenticated:true,body:{p_email:toEmail(email),p_role:role}});
+export const revokeScorer=email=>api('/rest/v1/rpc/phccl_revoke_scorer',{method:'POST',authenticated:true,body:{p_email:toEmail(email)}});
+export const listScorers=()=>api('/rest/v1/rpc/phccl_list_scorers',{method:'POST',authenticated:true,body:{}});
+export const sendCode=email=>raw('/auth/v1/otp',{method:'POST',body:{email,create_user:false}});
+export async function verifyCode(email,token,remember=false){const u=adopt(await raw('/auth/v1/verify',{method:'POST',body:{type:'email',email,token:token.trim()}}),email,remember);await loadRole();return u}
+export function logout(){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:''};persistSession()}
+
+export async function publish(m,db,project){
+ if(!m)throw Error('Match required');
+ if(!/^[0-9a-f-]{36}$/i.test(m.id))throw Error('Match identifier incompatible with online publishing');
+ if(!S_.userId)throw Error('Scorer sign-in required');
+ // Only the public snapshot is uploaded: no internal ids, tokens or audit data.
+ return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+  body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}});
+}
+export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&order=updated_at.desc&limit=40');
+export const unpublish=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});

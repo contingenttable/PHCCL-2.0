@@ -1,0 +1,314 @@
+/* PHCCL 2.0 app shell: router, theme, event delegation, scoring flows. */
+import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings} from './engine.js';
+import {S,load,persist,name,teamById,matchById,current,hooks} from './state.js';
+import {$,esc,icon,avatar,oversStr} from './util.js';
+import {resultText,commentary,playerOfMatch} from './insights.js';
+import {shareText} from './ui.js';
+import * as V from './views.js';
+import * as W from './views2.js';
+import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,searchSheet} from './sheets.js';
+import {demoDb} from './demo.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin} from './cloud.js';
+import {fx as FX} from './fx.js';
+import * as VW from './viewer.js';
+import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
+
+/* ---------- theme ---------- */
+const mq=matchMedia('(prefers-color-scheme: dark)');
+export function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'auto',t=pref==='auto'?(mq.matches?'dark':'light'):pref;document.documentElement.dataset.theme=t;
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='dark'?'#070d18':'#eef2f8');document.querySelectorAll('[data-act=themetoggle]').forEach(b=>{b.innerHTML=icon(t==='dark'?'sun':'moon');b.setAttribute('aria-label',t==='dark'?'Switch to light theme':'Switch to dark theme')})}
+mq.addEventListener?.('change',applyTheme);
+
+/* ---------- notices ---------- */
+let toastT;export const notice=(msg,kind='')=>{const t=$('#toast');t.textContent=msg;t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3600)};
+
+/* ---------- routing / rendering ----------
+   Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
+                                 #/login  scorer gate
+                                 #/home, #/score, …  scorer studio (requires sign-in) */
+const PAGES={home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
+const NAVKEY={match:'matches',team:'teams',player:'teams'};
+const TITLE={home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
+let lastKey='',lastRoute=null,lastMode='';
+const route=()=>{
+ const parts=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');
+ if(parts[0]==='v'){const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}}
+ if(parts[0]==='live')return{mode:'viewer',page:'live',arg:''};
+ if(parts[0]==='login'||parts[0]==='studio')return{mode:'gate',page:'gate',arg:''};
+ const[page,...rest]=parts;return{mode:'scorer',page:PAGES[page]?page:'home',arg:decodeURIComponent(rest.join('/'))};
+};
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+let origin={x:innerWidth/2,y:innerHeight};
+addEventListener('pointerdown',e=>{origin={x:e.clientX,y:e.clientY}},{capture:true,passive:true});
+
+/* Premium transitions (View Transitions API; plain swap where unsupported or when reduced motion is on):
+   slide = tab changes, shared = a match card growing into its full page, morph = a liquid circle from the tap point when crossing into / out of the studio. */
+function transition(fn,r){
+ const key=`${r.mode}/${r.page}/${r.arg}`,first=lastRoute===null,same=key===lastRoute,cross=!first&&(lastMode==='scorer')!==(r.mode==='scorer');
+ const from=lastRoute||'';lastRoute=key;lastMode=r.mode;
+ if(first||same||!document.startViewTransition||reduced()){fn();return}
+ const root=document.documentElement,kind=cross?'morph':(r.mode==='viewer'&&(r.page==='match'||from.includes('/match/')))?'shared':'slide';
+ root.dataset.vt=kind;
+ const ORD=['v/live','v/recent','v/stats','scorer/home','scorer/score','scorer/matches','scorer/teams','scorer/tournaments','scorer/stats','scorer/settings'],ix=k=>ORD.indexOf(k.split('/').slice(0,2).join('/').replace(/^viewer/,'v')),a0=ix(from.replace(/^viewer\//,'v/')),a1=ix(key.replace(/^viewer\//,'v/'));
+ root.dataset.dir=(a0>-1&&a1>-1&&a1<a0)?'back':'fwd';
+ const t=document.startViewTransition(()=>{fn()});
+ if(kind==='morph')t.ready.then(()=>{const{x,y}=origin,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+  root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${rad}px at ${x}px ${y}px)`]},{duration:760,easing:'cubic-bezier(.7,0,.2,1)',pseudoElement:'::view-transition-new(root)'})}).catch(()=>{});
+ t.finished.catch(()=>{}).finally(()=>{delete root.dataset.vt;delete root.dataset.dir;document.querySelectorAll('[data-vt]').forEach(el=>{el.style.viewTransitionName=''})});
+}
+
+export function render(){
+ const r=route();
+ if(r.mode==='scorer'&&!isScorer()){S.next=location.hash;location.replace('#/login');return}
+ if(r.mode==='gate'&&isScorer()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
+ transition(()=>paint(r),r);
+}
+function paint(r){
+ const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
+ const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
+ view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.classList.toggle('is-gate',r.mode==='gate');
+ try{view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg)}
+ catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
+ document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('[data-vnav]').forEach(a=>{const on=r.mode==='viewer'&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.title=r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL 2.0`;
+ if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
+ if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
+ const c=$('#connection');if(c){c.textContent=navigator.onLine?(isScorer()?`Scorer · ${who()||'online'}`:'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
+ if(r.mode==='viewer'){
+  VW.initRolls(view);VW.mountCarousel();badge();
+  if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
+  if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
+ }
+ updateGoLive();
+}
+const badge=()=>{const n=VW.liveCount(),b=$('#liveBadge');if(b){b.hidden=!n;b.textContent=n||''}};
+const save=()=>{if(!persist())notice('Storage full — export a backup now','bad');render()};
+addEventListener('hashchange',render);addEventListener('online',render);addEventListener('offline',render);
+
+/* ---------- viewer data (public, read-only) ---------- */
+let pubBusy=false;
+async function refreshPub(){
+ if(!cloudReady()||pubBusy)return;pubBusy=true;
+ const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null;
+ try{S.pub.rows=await listPublic();S.pub.err=''}catch(err){S.pub.err=err.message;S.pub.rows??=[]}
+ S.pub.at=Date.now();pubBusy=false;
+ const r=route();if(r.mode!=='viewer')return;
+ const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':'live';
+ if(first||oldErr!==S.pub.err){paint(r);return}
+ if(VW.sigOf()===oldSig)return;
+ badge();if(!VW.patch(r.page,r.arg,prev))paint(r);
+}
+setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at)},1000);
+setInterval(()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()},5000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
+
+/* ---------- live broadcast (scorer → public) ---------- */
+const BC='phccl-broadcast';let bcId='',bcTimer=0;try{bcId=localStorage.getItem(BC)||''}catch{}
+const setBc=id=>{bcId=id;try{id?localStorage.setItem(BC,id):localStorage.removeItem(BC)}catch{}};
+function setSync(state,err=''){S.sync={state,at:Date.now(),err};const b=$('#syncbar');if(b)b.dataset.state=state;updateGoLive()}
+function updateGoLive(){
+ const el=$('#golive');if(!el)return;const on=!!bcId&&bcId===S.selected,any=!!bcId;
+ el.classList.toggle('on',any);el.setAttribute('aria-pressed',String(on));el.dataset.state=S.sync.state;
+ el.querySelector('span').textContent=any?(S.sync.state==='syncing'?'Syncing…':S.sync.state==='error'?'Retry live':on?'LIVE':'Live (other)'):'Go live';
+ const b=$('#syncbar');if(b)b.dataset.state=any?S.sync.state:'off';
+}
+async function pushNow(){
+ const m=matchById(bcId);if(!m){setBc('');return setSync('off')}
+ if(!navigator.onLine)return setSync('syncing','Offline — will sync when back online');
+ try{await publish(m,S.db,project);setSync('live');if(m.status==='completed'){setBc('');setTimeout(()=>setSync('off'),2500)}}
+ catch(err){setSync('error',err.message);notice('Live sync failed: '+err.message,'bad')}
+}
+function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
+hooks.persist.push(scheduleBroadcast);addEventListener('online',()=>{if(bcId)scheduleBroadcast()});
+
+/* ---------- scoring helpers ---------- */
+const bpOf=m=>m.rules.ballsPerOver||6;
+const rosterOf=id=>teamById(id)?.roster||[];
+function addToRoster(teamId,pid){const t=teamById(teamId);if(t&&!t.roster.includes(pid))t.roster.push(pid)}
+async function pickRole(role){
+ const c=current();if(!c)return false;const{m,inn}=c,p=project(inn,m.rules),bp=bpOf(m),isBowl=role==='bowler';
+ const other=role==='striker'?p.nonStriker:role==='nonStriker'?p.striker:null;
+ const prevBowler=p.balls>0&&p.balls%bp===0?commentary(inn,m.rules).at(-1)?.e.bowlerId:null,max=m.rules.maxOversPerBowler;
+ const cands=rosterOf(isBowl?inn.bowling:inn.batting).map(id=>{
+  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}
+   return{id,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
+  const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}
+  return{id,sub:z?`${z.runs} (${z.balls})`:'Yet to bat',disabled:dis,note}});
+ const label={striker:'Select striker',nonStriker:'Select non-striker',bowler:'Select bowler'}[role];
+ const r=await pickPlayer(label,cands,{hint:`${isBowl?name(inn.bowling):name(inn.batting)} squad`});
+ if(!r)return false;let id=r.id;if(r.newName){id=player(S.db,r.newName);addToRoster(isBowl?inn.bowling:inn.batting,id)}
+ try{setPosition(inn,role,id)}catch(err){notice(err.message,'bad');return false}
+ persist();render();return true;
+}
+async function ensurePlayers(){
+ for(const role of['striker','nonStriker','bowler']){const c=current();if(!c)return false;const p=project(c.inn,c.m.rules);if(!p[role]&&!(await pickRole(role)))return false}return true;
+}
+function closeInnings(){
+ const c=current();if(!c)return;const{m,inn}=c;
+ if(m.innings.length===1){inn.status='completed';const s=project(inn,m.rules),nx=emptyInnings(inn.bowling,inn.batting);nx.target=s.runs+1;m.innings.push(nx);save();notice(`Innings break · ${name(inn.batting)} ${s.runs}/${s.wickets} · target ${nx.target}`);setTimeout(()=>A.setup(),350)}
+ else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='played';save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');FX.burst({big:true})}
+}
+async function addBall(d){
+ const c=current();if(!c)return;const{m,inn}=c;if(m.status==='completed'||inn.status!=='live')return notice('Scoring is locked for this match');
+ let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
+ try{record(inn,d,m.rules)}catch(err){return notice(err.message,'bad')}
+ const q=project(inn,m.rules),bp=bpOf(m),end=q.balls>=m.overs*bp||q.wickets>=m.rules.maxWickets||(inn.target&&q.runs>=inn.target);
+ if(end){persist();return closeInnings()}
+ const legal=!d.wide&&!d.noBall,overDone=legal&&q.balls%bp===0;
+ if(overDone)inn.events.push({id:uid(),type:'set_bowler',position:'bowler',playerId:''});
+ save();
+ if(d.wicket){const role=!q.striker?'striker':!q.nonStriker?'nonStriker':null;if(role)await pickRole(role)}
+ if(overDone)await pickRole('bowler');
+}
+
+/* ---------- actions ---------- */
+const A={
+ async quick(){
+  const v=await formSheet('Quick match',[
+   {name:'a',label:'Team A',placeholder:'e.g. Khaata Warriors',required:true,maxlength:60},{name:'b',label:'Team B',placeholder:'e.g. Panthers XI',required:true,maxlength:60},
+   {name:'overs',label:'Overs per innings',type:'number',value:10,min:1,max:50,required:true},{name:'players',label:'Players per side',type:'number',value:11,min:2,max:15,required:true},
+   {name:'toss',label:'Toss won by',type:'select',value:'',options:[['','Skip toss (Team A bats first)'],['a','Team A'],['b','Team B']]},{name:'elected',label:'Elected to',type:'select',value:'bat',options:[['bat','Bat first'],['bowl','Bowl first']]},
+   {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'}],{submit:'Start match',note:'Type an existing team name to reuse its squad. New teams are saved automatically.'});
+  if(!v)return;const db=S.db;
+  const norm=s=>s.trim().replace(/\s+/g,' '),find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||team(db,n,[]);
+  const na=norm(v.a),nb=norm(v.b);if(!na||!nb||na.toLowerCase()===nb.toLowerCase())return notice('Enter two different team names','bad');
+  const ov=+v.overs,pp=+v.players;if(!Number.isInteger(ov)||ov<1||ov>50)return notice('Overs must be 1–50','bad');if(!Number.isInteger(pp)||pp<2||pp>15)return notice('Players per side must be 2–15','bad');
+  const ta=find(na),tb=find(nb);let first=ta,second=tb;if(v.toss){const w=v.toss==='a'?ta:tb,l=w===ta?tb:ta;[first,second]=v.elected==='bat'?[w,l]:[l,w]}
+  const rules={maxWickets:pp-1};if(v.maxb)rules.maxOversPerBowler=+v.maxb;
+  try{const m=match(db,first.id,second.id,ov,rules);if(v.toss)m.toss={winner:(v.toss==='a'?ta:tb).id,elected:v.elected};S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}catch(err){notice(err.message,'bad')}
+ },
+ async setup(){await ensurePlayers()},
+ pick(el){return pickRole(el.dataset.role)},
+ run(el){if(+el.dataset.v===6&&el.getBoundingClientRect)FX.burstAt(el);return addBall({bat:+el.dataset.v})},
+ async extra(el){const d=await extrasSheet(el.dataset.v);if(d)await addBall(d)},
+ async wicket(){
+  const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
+  const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
+  const r=await wicketSheet({striker:q.striker,nonStriker:q.nonStriker,fielders:roster,freeHit:q.freeHit,bowler:q.bowler});if(!r)return;
+  let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder);addToRoster(c.inn.bowling,fid)}
+  const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
+  if(r.kind==='run_out'){if(r.delivery==='wide'){d.wide=1;d.completed=r.runs}else if(r.delivery==='noBall'){d.noBall=1;d.bat=r.runs}else d.bat=r.runs}
+  await addBall(d);
+ },
+ swap(){const c=current();if(c&&c.inn.status==='live'&&c.m.status!=='completed'){c.inn.events.push({id:uid(),type:'swap'});save()}},
+ async endinn(){const c=current();if(!c)return;const last=c.m.innings.length>1;if(await confirmSheet(last?'End the match?':'End this innings?',last?'The result will be calculated from the current scores.':`${name(c.inn.batting)} will stop batting and ${name(c.inn.bowling)} will chase.`,{ok:last?'End match':'End innings'}))closeInnings()},
+ async undo(){
+  const c=current();if(!c)return;const{m}=c;let ix=c.idx,inn=c.inn;
+  if(!inn.events.some(e=>e.type==='ball')&&ix>0){ix--;inn=m.innings[ix]}
+  const last=[...inn.events].reverse().find(e=>e.type==='ball');if(!last)return notice('No delivery to undo');
+  const v=await formSheet('Undo last ball',[{name:'reason',label:'Why? (kept in the audit log)',type:'select',value:'Wrong runs entered',options:['Wrong runs entered','Wrong batter or bowler','Mis-tap','Umpire changed the decision','Other'].map(x=>[x,x])}],{submit:'Undo ball',danger:true,note:`Removes: ${last.wicket?'wicket':last.wide?'wide':last.noBall?'no ball':(last.bat||0)+' run(s)'} · ${name(last.bowlerId)} to ${name(last.strikerId)}`});
+  if(!v)return;
+  try{if(ix<m.innings.length-1){m.innings.splice(ix+1)}inn.status='live';if(m.status==='completed'){m.status='live';m.result='';const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}
+   correct(S.db,m.id,ix,last.id,v.reason);save();notice('Ball removed · original kept in audit log')}catch(err){notice(err.message,'bad')}
+ },
+ async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
+  const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
+  s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
+  const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
+ },
+ openscorer(el){S.selected=el.dataset.id},
+ async delmatch(el){if(await confirmSheet('Delete this match?','The scorecard and all ball-by-ball data will be removed from this device.',{ok:'Delete',danger:true})){const id=el.dataset.id;S.db.matches=S.db.matches.filter(m=>m.id!==id);for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';location.hash='#/matches';save()}},
+ /* teams & players */
+ async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team'});
+  if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
+ async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
+  const r=await pickPlayer('Add to '+t.name,cands);if(!r)return;const id=r.newName?player(S.db,r.newName):r.id;addToRoster(t.id,id);save();notice('Player added','ok')},
+ async renameteam(el){const t=teamById(el.dataset.id);const v=await formSheet('Rename team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60}]);if(!v||!v.n)return;if(S.db.teams.some(x=>x.id!==t.id&&x.name.toLowerCase()===v.n.toLowerCase()))return notice('Team name already exists','bad');t.name=v.n;save()},
+ async delteam(el){const t=teamById(el.dataset.id);if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
+ async renameplayer(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Rename player',[{name:'n',label:'Full name',value:p.name,required:true,maxlength:80}]);if(!v||!v.n)return;if(S.db.players.some(x=>x.id!==p.id&&x.name.toLowerCase()===v.n.toLowerCase()))return notice('Another player already has that name','bad');p.name=v.n;save()},
+ async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);save();notice('Added to team','ok')},
+ /* tournaments */
+ async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
+  const v=await formSheet('New tournament',[{name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'PHCCL Premier Cup'},{name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},{name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]}],{submit:'Create & generate fixtures'});
+  if(!v)return;if(!v.n||v.ids.length<2)return notice('Enter a name and choose 2+ teams','bad');
+  const t={id:uid(),name:v.n,teamIds:v.ids,format:v.fmt==='double'?'double-round-robin':'round-robin'};S.db.tournaments.push(t);
+  const mk=(h,a)=>S.db.fixtures.push({id:uid(),tournamentId:t.id,home:h,away:a,status:'scheduled',startsAt:'',venue:'',matchId:null,history:[]});
+  for(let i=0;i<v.ids.length;i++)for(let j=i+1;j<v.ids.length;j++){mk(v.ids[i],v.ids[j]);if(v.fmt==='double')mk(v.ids[j],v.ids[i])}save();notice('Tournament created','ok')},
+ async startfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;const small=Math.min(rosterOf(f.home).length,rosterOf(f.away).length);
+  const v=await formSheet(`${name(f.home)} vs ${name(f.away)}`,[{name:'overs',label:'Overs per innings',type:'number',value:6,min:1,max:50,required:true},{name:'players',label:'Players per side',type:'number',value:small>=2?small:11,min:2,max:15,required:true}],{submit:'Start match'});if(!v)return;
+  try{const m=match(S.db,f.home,f.away,+v.overs,{maxWickets:+v.players-1});m.tournamentId=f.tournamentId;m.venue=f.venue||'';f.matchId=m.id;f.status='live';S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}catch(err){notice(err.message,'bad')}},
+ async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
+  const v=await formSheet('Edit fixture',[{name:'d',label:'Date / time',value:f.startsAt,placeholder:'e.g. 2026-11-10 10:00'},{name:'v',label:'Venue',value:f.venue},{name:'s',label:'Status',type:'select',value:f.status,options:[['scheduled','Scheduled'],['postponed','Postponed'],['cancelled','Cancelled']]},{name:'r',label:'Reason for change (required)',required:true}]);if(!v)return;if(!v.r)return notice('Reason is required','bad');
+  f.history.push({at:new Date().toISOString(),reason:v.r,old:{startsAt:f.startsAt,venue:f.venue,status:f.status}});S.db.audit.push({id:uid(),fixtureId:f.id,action:'edit',reason:v.r,at:new Date().toISOString()});f.startsAt=v.d;f.venue=v.v;f.status=v.s;save()},
+ /* data */
+ async demo(){if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
+  S.db=demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
+ async wipe(){if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
+ export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`PHCCL-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
+ themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(route().page==='settings')render()};
+  if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();
+  const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)),root=document.documentElement;
+  root.dataset.vt='theme';const t=document.startViewTransition(go);
+  t.ready.then(()=>root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${rad}px at ${x}px ${y}px)`]},{duration:650,easing:'cubic-bezier(.65,0,.2,1)',pseudoElement:'::view-transition-new(root)'})).catch(()=>{});
+  t.finished.catch(()=>{}).finally(()=>delete root.dataset.vt)},
+ /* PIN pad (device lock) */
+ pinkey(el){pinPush(el.dataset.v)},pinback(){G.pin=G.pin.slice(0,-1);pinDots()},pinclear(){G.pin='';pinDots()},pingo(){pinTry()},
+ async changepin(){
+  const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
+  if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(route().page==='settings')render()}catch(err){notice(err.message,'bad')}},
+ search(){return searchSheet()},
+ more(){const items=[['teams','users','Teams & players'],['tournaments','trophy','Tournaments'],['v/live','eye','Viewer mode'],['settings','sliders','Settings']];
+  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}<button type="button" class="pick" data-act="signout" data-close>${icon('logout')}<span><b>Sign out</b></span></button></div>`,{cls:'sm'})},
+ /* tabs & filters */
+ mtab:el=>{S.ui.matchTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
+ mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;render()},cfilter:el=>{S.ui.cFilter=el.dataset.v;render()},
+ /* admin: approve / revoke scorers (database enforces that only admins can do this) */
+ async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});
+  if(!v)return;try{await grantScorer(v.e,v.r);notice('Approved','ok');FX.burst()}catch(err){notice(err.message,'bad')}},
+ async listscorers(){let rows;try{rows=await listScorers()}catch(err){return notice(err.message,'bad')}
+  const s=openSheet('Approved scorers',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick"><span><b>${esc(r.email)}</b><small>${esc(r.role)}</small></span><button type="button" class="btn sm danger" data-act="revokescorer" data-e="${esc(r.email)}" data-close>Remove</button></div>`).join('')||'<p class="muted">No scorers yet.</p>'}</div>`,{cls:'sm'})},
+ async revokescorer(el){try{await revokeScorer(el.dataset.e);notice('Removed','ok')}catch(err){notice(err.message,'bad')}},
+ /* viewer / gate / broadcast */
+ gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},
+ vinn(el){S.pub.inn=+el.dataset.v;render()},
+ vtab(el){S.pub.tab=el.dataset.v;render()},
+ toviewer(){location.hash='#/v/live'},
+ signout(){lock();S.next='';notice('Signed out');location.hash='#/v/live'},
+ async golive(){
+  if(!cloudReady())return notice('Connect Supabase in Settings to broadcast live','bad');
+  if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
+  const c=current();if(!c)return notice('Start a match first');
+  if(bcId===c.m.id){if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
+   clearTimeout(bcTimer);try{await unpublish(c.m.id)}catch(err){return notice('Could not remove it: '+err.message,'bad')}setBc('');setSync('off');return notice('Broadcast stopped')}
+  if(!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
+  setBc(c.m.id);setSync('syncing');await pushNow();notice('You are live — viewers see every ball','ok')}
+};
+
+const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
+document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}
+ if(document.body.dataset.mode==='scorer'){const b=e.target.closest('.padb,[data-act="extra"],[data-act="undo"],[data-act="swap"]');if(b)buzz(b.classList.contains('wk')?[18,40,18]:(b.classList.contains('six')||b.classList.contains('four'))?[12,30,12]:10)}},true);
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=A[el.dataset.act];if(!fn)return;Promise.resolve(fn(el)).catch(err=>{console.error(err);notice(err.message||'Something went wrong','bad')})});
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='selectMatch'){S.selected=t.value;render()}else if(t.dataset.change==='statsT'){S.ui.statsT=t.value;render()}else if(t.id==='restore')restore(t)});
+document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}});
+document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const d=Object.fromEntries(new FormData(f)),kind=f.dataset.form;
+ try{
+  if(kind==='cloud'){putCloud({url:d.url,key:d.key});S.pub.rows=null;notice('Cloud connection saved','ok');render()}
+  else if(['signin','sendcode','verify','pin','setpin'].includes(kind)){
+   const btn=e.submitter;if(btn){const r=btn.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};btn.disabled=true}
+   try{const label=await gateSubmit(kind,d);
+    if(!label){notice('Code sent — check your email','ok');render();return}
+    notice('Welcome, scorer','ok');FX.burst({big:true});const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home'}
+   finally{if(btn)btn.disabled=false}}
+ }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
+async function restore(input){const f=input.files?.[0];if(!f)return;if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
+ try{const x=JSON.parse(await f.text());if(x.format!=='phccl-backup'||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...x.data};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}catch(err){notice(err.message,'bad')}}
+/* desktop keyboard scoring: 0-6 runs, W wicket, U undo */
+document.addEventListener('keydown',e=>{if(route().mode!=='scorer'||route().page!=='score'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('#sheetRoot .sheet-wrap')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
+ if(/^[0-6]$/.test(e.key))A.run({dataset:{v:e.key}});else if(e.key==='w'||e.key==='W')A.wicket();else if(e.key==='u'||e.key==='U')A.undo()});
+
+function pinDots(){const n=pinLen();document.querySelectorAll('#pinDots i').forEach((d,i)=>d.classList.toggle('on',i<G.pin.length));if(G.pin.length>=n)pinTry()}
+function pinPush(k){if(G.busy||G.pin.length>=8)return;G.pin+=k;navigator.vibrate?.(8);pinDots()}
+async function pinTry(){
+ if(G.busy||!G.pin)return;G.busy=true;const card=document.querySelector('.gate-card'),dots=document.querySelector('#pinDots');
+ try{const label=await gateSubmit('pin',{pin:G.pin});G.pin='';card?.classList.add('unlocked');
+  if(pinIsDefault())setTimeout(()=>notice('Default PIN in use — change it in Settings → Security','ok'),900);else notice('Welcome, scorer','ok');
+  await new Promise(r=>setTimeout(r,reduced()?0:420));const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home'}
+ catch(err){G.pin='';dots?.classList.remove('bad');void dots?.offsetWidth;dots?.classList.add('bad');navigator.vibrate?.([30,40,30]);notice(err.message,'bad');setTimeout(()=>{dots?.classList.remove('bad');pinDots()},520)}
+ finally{G.busy=false}}
+document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
+addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
+FX.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

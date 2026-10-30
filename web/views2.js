@@ -1,0 +1,116 @@
+/* Page renderers, part 2: teams, profiles, tournaments, statistics, live centre, settings. */
+import {esc,icon,avatar,oversStr,fx,dateStr} from './util.js';
+import {S,name,teamById,matchById} from './state.js';
+import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,outcome,resultText,careerFor} from './insights.js';
+import {spark,ring} from './charts.js';
+import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal} from './ui.js';
+import {pointsTable} from './views.js';
+import {getCloud,cloudReady,loggedIn,isAdmin} from './cloud.js';
+import {who,pinSet,pinIsDefault} from './gate.js';
+
+/* ---------- TEAMS ---------- */
+export function teams(){
+ const db=S.db,q=S.ui.playerQ.toLowerCase(),cr=careerFor(db),by=Object.fromEntries(cr.map(r=>[r.id,r]));
+ const cards=db.teams.map(t=>{const p=teamProfile(db,t.id);return `<a class="tcard card" href="#/team/${esc(t.id)}"><div class="tc-h">${avatar(t.name,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
+ const players=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>{const r=by[p.id],tm=db.teams.find(t=>t.roster.includes(p.id));return `<a class="sq" href="#/player/${esc(p.id)}">${avatar(p.name,'sm')}<span>${esc(p.name)}<small>${esc(tm?.name||'No team')}</small></span><em>${r?`${r.runs} r · ${r.wickets} w`:'—'}</em></a>`}).join('');
+ return head('Teams & players',{eyebrow:'Squads',actions:`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`})
+  +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet','Create a team and add players, or load the demo league.',`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button><button class="btn" data-act="demo">${icon('star')}Load demo league</button>`))
+  +`<div class="sect"><h2>Player directory</h2><input class="search" data-input="playerQ" placeholder="Search players" value="${esc(S.ui.playerQ)}" aria-label="Search players" maxlength="60"></div><div class="card flush"><div class="sqgrid">${players||'<p class="muted pad">No players found.</p>'}</div></div>`;
+}
+
+/* ---------- TEAM PROFILE ---------- */
+export function team(id){
+ const db=S.db,p=teamProfile(db,id);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
+ const t=p.team,tab=S.ui.teamTab;
+ const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${[...t.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${avatar(t.name,'xxl')}<div class="bp-t"><span class="eyebrow">Team</span><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.roster.length} players</span><span class="chip">${p.played.length} matches</span>${formChips(p.form)}</div></div><div class="bp-r">${ring(p.winPct,fx(p.winPct,0)+'%','Win rate')}</div></div></section>`;
+ const tiles=`<div class="stat-strip">${tile('Played',p.res.length)}${tile('Won',p.won)}${tile('Lost',p.lost)}${tile('Tied',p.tied)}${tile('Avg score',fx(p.avg,0),`RR ${fx(p.rr,2)}`)}${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—')}</div>`;
+ let body='';
+ if(tab==='overview'){
+  const star=(r,k,u)=>r?`<a class="perf card" href="#/player/${esc(r.id)}"><span class="eyebrow">${k}</span><div class="pf-main">${avatar(name(r.id),'lg')}<div><b>${esc(name(r.id))}</b><small>${r.matches} matches</small></div><strong>${k.includes('bat')?r.runs:r.wickets}<em>${u}</em></strong></div></a>`:'';
+  body=`${tiles}<div class="grid2">${star(p.topBat,'Top batter','runs')}${star(p.topBowl,'Top bowler','wkts')}</div><div class="sect"><h2>Recent results</h2></div><div class="grid3">${p.played.slice().reverse().slice(0,6).map(matchCard).join('')||'<div class="card muted pad">No matches yet.</div>'}</div>`;
+ }else if(tab==='squad'){
+  body=`<div class="row between"><h2>Squad</h2><button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div><div class="grid3">${p.roster.sort((a,b)=>b.runs+b.wickets*20-a.runs-a.wickets*20).map(r=>`<a class="pcard card" href="#/player/${esc(r.id)}">${avatar(name(r.id),'xl')}<b>${esc(name(r.id))}</b><div class="pc-s"><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span><span><b>${r.catches+r.stumpings+r.runOuts}</b><small>Field</small></span></div></a>`).join('')||empty('Empty squad','Add players to this team.')}</div>`;
+ }else if(tab==='matches')body=`<div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||empty('No matches','This team has not played yet.')}</div>`;
+ else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="grid2"><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div><div class="card"><h3>Manage</h3><div class="row"><button class="btn" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Rename</button>${p.played.length?'':`<button class="btn danger" data-act="delteam" data-id="${esc(t.id)}">${icon('trash')}Delete team</button>`}</div></div></div>`;
+ return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['matches','Matches'],['stats','Stats & manage']],tab,'ttab')+`<div class="mt stack">${body}</div>`;
+}
+
+/* ---------- PLAYER PROFILE ---------- */
+const BADGES=[
+ ['century','Centurion','100+ score',p=>p.hundreds>0,'star'],['fifty','Half-century','50+ score',p=>p.fifties>0||p.hundreds>0,'bat'],
+ ['sixer','Six machine','10+ sixes',p=>p.sixes>=10,'zap'],['boundary','Boundary hitter','25+ fours',p=>p.fours>=25,'bat'],
+ ['wicket','Wicket taker','10+ wickets',p=>p.wickets>=10,'ball'],['three','3-wicket haul','3+ in an innings',p=>p.threeW>0,'ball'],
+ ['hands','Safe hands','5+ catches',p=>p.catches>=5,'check'],['pom','Match winner','Player of the match',p=>p.pom>0,'award'],
+ ['veteran','Regular','10+ matches',p=>p.matches>=10,'users']];
+export function player(id){
+ const db=S.db,p=db.players.some(x=>x.id===id)?playerProfile(db,id):null;if(!p)return head('Player',{back:'#/teams'})+empty('Player not found','This player no longer exists.');
+ const tab=S.ui.playerTab,earned=BADGES.filter(b=>b[3](p));
+ const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${[...p.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${avatar(p.name,'xxl')}<div class="bp-t"><span class="eyebrow">${esc(p.role)}</span><h1>${esc(p.name)}</h1><div class="chips">${p.teams.map(t=>`<a class="chip link" href="#/team/${esc(t.id)}">${esc(t.name)}</a>`).join('')||'<span class="chip">No team</span>'}${p.pom?`<span class="chip gold">${icon('award')} ${p.pom}× Player of the match</span>`:''}</div></div><div class="bp-r"><div class="mvp"><b>${p.mvp}</b><small>MVP pts</small></div></div></div></section>`;
+ const tiles=`<div class="stat-strip">${tile('Matches',p.matches)}${tile('Runs',p.runs,p.hs?`HS ${p.hs.runs}${p.hs.out?'':'*'}`:'')}${tile('Average',fx(p.average,1))}${tile('Strike rate',fx(p.strikeRate,1))}${tile('Wickets',p.wickets,p.bb?`Best ${p.bb.wickets}/${p.bb.runs}`:'')}${tile('Economy',p.bowlingBalls?fx(p.economy,2):'—')}</div>`;
+ let body='';
+ if(tab==='overview'){
+  body=`${tiles}<div class="grid2"><div class="card"><h3>Recent batting form</h3>${p.form.length?`<div class="formrow">${spark(p.form,{w:260,h:70})}<div class="fl">${p.form.map(f=>`<span>${f.runs}${f.out?'':'*'}</span>`).join('')}</div></div>`:'<p class="muted">No innings yet.</p>'}</div>
+  <div class="card"><h3>Achievements</h3><div class="badges">${BADGES.map(b=>{const on=b[3](p);return `<div class="badge${on?' on':''}" title="${esc(b[2])}">${icon(b[4])}<b>${esc(b[1])}</b><small>${esc(b[2])}</small></div>`}).join('')}</div></div></div>
+  <div class="grid2"><div class="card"><h3>Batting snapshot</h3><div class="tiles2">${tile('Innings',p.inns)}${tile('Not outs',p.notOuts)}${tile('50s / 100s',`${p.fifties} / ${p.hundreds}`)}${tile('Boundary %',fx(p.boundaryPct,0)+'%')}</div></div><div class="card"><h3>Bowling snapshot</h3><div class="tiles2">${tile('Overs',oversStr(p.bowlingBalls))}${tile('Average',fx(p.bowlAvg,1))}${tile('Dot ball %',p.bowlingBalls?fx(p.dotPct,0)+'%':'—')}${tile('3-fers',p.threeW)}</div></div></div>`;
+ }else if(tab==='batting'){
+  body=`<div class="card"><h3>Career batting</h3>${tbl(['Inns','NO','Runs','HS','Avg','SR','30s','50s','100s','4s','6s','Duck'],[[p.inns,p.notOuts,`<b>${p.runs}</b>`,p.hs?`${p.hs.runs}${p.hs.out?'':'*'}`:'—',fx(p.average,1),fx(p.strikeRate,1),p.thirties,p.fifties,p.hundreds,p.fours,p.sixes,p.ducks]])}</div>
+  <div class="card"><h3>Innings log</h3>${p.log.bat.length?tbl(['Date','vs','Runs','Balls','4/6','SR','How out'],p.log.bat.slice().reverse().map(x=>[esc(dateStr(x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,`<b>${x.runs}${x.out?'':'*'}</b>`,x.balls,`${x.fours}/${x.sixes}`,x.balls?fx(100*x.runs/x.balls):'—',esc(x.out?x.kind.replace('_',' '):'not out')])):'<p class="muted">No innings yet.</p>'}</div>`;
+ }else if(tab==='bowling'){
+  body=`<div class="card"><h3>Career bowling</h3>${tbl(['Overs','Runs','Wkts','Best','Avg','Eco','SR','3W','Dot %'],[[oversStr(p.bowlingBalls),p.bowlingRuns,`<b>${p.wickets}</b>`,p.bb?`${p.bb.wickets}/${p.bb.runs}`:'—',fx(p.bowlAvg,1),p.bowlingBalls?fx(p.economy,2):'—',fx(p.bowlSR,1),p.threeW,p.bowlingBalls?fx(p.dotPct,0):'—']])}</div>
+  <div class="card"><h3>Spell log</h3>${p.log.bowl.length?tbl(['Date','vs','O','R','W','Eco','Dots'],p.log.bowl.slice().reverse().map(x=>[esc(dateStr(x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,oversStr(x.balls),x.runs,`<b>${x.wickets}</b>`,x.balls?fx(6*x.runs/x.balls,2):'—',x.dots])):'<p class="muted">Has not bowled yet.</p>'}</div>`;
+ }else if(tab==='fielding'){
+  body=`<div class="stat-strip">${tile('Catches',p.catches)}${tile('Stumpings',p.stumpings)}${tile('Run-outs',p.runOuts)}${tile('Assists',p.assists)}</div>`;
+ }else{
+  const ms=db.matches.filter(m=>p.log.bat.some(x=>x.matchId===m.id)||p.log.bowl.some(x=>x.matchId===m.id));
+  body=`<div class="grid3">${ms.slice().reverse().map(matchCard).join('')||empty('No matches','This player has not played a recorded match.')}</div>`;
+ }
+ return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a>`+banner+tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab')+`<div class="mt stack">${body}</div><div class="row c mt"><button class="btn" data-act="renameplayer" data-id="${esc(id)}">${icon('edit')}Rename</button><button class="btn" data-act="addtoteam" data-id="${esc(id)}">${icon('users')}Add to team</button><a class="btn" href="#/teams">${icon('back')}All players</a></div>`;
+}
+
+/* ---------- TOURNAMENTS ---------- */
+export function tournaments(){
+ const db=S.db;
+ const cards=db.tournaments.map(t=>{const fx_=db.fixtures.filter(f=>f.tournamentId===t.id),played=fx_.filter(f=>f.status==='played').length,lead=leaderboards(db,t.id);const r=lead.find(b=>b.key==='runs').rows[0],w=lead.find(b=>b.key==='wickets').rows[0];
+  return `<section class="card tour"><div class="tour-h"><div><span class="eyebrow">Round robin · ${t.teamIds.length} teams</span><h2>${esc(t.name)}</h2><small class="muted">${played}/${fx_.length} fixtures played</small></div><div class="tour-b"><div class="bar"><i style="width:${fx_.length?100*played/fx_.length:0}%"></i></div></div></div>
+  <div class="grid2"><div><h3>Points table</h3>${pointsTable(t.id)}</div><div><h3>Leaders</h3><div class="stack">${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${avatar(name(r.id),'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}${w?`<a class="perf card in" href="#/player/${esc(w.id)}"><span class="eyebrow">Purple cap</span><div class="pf-main">${avatar(name(w.id),'sm')}<div><b>${esc(name(w.id))}</b><small>${esc(w.sub)}</small></div><strong>${w.value}</strong></div></a>`:''}${!r&&!w?'<p class="muted">Leaders appear after the first match.</p>':''}</div></div></div>
+  <h3>Fixtures</h3><div class="stack">${fx_.map(f=>{const m=f.matchId&&matchById(f.matchId);return `<div class="fxrow"><div class="fx-t"><span>${avatar(name(f.home),'sm')}${esc(name(f.home))}</span><small>vs</small><span>${avatar(name(f.away),'sm')}${esc(name(f.away))}</span></div><div class="fx-m"><span class="chip ${f.status==='played'?'done':f.status==='live'?'live':f.status==='cancelled'?'bad':''}">${esc(f.status)}</span><small>${esc(f.startsAt||'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small></div><div class="fx-a">${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:(f.status==='scheduled'?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">Start</button>`:'')}${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}">Edit</button>`:''}</div></div>`}).join('')||'<p class="muted">No fixtures.</p>'}</div></section>`}).join('');
+ return head('Tournaments',{eyebrow:'Leagues & cups',actions:`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`})+(cards||empty('No tournaments','Create a round-robin league — fixtures and the points table are generated automatically.',`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`));
+}
+
+/* ---------- STATISTICS ---------- */
+export function stats(){
+ const db=S.db,tid=S.ui.statsT,tab=S.ui.statsTab;
+ const filter=`<select class="sel" data-change="statsT" aria-label="Tournament filter"><option value="">All matches</option>${db.tournaments.map(t=>`<option value="${esc(t.id)}"${t.id===tid?' selected':''}>${esc(t.name)}</option>`).join('')}</select>`;
+ let body='';
+ if(tab==='leaders'){
+  body=`<div class="grid3">${leaderboards(db,tid).map((b,i)=>`<section class="card board-c"><div class="bc-h"><h3>${esc(b.title)}</h3><span class="unit">${esc(b.unit)}</span></div>${b.rows.slice(0,5).map((r,k)=>`<a class="lrow${k===0?' first':''}" href="#/player/${esc(r.id)}"><span class="rk">${k+1}</span>${avatar(name(r.id),k===0?'md':'sm')}<span class="ln"><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></span><strong>${esc(r.value)}</strong></a>`).join('')||'<p class="muted pad">No data yet.</p>'}</section>`).join('')}</div>`;
+ }else if(tab==='batting'){
+  const t=statTables(db,tid).bat;body=`<div class="card flush">${t.length?tbl(['Player','M','Inn','NO','Runs','HS','Avg','SR','4s','6s','50+'],t.map(r=>[`<span class="tcell">${avatar(name(r.id),'sm')}${pl(r.id)}</span>`,r.matches,r.inns,r.no,`<b>${r.runs}</b>`,`${r.hs}${r.hsNo?'*':''}`,fx(r.average,1),fx(r.strikeRate,1),r.fours,r.sixes,r.f50+r.f100]),'wide'):'<p class="muted pad">No batting data yet.</p>'}</div>`;
+ }else if(tab==='bowling'){
+  const t=statTables(db,tid).bowl;body=`<div class="card flush">${t.length?tbl(['Player','M','Overs','Runs','Wkts','Best','Avg','Eco','SR','3W'],t.map(r=>[`<span class="tcell">${avatar(name(r.id),'sm')}${pl(r.id)}</span>`,r.matches,oversStr(r.bowlingBalls),r.bowlingRuns,`<b>${r.wickets}</b>`,r.bw>=0?`${r.bw}/${r.br}`:'—',fx(r.avg,1),fx(r.economy,2),fx(r.sr,1),r.w3||0]),'wide'):'<p class="muted pad">No bowling data yet.</p>'}</div>`;
+ }else if(tab==='teams'){
+  const rows=db.teams.map(t=>teamProfile(db,t.id)).filter(p=>!tid||db.matches.some(m=>m.tournamentId===tid&&(m.teamA===p.team.id||m.teamB===p.team.id))).sort((a,b)=>b.winPct-a.winPct||b.won-a.won);
+  body=`<div class="card flush">${rows.length?tbl(['Team','P','W','L','T','Win %','Avg','High','Form'],rows.map(p=>[`<span class="tcell">${avatar(p.team.name,'sm')}${tl(p.team.id)}</span>`,p.res.length,p.won,p.lost,p.tied,`<b>${fx(p.winPct,0)}%</b>`,fx(p.avg,0),p.hi?p.hi.runs:'—',formChips(p.form)]),'wide'):'<p class="muted pad">No teams yet.</p>'}</div>`;
+ }else if(tab==='records'){
+  const r=records(db,tid),row=(k,v,s,href)=>`<a class="rec card" href="${href}"><span class="eyebrow">${k}</span><b>${v}</b><small>${s}</small></a>`;
+  body=`<div class="grid3">${r.hi?row('Highest team total',`${r.hi.runs}/${r.hi.wickets}`,`${esc(name(r.hi.team))} · ${r.hi.overs} ov`,'#/match/'+esc(r.hi.m)):''}${r.ind?row('Highest individual score',`${r.ind.runs} (${r.ind.balls})`,`${esc(name(r.ind.id))} vs ${esc(name(r.ind.vs))}`,'#/player/'+esc(r.ind.id)):''}${r.bowl?row('Best bowling figures',`${r.bowl.wickets}/${r.bowl.runs}`,`${esc(name(r.bowl.id))} vs ${esc(name(r.bowl.vs))}`,'#/player/'+esc(r.bowl.id)):''}${r.six?row('Most sixes in an innings',r.six.sixes,esc(name(r.six.id)),'#/player/'+esc(r.six.id)):''}${r.win?row('Biggest win (runs)',r.win.margin,esc(name(r.win.team)),'#/match/'+esc(r.win.m)):''}</div>${!r.hi?empty('No records yet','Records are created as soon as the first match is scored.'):''}`;
+ }else body=db.tournaments.filter(t=>!tid||t.id===tid).map(t=>`<div class="card flush"><div class="pad"><h3>${esc(t.name)}</h3></div>${pointsTable(t.id)}</div>`).join('')||empty('No tournaments','Create a tournament to get a points table.');
+ return head('Statistics',{eyebrow:'Numbers that matter',actions:filter})+tabs([['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']],tab,'stab')+`<div class="mt stack">${body}</div>`;
+}
+
+/* ---------- LIVE CENTRE (public, Supabase) ---------- */
+/* ---------- SETTINGS ---------- */
+export function settings(){
+ const theme=localStorage.getItem('phccl-theme')||'auto',cfg=getCloud();
+ const th=(v,l,ic)=>`<button class="opt${theme===v?' on':''}" data-act="theme" data-v="${v}">${icon(ic)} ${l}</button>`;
+ return head('Settings',{eyebrow:'Preferences & data'})+`<div class="grid2">
+ <section class="card"><h3>Appearance</h3><p class="muted">Dark is easier on the eyes at night matches; light is crisp in bright sun.</p><div class="opts">${th('auto','Auto','sliders')}${th('dark','Dark','moon')}${th('light','Light','sun')}</div></section>
+ <section class="card"><h3>Your data</h3><p class="muted">Everything is stored on this device. Export backups regularly.</p><div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button><label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label></div><div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div></section>
+ <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'This device is still using the factory PIN. Change it now so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
+ ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers</h3><p class="muted">Only approved scorers can publish live scores. Create the account in Supabase → Authentication, then approve it here. <b>Passwords are changed in Supabase only</b> (Authentication → Users, or the SQL snippet in <code>003_admin_roles.sql</code>).</p><div class="row"><button class="btn primary" data-act="addscorer">${icon('plus')}Approve a scorer</button><button class="btn" data-act="listscorers">${icon('users')}View scorers</button></div></section>`:''}
+ <section class="card"><h3>Scorer account</h3><p class="muted">You are signed in as <b>${esc(who()||'—')}</b>. ${cloudReady()?'Your Supabase sign-in is what lets you publish live scores.':'Supabase is not connected, so this only locks the studio on this device'+(pinSet()?' with your PIN.':'.')}</p><div class="row"><button class="btn" data-act="signout">${icon('logout')}Sign out</button><a class="btn" href="#/v/live">${icon('eye')}Open viewer mode</a></div></section>
+ <section class="card"><h3>Live broadcast (Supabase)</h3><p class="muted">Run <code>supabase/migrations/002_live_publish.sql</code>, then enter your project URL and <b>publishable / anon</b> key. Never use a secret / service-role key. Create scorer users in Supabase Auth and switch off open sign-ups.</p>
+  <form class="form" data-form="cloud"><label for="sburl">Project URL</label><input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off"><label for="sbkey">Publishable / anon key</label><input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off"><div class="row"><button class="btn primary" type="submit">Save connection</button></div></form>
+  <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live / stop for selected match</button></div><p class="mini">Once live, every ball is pushed to the public Live window within about a second.</p></section>
+ </div><p class="mini c mt">PHCCL 2.0 · rev 8 · Free & open assets: Lucide icons (ISC), Manrope & DM Sans (OFL), no tracking, works offline.</p>`;
+}
