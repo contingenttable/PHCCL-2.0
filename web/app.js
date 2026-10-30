@@ -1,5 +1,5 @@
 /* local app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings} from './engine.js';
+import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer} from './engine.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty} from './state.js';
 import {$,esc,icon,avatar,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
@@ -298,7 +298,26 @@ const A={
   const r=await pickPlayer('Add to '+t.name,cands);if(!r)return;const id=r.newName?player(S.db,r.newName):r.id;addToRoster(t.id,id);save();notice('Player added','ok')},
  async renameteam(el){const t=teamById(el.dataset.id);const v=await formSheet('Rename team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60}]);if(!v||!v.n)return;if(S.db.teams.some(x=>x.id!==t.id&&x.name.toLowerCase()===v.n.toLowerCase()))return notice('Team name already exists','bad');t.name=v.n;save()},
  async delteam(el){const t=teamById(el.dataset.id);if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
- async renameplayer(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Rename player',[{name:'n',label:'Full name',value:p.name,required:true,maxlength:80}]);if(!v||!v.n)return;if(S.db.players.some(x=>x.id!==p.id&&x.name.toLowerCase()===v.n.toLowerCase()))return notice('Another player already has that name','bad');p.name=v.n;save()},
+ async renameplayer(el){return A.editplayer(el)},
+ async editplayer(el){
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;
+  const ROLES=[['','— inferred from stats —'],['Batter','Batter'],['Bowler','Bowler'],['All-rounder','All-rounder'],['Wicket-keeper','Wicket-keeper']];
+  const HANDS=[['','— not set —'],['Right-hand bat','Right-hand bat'],['Left-hand bat','Left-hand bat']];
+  const BOWL=[['','— not set —'],['Right-arm fast','Right-arm fast'],['Right-arm medium','Right-arm medium'],['Right-arm off-spin','Right-arm off-spin'],['Right-arm leg-spin','Right-arm leg-spin'],['Left-arm fast','Left-arm fast'],['Left-arm medium','Left-arm medium'],['Left-arm orthodox','Left-arm orthodox'],['Left-arm wrist-spin','Left-arm wrist-spin'],['N/A','N/A']];
+  const DESIG=[['','— none —'],['Captain','Captain'],['Vice-Captain','Vice-Captain'],['Wicket-keeper','Wicket-keeper']];
+  const v=await formSheet('Edit player profile',[
+   {name:'name',   label:'Scoring name',         value:p.name,       required:true,  maxlength:80, placeholder:'As shown on scorecard'},
+   {name:'legalName',label:'Full legal name',     value:p.legalName||'', maxlength:120,placeholder:'e.g. Rahul Kumar Sharma'},
+   {name:'nickName', label:'Nick name',           value:p.nickName||'',  maxlength:40, placeholder:'e.g. Rocky'},
+   {name:'jersey',  label:'Jersey number',        value:p.jersey||'',    maxlength:10, placeholder:'e.g. 7'},
+   {name:'role',    label:'Player role',          type:'select', value:p.role||'',    options:ROLES},
+   {name:'hand',    label:'Batting hand',         type:'select', value:p.hand||'',    options:HANDS},
+   {name:'bowling', label:'Bowling style',        type:'select', value:p.bowling||'', options:BOWL},
+   {name:'designation',label:'Team designation',  type:'select', value:p.designation||'', options:DESIG},
+  ],{submit:'Save profile'});
+  if(!v)return;
+  try{updatePlayer(S.db,p.id,v);save();notice('Profile updated','ok')}catch(err){notice(err.message,'bad')}
+ },
  async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);save();notice('Added to team','ok')},
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');

@@ -78,9 +78,17 @@ export function playerProfile(db,id){
  const fifties=log.bat.filter(x=>x.runs>=50&&x.runs<100).length,hundreds=log.bat.filter(x=>x.runs>=100).length,thirties=log.bat.filter(x=>x.runs>=30&&x.runs<50).length;
  const ducks=log.bat.filter(x=>x.out&&x.runs===0).length;
  const threeW=log.bowl.filter(x=>x.wickets>=3).length;
- const role=base.balls+base.bowlingBalls===0?'Player':(base.bowlingBalls>0&&base.balls>0&&base.wickets>0&&base.runs>=20)?'All-rounder':base.bowlingBalls>base.balls?'Bowler':'Batter';
+ const role=p.role||( // use stored role; infer from stats if not set
+  base.balls+base.bowlingBalls===0?'Player':(base.bowlingBalls>0&&base.balls>0&&base.wickets>0&&base.runs>=20)?'All-rounder':base.bowlingBalls>base.balls?'Bowler':'Batter');
  const teams=db.teams.filter(t=>t.roster.includes(id));
  return {...base,name:db.players.find(p=>p.id===id)?.name||'Player',role,teams,log,inns,notOuts,hs,bb,mvp,pom,fifties,hundreds,thirties,ducks,threeW,
+  // stored profile fields (optional — present only if scorer has filled them in)
+  legalName:db.players.find(p=>p.id===id)?.legalName||'',
+  nickName:db.players.find(p=>p.id===id)?.nickName||'',
+  jersey:db.players.find(p=>p.id===id)?.jersey||'',
+  hand:db.players.find(p=>p.id===id)?.hand||'',
+  bowling:db.players.find(p=>p.id===id)?.bowling||'',
+  designation:db.players.find(p=>p.id===id)?.designation||'',
   boundaryPct:base.balls?100*(base.fours+base.sixes)/base.balls:0,dotPct:base.bowlingBalls?100*dots/base.bowlingBalls:0,
   bowlAvg:base.wickets?base.bowlingRuns/base.wickets:null,bowlSR:base.wickets?base.bowlingBalls/base.wickets:null,
   form:log.bat.slice(-6).map(x=>({runs:x.runs,out:x.out,balls:x.balls}))};
