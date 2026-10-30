@@ -140,6 +140,9 @@ a.card,.card[href]{display:block;transition:transform .2s,border-color .2s,box-s
 .mc-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;color:var(--muted)}.mc-team{display:inline-flex;align-items:center;gap:10px;min-width:0}.mc-team b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)}
 .mc-sc{font-family:Manrope,'DM Sans',system-ui,sans-serif;white-space:nowrap}.mc-sc b{font-size:20px;letter-spacing:-.03em;color:var(--text)}.mc-row.win b{color:var(--acc-text)}.mc-row.cur .mc-sc b{color:var(--text)}
 .mc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:12px;border-top:1px solid var(--line)}.res{font-weight:700;font-size:13px;color:var(--acc-text)}.chev{width:18px;height:18px;color:var(--dim)}
+.mc-sched{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:6px 0 2px}.mc-sched-ic{width:12px;height:12px;flex-shrink:0;color:var(--acc)}
+.mc-start{margin-left:auto}.mc-upcoming{border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 
 /* ===== live scorer ===== */
 .board{padding:clamp(16px,3vw,26px);background:radial-gradient(500px 220px at 100% 0,color-mix(in srgb,var(--acc) 17%,transparent),transparent 70%),linear-gradient(135deg,var(--hero1),var(--surface) 70%);border-color:var(--line-2);margin-bottom:14px}

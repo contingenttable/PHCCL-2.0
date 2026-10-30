@@ -42,7 +42,19 @@ export function matchCard(m){
  let foot='';if(o)foot=`<span class="res">${esc(resultText(m,name))}</span>`;
  else if(last?.target){const c=chase(m,last);foot=`<span class="res">${esc(name(last.batting))} need ${c.need} from ${c.left} balls</span>`}
  else foot=`<span class="res">${started?esc(name(last.batting))+' batting':'Match not started'}</span>`;
- return `<a class="mc card" href="#/match/${esc(m.id)}"><div class="mc-top"><span class="chip ${live?'live':'done'}">${live?(started?'LIVE':'UPCOMING'):'RESULT'}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}<div class="mc-foot">${foot}${icon('next','chev')}</div></a>`;
+ // Unstarted scheduled match: show a "Start scoring" action button inline
+ const schedLine=!started&&live&&m.scheduledAt?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(fmtMatchDate(m.scheduledAt))}</span></div>`:'';
+ const startBtn=!started&&live?`<button class="btn primary sm mc-start" data-act="startscheduled" data-id="${esc(m.id)}" title="Start scoring this match">${icon('zap')}Start</button>`:'';
+ return `<div class="mc card${!started&&live?' mc-upcoming':''}"><div class="mc-top"><span class="chip ${live?'live':'done'}">${live?(started?'LIVE':'UPCOMING'):'RESULT'}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}">${icon('next','chev')}</a>${startBtn}</div></div>`;
+}
+
+function fmtMatchDate(str){
+ if(!str)return '';
+ try{const d=new Date(str);if(isNaN(d))return str;
+  const now=new Date(),isToday=d.toDateString()===now.toDateString(),diff=Math.ceil((d-now)/864e5);
+  const day=isToday?'Today':diff===1?'Tomorrow':diff>1&&diff<7?d.toLocaleDateString('en-IN',{weekday:'short'}):d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  return `${day} · ${d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}`;
+ }catch{return str}
 }
 export function shareText(m){
  const parts=m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const p=project(i,m.rules);return `${name(i.batting)} ${p.runs}/${p.wickets} (${p.overs})`});

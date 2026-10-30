@@ -4,7 +4,7 @@ import {esc,icon,avatar} from './util.js';
 import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady} from './cloud.js';
-import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
+import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone} from './snapshot.js';
 
 /* ---------- data ---------- */
 export function snaps(){
@@ -49,23 +49,68 @@ function teamRow(s,id,team,idx){
   <span class="lc-score">${i&&i.balls>0?`${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}<small>(${esc(i.overs)})</small>`:`<small>${i?'Yet to bat':'Yet to bat'}</small>`}</span></div>`;
 }
 
-/* ---------- UPCOMING FIXTURES (device-local, always available) ---------- */
-function upcomingFixtures(){
- // Pull scheduled/postponed fixtures from local db, sorted by date (undated last).
- return S.db.fixtures
-  .filter(f=>f.status==='scheduled'||f.status==='postponed')
-  .slice()
-  .sort((a,b)=>{
-   if(!a.startsAt&&!b.startsAt)return 0;
-   if(!a.startsAt)return 1;
-   if(!b.startsAt)return -1;
-   return new Date(a.startsAt)-new Date(b.startsAt);
-  })
-  .slice(0,6);
+/* ---------- UPCOMING — reads directly from S.db, works in both cloud and local modes ----------
+   Sources:
+   A) S.db.fixtures with status='scheduled'|'postponed' (tournament fixtures without a match yet)
+   B) S.db.matches where no ball has been bowled yet (quick matches + fixture-started matches not yet begun)
+   Both are device-local so they always appear regardless of Supabase connection.
+-------------------------------------------------------------------------- */
+
+// Helper: has a match had any ball bowled?
+const matchStarted=m=>m.innings.some(inn=>inn.events.some(e=>e.type==='ball'));
+
+// Helper: look up a team name from the db by id
+const teamName=id=>S.db.teams.find(t=>t.id===id)?.name||'TBD';
+
+function upcomingItems(){
+ // A — fixture-based: scheduled/postponed fixtures that don't have a live match yet
+ const fixtureItems=S.db.fixtures
+  .filter(f=>(f.status==='scheduled'||f.status==='postponed')&&!f.matchId)
+  .map(f=>({
+   kind:'fixture',
+   id:f.id,
+   home:teamName(f.home),
+   away:teamName(f.away),
+   tournament:S.db.tournaments.find(t=>t.id===f.tournamentId)?.name||'',
+   venue:f.venue||'',
+   startsAt:f.startsAt||'',
+   postponed:f.status==='postponed'
+  }));
+
+ // B — match-based: any match object where no ball has been bowled yet
+ // (covers quick matches + tournament matches that were created but scorer hasn't started yet)
+ const fixtureMatchIds=new Set(S.db.fixtures.map(f=>f.matchId).filter(Boolean));
+ const matchItems=S.db.matches
+  .filter(m=>!matchStarted(m))
+  .map(m=>{
+   const tour=S.db.tournaments.find(t=>t.id===m.tournamentId);
+   return{
+    kind:'match',
+    id:m.id,
+    home:teamName(m.teamA),
+    away:teamName(m.teamB),
+    tournament:tour?.name||'',
+    venue:m.venue||'',
+    startsAt:m.scheduledAt||'',
+    overs:m.overs,
+    fromFixture:fixtureMatchIds.has(m.id),
+    postponed:false
+   };
+  });
+
+ // Sort: items with a date first (soonest first), undated last
+ const all=[...fixtureItems,...matchItems].sort((a,b)=>{
+  if(!a.startsAt&&!b.startsAt)return 0;
+  if(!a.startsAt)return 1;
+  if(!b.startsAt)return -1;
+  return new Date(a.startsAt)-new Date(b.startsAt);
+ });
+
+ return all.slice(0,8);
 }
 
 function fmtDate(str){
- if(!str)return 'Date TBD';
+ if(!str)return 'Waiting to start';
  try{
   const d=new Date(str);
   if(isNaN(d))return str;
@@ -77,43 +122,21 @@ function fmtDate(str){
  }catch{return str}
 }
 
-function upcomingCard(f,k){
- const nm=id=>S.db.teams.find(t=>t.id===id)?.name||'TBD';
- const tn=S.db.tournaments.find(t=>t.teamIds?.includes(f.home)||t.teamIds?.includes(f.away));
- const homeNm=nm(f.home),awayNm=nm(f.away);
- const postponed=f.status==='postponed';
- return `<div class="vcard vup-card stg" style="--i:${k}">
+function upcomingCard(item,k){
+ const chipCls=item.postponed?' warn':'';
+ const chipLabel=item.postponed?'POSTPONED':'UPCOMING';
+ const meta=[item.tournament,item.venue,item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
+ return `<div class="vcard vup-card" style="--i:${k}">
   <div class="lc-top">
-   <span class="chip${postponed?' warn':''}">${postponed?'POSTPONED':'UPCOMING'}</span>
-   <small>${esc(tn?.name||'Friendly')}${f.venue?` · ${esc(f.venue)}`:''}</small>
+   <span class="chip${chipCls}">${chipLabel}</span>
+   <small>${esc(meta||'Friendly')}</small>
   </div>
   <div class="vup-vs">
-   <div class="vup-team">${avatar(homeNm,'sm')}<b>${esc(homeNm)}</b></div>
+   <div class="vup-team">${avatar(item.home,'sm')}<b>${esc(item.home)}</b></div>
    <span class="vup-sep"><em>VS</em></span>
-   <div class="vup-team vup-away">${avatar(awayNm,'sm')}<b>${esc(awayNm)}</b></div>
+   <div class="vup-team vup-away">${avatar(item.away,'sm')}<b>${esc(item.away)}</b></div>
   </div>
-  <div class="vup-meta">
-   ${icon('clock','vup-ic')}<span>${esc(fmtDate(f.startsAt))}</span>
-  </div>
- </div>`;
-}
-
-/* Quick match / any match that has been created but no ball bowled yet — shown as an upcoming card. */
-function quickUpcomingCard({id,snap:s},k){
- const tn=s.tournament||'Friendly';
- return `<div class="vcard vup-card stg" style="--i:${k}">
-  <div class="lc-top">
-   <span class="chip">${icon('zap','vup-ic-sm')}UPCOMING</span>
-   <small>${esc(tn)}${s.venue?` · ${esc(s.venue)}`:''}${s.overs?` · ${s.overs} ov`:''}</small>
-  </div>
-  <div class="vup-vs">
-   <div class="vup-team">${avatar(s.teamA,'sm')}<b>${esc(s.teamA)}</b></div>
-   <span class="vup-sep"><em>VS</em></span>
-   <div class="vup-team vup-away">${avatar(s.teamB,'sm')}<b>${esc(s.teamB)}</b></div>
-  </div>
-  <div class="vup-meta">
-   ${icon('clock','vup-ic')}<span>Waiting to start</span>
-  </div>
+  <div class="vup-meta">${icon('clock','vup-ic')}<span>${esc(fmtDate(item.startsAt))}</span></div>
  </div>`;
 }
 
@@ -134,26 +157,15 @@ function miniResult({id,snap:s}){
  return `<a class="vrow vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}"><span class="vr-t">${avatar(s.teamA,'sm')}<b>${esc(s.teamA)}</b><em>${sc(s.teamA)}</em></span><span class="vr-t">${avatar(s.teamB,'sm')}<b>${esc(s.teamB)}</b><em>${sc(s.teamB)}</em></span><small>${esc(s.result||'Result pending')}</small></a>`;
 }
 export function live(){
- const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap)),up=all.filter(x=>!started(x.snap)&&!isDone(x.snap));
- const fixtures=upcomingFixtures();
+ const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap));
+ const upcoming=upcomingItems();
  let body;
  if(loading())body=`<div class="lgrid">${skel(2)}</div>`;
  else if(lv.length)body=`<div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
- else body=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.${(up.length+fixtures.length)?` ${up.length+fixtures.length} match${(up.length+fixtures.length)>1?'es':''} coming up.`:''}</p></div>`;
+ else body=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.${upcoming.length?` ${upcoming.length} match${upcoming.length>1?'es':''} coming up.`:''}</p></div>`;
 
- // Merge fixture-based upcoming + quick-match upcoming into one section.
- // Fixtures first (tournament context), then quick/unstarted matches.
- // De-duplicate: if a fixture already has a matchId that appears in `up`, skip the quick card.
- const fixtureMatchIds=new Set(S.db.fixtures.map(f=>f.matchId).filter(Boolean));
- const quickUp=up.filter(x=>!fixtureMatchIds.has(x.id));
- const totalUp=fixtures.length+quickUp.length;
-
- const upcomingSection=totalUp
-  ?`<div class="vsect"><h2>Upcoming matches</h2></div>
-    <div class="vup-grid">${
-      fixtures.map((f,k)=>upcomingCard(f,k)).join('')+
-      quickUp.map((x,k)=>quickUpcomingCard(x,fixtures.length+k)).join('')
-    }</div>`
+ const upcomingSection=upcoming.length
+  ?`<div class="vsect"><h2>Upcoming matches</h2></div><div class="vup-grid">${upcoming.map((x,k)=>upcomingCard(x,k)).join('')}</div>`
   :'';
 
  return vhead('Live scores',lv.length?'Happening now':'Live scores',lv.length?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`:'Follow every ball as it happens')+banner()+body

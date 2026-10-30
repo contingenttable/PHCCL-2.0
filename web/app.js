@@ -165,18 +165,65 @@ async function addBall(d){
 /* ---------- actions ---------- */
 const A={
  async quick(){
-  const v=await formSheet('Quick match',[
-   {name:'a',label:'Team A',placeholder:'e.g. Khaata Warriors',required:true,maxlength:60},{name:'b',label:'Team B',placeholder:'e.g. Panthers XI',required:true,maxlength:60},
-   {name:'overs',label:'Overs per innings',type:'number',value:10,min:1,max:50,required:true},{name:'players',label:'Players per side',type:'number',value:11,min:2,max:15,required:true},
-   {name:'toss',label:'Toss won by',type:'select',value:'',options:[['','Skip toss (Team A bats first)'],['a','Team A'],['b','Team B']]},{name:'elected',label:'Elected to',type:'select',value:'bat',options:[['bat','Bat first'],['bowl','Bowl first']]},
-   {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'}],{submit:'Start match',note:'Type an existing team name to reuse its squad. New teams are saved automatically.'});
-  if(!v)return;const db=S.db;
-  const norm=s=>s.trim().replace(/\s+/g,' '),find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||team(db,n,[]);
-  const na=norm(v.a),nb=norm(v.b);if(!na||!nb||na.toLowerCase()===nb.toLowerCase())return notice('Enter two different team names','bad');
-  const ov=+v.overs,pp=+v.players;if(!Number.isInteger(ov)||ov<1||ov>50)return notice('Overs must be 1–50','bad');if(!Number.isInteger(pp)||pp<2||pp>15)return notice('Players per side must be 2–15','bad');
-  const ta=find(na),tb=find(nb);let first=ta,second=tb;if(v.toss){const w=v.toss==='a'?ta:tb,l=w===ta?tb:ta;[first,second]=v.elected==='bat'?[w,l]:[l,w]}
-  const rules={maxWickets:pp-1};if(v.maxb)rules.maxOversPerBowler=+v.maxb;
-  try{const m=match(db,first.id,second.id,ov,rules);if(v.toss)m.toss={winner:(v.toss==='a'?ta:tb).id,elected:v.elected};S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}catch(err){notice(err.message,'bad')}
+  // Build the form HTML manually so we can offer two submit buttons (Start now vs Schedule)
+  const teamOpts=S.db.teams.length?S.db.teams.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join(''):'';
+  const s=openSheet('Quick match',`<form class="form" id="qmf" autocomplete="off">
+   <label for="qma">Team A</label><input id="qma" name="a" placeholder="e.g. Khaata Warriors" required maxlength="60" list="qm-teams" autocomplete="off">
+   <label for="qmb">Team B</label><input id="qmb" name="b" placeholder="e.g. Panthers XI" required maxlength="60" list="qm-teams" autocomplete="off">
+   <datalist id="qm-teams">${teamOpts}</datalist>
+   <div class="row2">
+    <span><label for="qmov">Overs</label><input id="qmov" name="overs" type="number" value="10" min="1" max="50" required></span>
+    <span><label for="qmpp">Players/side</label><input id="qmpp" name="players" type="number" value="11" min="2" max="15" required></span>
+   </div>
+   <label for="qmtoss">Toss won by</label>
+   <select id="qmtoss" name="toss"><option value="">Skip toss (Team A bats first)</option><option value="a">Team A</option><option value="b">Team B</option></select>
+   <label for="qmel">Elected to</label>
+   <select id="qmel" name="elected"><option value="bat">Bat first</option><option value="bowl">Bowl first</option></select>
+   <label for="qmmx">Max overs per bowler <small>(optional)</small></label>
+   <input id="qmmx" name="maxb" type="number" min="1" max="50" placeholder="No limit">
+   <label for="qmdt">Schedule date &amp; time <small>(optional — leave blank to start now)</small></label>
+   <input id="qmdt" name="date" type="datetime-local">
+   <p class="mini">Type an existing team name to reuse its squad. New teams are saved automatically.</p>
+   <div class="sheet-actions">
+    <button type="button" class="btn" data-close>Cancel</button>
+    <button type="button" class="btn" id="qm-sched">${icon('cal')} Schedule</button>
+    <button type="submit" class="btn primary">${icon('zap')} Start now</button>
+   </div>
+  </form>`);
+
+  const parse=()=>{
+   const f=s.el.querySelector('#qmf');
+   return Object.fromEntries(new FormData(f));
+  };
+  const build=v=>{
+   const db=S.db;
+   const norm=str=>str.trim().replace(/\s+/g,' '),find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||team(db,n,[]);
+   const na=norm(v.a||''),nb=norm(v.b||'');
+   if(!na||!nb||na.toLowerCase()===nb.toLowerCase()){notice('Enter two different team names','bad');return null}
+   const ov=+v.overs,pp=+v.players;
+   if(!Number.isInteger(ov)||ov<1||ov>50){notice('Overs must be 1–50','bad');return null}
+   if(!Number.isInteger(pp)||pp<2||pp>15){notice('Players per side must be 2–15','bad');return null}
+   const ta=find(na),tb=find(nb);let first=ta,second=tb;
+   if(v.toss){const w=v.toss==='a'?ta:tb,l=w===ta?tb:ta;[first,second]=v.elected==='bat'?[w,l]:[l,w]}
+   const rules={maxWickets:pp-1};if(v.maxb)rules.maxOversPerBowler=+v.maxb;
+   try{const m=match(db,first.id,second.id,ov,rules);
+    if(v.toss)m.toss={winner:(v.toss==='a'?ta:tb).id,elected:v.elected};
+    return m;
+   }catch(err){notice(err.message,'bad');return null}
+  };
+
+  // Start now
+  s.el.querySelector('#qmf').onsubmit=e=>{
+   e.preventDefault();const v=parse();const m=build(v);if(!m)return;
+   s.close();S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250);
+  };
+
+  // Schedule for later
+  s.el.querySelector('#qm-sched').onclick=()=>{
+   const v=parse();const m=build(v);if(!m)return;
+   if(v.date)m.scheduledAt=v.date;
+   s.close();save();notice(`${m.scheduledAt?'Match scheduled':'Match saved'} — tap Start on the Matches page when ready`,'ok');render();
+  };
  },
  async setup(){await ensurePlayers()},
  pick(el){return pickRole(el.dataset.role)},
@@ -208,6 +255,7 @@ const A={
   const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
  },
  openscorer(el){S.selected=el.dataset.id},
+ startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
  async delmatch(el){if(await confirmSheet('Delete this match?','The scorecard and all ball-by-ball data will be removed from this device.',{ok:'Delete',danger:true})){const id=el.dataset.id;S.db.matches=S.db.matches.filter(m=>m.id!==id);for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';location.hash='#/matches';save()}},
  /* teams & players */
  async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team'});
