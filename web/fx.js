@@ -1,4 +1,4 @@
-/* PHCCL 2.0 rev 8 — effects layer. Pure progressive enhancement: nothing here is needed to score or watch a match,
+/* local rev 8 — effects layer. Pure progressive enhancement: nothing here is needed to score or watch a match,
    and every effect switches itself off for prefers-reduced-motion. No external assets (CSP-safe). */
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine=matchMedia('(hover:hover) and (pointer:fine)');

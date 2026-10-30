@@ -1,4 +1,4 @@
-/* PHCCL 2.0 design system — dark / light, embossed controls, mobile · tablet · desktop. */
+/* local design system — dark / light, embossed controls, mobile · tablet · desktop. */
 :root,:root[data-theme=dark]{
  color-scheme:dark;
  --bg:#070d18;--bg-glow1:rgba(200,241,105,.10);--bg-glow2:rgba(70,130,210,.20);

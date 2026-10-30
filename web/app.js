@@ -1,4 +1,4 @@
-/* PHCCL 2.0 app shell: router, theme, event delegation, scoring flows. */
+/* local app shell: router, theme, event delegation, scoring flows. */
 import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings} from './engine.js';
 import {S,load,persist,name,teamById,matchById,current,hooks} from './state.js';
 import {$,esc,icon,avatar,oversStr} from './util.js';
@@ -71,7 +71,7 @@ function paint(r){
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=r.mode==='viewer'&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.title=r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL 2.0`;
+ document.title=r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isScorer()?`Scorer · ${who()||'online'}`:'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}

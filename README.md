@@ -1,4 +1,4 @@
-# PHCCL 2.0 — Premium Cricket Scorer (revision 8)
+# local — Premium Cricket Scorer (revision 8)
 
 Offline-first tennis-ball cricket scoring with a Cricbuzz / CricHeroes-style interface. Works on phone, tablet and desktop, in dark and light themes. **This is source code — not a compiled APK, not a deployed site and not a certified scoring service.**
 

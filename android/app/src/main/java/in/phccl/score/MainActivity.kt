@@ -31,7 +31,7 @@ class MainActivity:ComponentActivity(){override fun onCreate(savedInstanceState:
   scope.launch{dao.addDelivery(e);if((e.completed%2)==1){val old=striker;striker=nonstriker;nonstriker=old};val s=CricketEngine.calculate(inningsEvents+e);if(s.legalBalls%6==0&&wide==0&&noBall==0){val old=striker;striker=nonstriker;nonstriker=old};if(wicket.isNotEmpty()){if(striker==dismissal)striker="";if(nonstriker==dismissal)nonstriker=""};msg="Recorded"}
  }
  Column(Modifier.fillMaxSize().background(bg)) {
-  Text("PHCCL 2.0",Modifier.padding(16.dp),color=lime,fontSize=26.sp,fontWeight=FontWeight.Bold)
+  Text("local",Modifier.padding(16.dp),color=lime,fontSize=26.sp,fontWeight=FontWeight.Bold)
   Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("Home","Scoring","Matches","Teams","Players").forEach{Button(onClick={tab=it}){Text(it)}}}
   LazyColumn(Modifier.fillMaxSize().padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
    item {if(msg.isNotBlank())Text(msg,color=lime)}

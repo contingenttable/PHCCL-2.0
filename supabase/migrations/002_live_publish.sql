@@ -1,4 +1,4 @@
--- PHCCL 2.0 live score publishing. Run as project owner in Supabase SQL editor.
+-- local live score publishing. Run as project owner in Supabase SQL editor.
 -- Public users can SELECT only published match snapshots. Authenticated owners can publish only their own rows.
 create extension if not exists pgcrypto;
 create table if not exists public.phccl_public_scores (

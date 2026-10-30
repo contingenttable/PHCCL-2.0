@@ -1,4 +1,4 @@
--- PHCCL 2.0 · rev 8 — admin + approved-scorer roles, and the default admin account.
+-- local · rev 8 — admin + approved-scorer roles, and the default admin account.
 -- Run AFTER 002_live_publish.sql, in Supabase → SQL Editor (as project owner). Safe to re-run.
 --
 -- What this does

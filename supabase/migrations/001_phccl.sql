@@ -1,4 +1,4 @@
--- PHCCL 2.0 online schema starter. Apply manually after reviewing. 
+-- local online schema starter. Apply manually after reviewing. 
 -- Public access is read-only and limited to published match summaries.
 create extension if not exists pgcrypto;
 create table if not exists public.phccl_profiles (

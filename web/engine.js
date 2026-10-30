@@ -1,4 +1,4 @@
-/* PHCCL 2.0: deterministic cricket scoring projections. No network or DOM dependencies. */
+/* local: deterministic cricket scoring projections. No network or DOM dependencies. */
 export const uid=()=>globalThis.crypto?.randomUUID?.() || 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2);
 export const blank=()=>({version:2,players:[],teams:[],tournaments:[],fixtures:[],matches:[],audit:[]});
 export const emptyInnings=(batting,bowling)=>({id:uid(),batting,bowling,events:[],striker:'',nonStriker:'',bowler:'',status:'live',target:null});
