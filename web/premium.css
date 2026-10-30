@@ -217,3 +217,30 @@ html[data-vt=slide]::view-transition-old(root),html[data-vt=slide]::view-transit
 html{scroll-behavior:smooth;scrollbar-color:var(--line-2) transparent}
 ::selection{background:var(--acc);color:var(--acc-ink,#04271b)}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.gate-card:after,.chip.live:before,.route-bar,.rip,.gate-card .form>*{animation:none!important}.fx-canvas{display:none}}
+
+/* ───────────── 8 · Upcoming / Premiere hero card refinements ───────────── */
+
+/* light theme: softer gradient, visible shimmer */
+:root[data-theme=light] .vup-hero{
+ background:linear-gradient(135deg,rgba(47,95,224,.10),rgba(122,77,240,.08) 50%,rgba(18,178,124,.09) 100%),
+            linear-gradient(150deg,rgba(255,255,255,.9),rgba(255,255,255,.6));
+ border-color:rgba(122,77,240,.28);
+}
+:root[data-theme=light] .vup-hero::after{
+ background:linear-gradient(100deg,transparent 20%,rgba(122,77,240,.3) 40%,rgba(18,178,124,.3) 55%,transparent 75%);
+ background-size:200% 100%;
+ mix-blend-mode:multiply;
+}
+:root[data-theme=light] .vup-cd{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.08)}
+:root[data-theme=light] .vup-cd-time{color:var(--text)}
+:root[data-theme=light] .vup-cd-urgent{background:rgba(214,42,77,.07);border-color:rgba(214,42,77,.22)}
+:root[data-theme=light] .vup-vs-badge{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1)}
+
+/* reduce motion: no shimmer, no countdown pulse */
+@media(prefers-reduced-motion:reduce){
+ .vup-hero::after{animation:none}
+ .vup-cd-urgent .vup-cd-time{animation:none}
+}
+
+/* live section header icon */
+.vsect .ic.vup-sect-ic{color:var(--acc);margin-right:6px;vertical-align:-2px}

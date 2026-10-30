@@ -4,7 +4,7 @@ import {esc,icon,avatar} from './util.js';
 import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady} from './cloud.js';
-import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone} from './snapshot.js';
+import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
 
 /* ---------- data ---------- */
 export function snaps(){
@@ -109,35 +109,55 @@ function upcomingItems(){
  return all.slice(0,8);
 }
 
-function fmtDate(str){
- if(!str)return 'Waiting to start';
+// Returns { label, urgent, seconds } — drives the live countdown display
+function countdownData(startsAt){
+ if(!startsAt)return{label:'Starting soon',urgent:false,seconds:null};
  try{
-  const d=new Date(str);
-  if(isNaN(d))return str;
-  const now=new Date(),isToday=d.toDateString()===now.toDateString();
-  const diff=Math.ceil((d-now)/864e5);
-  const dayLabel=isToday?'Today':diff===1?'Tomorrow':diff>1&&diff<7?d.toLocaleDateString('en-IN',{weekday:'short'}):d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-  const time=d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}).replace(/\bam\b/i,'AM').replace(/\bpm\b/i,'PM');
-  return `${dayLabel} · ${time}`;
- }catch{return str}
+  const diff=Math.round((new Date(startsAt)-Date.now())/1000);
+  if(diff<=0)return{label:'Starting now',urgent:true,seconds:0};
+  if(diff<60)return{label:`${diff}s`,urgent:true,seconds:diff};
+  if(diff<3600){const m=Math.floor(diff/60),s=diff%60;return{label:`${m}m ${s.toString().padStart(2,'0')}s`,urgent:diff<600,seconds:diff}}
+  if(diff<86400){const h=Math.floor(diff/3600),m=Math.floor((diff%3600)/60);return{label:`${h}h ${m.toString().padStart(2,'0')}m`,urgent:false,seconds:diff}}
+  const d=Math.floor(diff/86400);return{label:`${d} day${d>1?'s':''}`,urgent:false,seconds:diff}
+ }catch{return{label:'Starting soon',urgent:false,seconds:null}}
 }
 
-function upcomingCard(item,k){
+// Premier upcoming card — YouTube premiere style with live countdown
+function upcomingCard(item,k,isHero=false){
  const chipCls=item.postponed?' warn':'';
  const chipLabel=item.postponed?'POSTPONED':'UPCOMING';
  const meta=[item.tournament,item.venue,item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
- return `<div class="vcard vup-card" style="--i:${k}">
+ const cd=countdownData(item.startsAt);
+ const cdId=`cd-${esc(item.id)}`;
+ const cdHtml=item.postponed
+  ?`<div class="vup-meta">${icon('clock','vup-ic')}<span>Postponed</span></div>`
+  :`<div class="vup-cd${cd.urgent?' vup-cd-urgent':''}" id="${cdId}" data-at="${esc(item.startsAt||'')}" data-cd>
+     <span class="vup-cd-label">Starts in</span>
+     <span class="vup-cd-time">${esc(cd.label)}</span>
+   </div>`;
+ return `<div class="vcard vup-card${isHero?' vup-hero':''}" style="--i:${k}" data-up-id="${esc(item.id)}">
   <div class="lc-top">
    <span class="chip${chipCls}">${chipLabel}</span>
    <small>${esc(meta||'Friendly')}</small>
   </div>
   <div class="vup-vs">
-   <div class="vup-team">${avatar(item.home,'sm')}<b>${esc(item.home)}</b></div>
-   <span class="vup-sep"><em>VS</em></span>
-   <div class="vup-team vup-away">${avatar(item.away,'sm')}<b>${esc(item.away)}</b></div>
+   <div class="vup-team">${avatar(item.home,isHero?'lg':'sm')}<b>${esc(item.home)}</b></div>
+   <div class="vup-sep-wrap"><em class="vup-vs-badge">VS</em>${isHero?`<small class="vup-sep-meta">${esc(item.overs?item.overs+' overs':'Match')}</small>`:''}</div>
+   <div class="vup-team vup-away">${avatar(item.away,isHero?'lg':'sm')}<b>${esc(item.away)}</b></div>
   </div>
-  <div class="vup-meta">${icon('clock','vup-ic')}<span>${esc(fmtDate(item.startsAt))}</span></div>
+  ${cdHtml}
  </div>`;
+}
+
+// Tick all live countdowns on the page — called every second
+export function tickCountdowns(){
+ document.querySelectorAll('[data-cd]').forEach(el=>{
+  const at=el.dataset.at;
+  const cd=countdownData(at);
+  const timeEl=el.querySelector('.vup-cd-time');
+  if(timeEl)timeEl.textContent=cd.label;
+  el.classList.toggle('vup-cd-urgent',cd.urgent);
+ });
 }
 
 
@@ -159,18 +179,42 @@ function miniResult({id,snap:s}){
 export function live(){
  const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap));
  const upcoming=upcomingItems();
- let body;
- if(loading())body=`<div class="lgrid">${skel(2)}</div>`;
- else if(lv.length)body=`<div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
- else body=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.${upcoming.length?` ${upcoming.length} match${upcoming.length>1?'es':''} coming up.`:''}</p></div>`;
+ const hasLive=lv.length>0;
 
- const upcomingSection=upcoming.length
-  ?`<div class="vsect"><h2>Upcoming matches</h2></div><div class="vup-grid">${upcoming.map((x,k)=>upcomingCard(x,k)).join('')}</div>`
+ // When nothing is live, upcoming takes the hero position at the top
+ let upcomingSection='';
+ if(upcoming.length){
+  const heroCard=upcomingCard(upcoming[0],0,true);
+  const restCards=upcoming.slice(1).map((x,k)=>upcomingCard(x,k+1,false)).join('');
+  upcomingSection=`<div class="vsect vup-sect"><h2>${icon('cal','vup-sect-ic')}Upcoming matches</h2></div>
+   <div class="vup-hero-wrap">${heroCard}</div>
+   ${restCards?`<div class="vup-grid">${restCards}</div>`:''}`;
+ }
+
+ let liveSection='';
+ if(loading()){
+  liveSection=`<div class="lgrid">${skel(2)}</div>`;
+ }else if(hasLive){
+  liveSection=`<div class="vsect"><h2>${icon('radio','vup-sect-ic')}Live now</h2></div>
+   <div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
+ }else if(!upcoming.length){
+  liveSection=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.</p></div>`;
+ }
+
+ const resultsSection=done.length
+  ?`<div class="vsect"><h2>Latest results</h2><a class="more" href="#/v/recent">All results ${icon('next')}</a></div><div class="vlist stg">${done.slice(0,3).map(miniResult).join('')}</div>`
   :'';
 
- return vhead('Live scores',lv.length?'Happening now':'Live scores',lv.length?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`:'Follow every ball as it happens')+banner()+body
-  +upcomingSection
-  +(done.length?`<div class="vsect"><h2>Latest results</h2><a class="more" href="#/v/recent">All results ${icon('next')}</a></div><div class="vlist stg">${done.slice(0,3).map(miniResult).join('')}</div>`:'');
+ // Layout: if live → live first, then upcoming, then results
+ //         if no live → upcoming hero first, then results
+ const body=hasLive
+  ?liveSection+upcomingSection+resultsSection
+  :upcomingSection+liveSection+resultsSection;
+
+ return vhead('Live scores',hasLive?'Happening now':'Live scores',
+  hasLive?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`
+  :upcoming.length?`${upcoming.length} match${upcoming.length>1?'es':''} coming up`:'Follow every ball as it happens')
+  +banner()+body;
 }
 
 /* ---------- RECENT gallery ---------- */

@@ -351,6 +351,70 @@ a.vcard{display:block;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-
 .vup-sep{flex:0 0 auto;text-align:center}.vup-sep em{display:block;font:800 10px Manrope,sans-serif;letter-spacing:.1em;color:var(--muted);font-style:normal;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
 .vup-meta{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding-top:10px;border-top:1px solid var(--line)}.vup-meta .ic{width:13px;height:13px;flex-shrink:0}
 .vup-ic{color:var(--acc)}.vup-ic-sm{width:11px;height:11px;vertical-align:-1px;margin-right:3px}
+
+/* ── Upcoming section header ── */
+.vup-sect{gap:10px}.vup-sect-ic{width:15px;height:15px;color:var(--acc);margin-right:4px;vertical-align:-2px}
+
+/* ── Hero premiere card (first / next upcoming match) ── */
+.vup-hero-wrap{margin-bottom:12px}
+.vup-hero{
+ padding:22px 20px 20px;
+ background:linear-gradient(135deg,rgba(77,124,255,.13) 0%,rgba(167,123,255,.10) 50%,rgba(52,229,160,.10) 100%),
+            linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 60%);
+ border-color:rgba(167,123,255,.35);
+ position:relative;overflow:hidden;
+}
+/* animated shimmer border on hero */
+.vup-hero::after{
+ content:'';position:absolute;inset:-1px;border-radius:inherit;
+ background:linear-gradient(100deg,transparent 20%,rgba(167,123,255,.5) 40%,rgba(52,229,160,.5) 55%,transparent 75%);
+ background-size:200% 100%;
+ animation:premiere-shimmer 3s linear infinite;
+ pointer-events:none;z-index:0;mix-blend-mode:screen;
+}
+@keyframes premiere-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+.vup-hero>*{position:relative;z-index:1}
+
+/* Hero VS layout — large avatars, bold names */
+.vup-hero .vup-vs{margin:16px 0 0;gap:12px}
+.vup-hero .vup-team{flex-direction:column;align-items:center;text-align:center;gap:8px;flex:1}
+.vup-hero .vup-away{flex-direction:column;align-items:center;text-align:right}
+.vup-hero .vup-team b{font:800 clamp(13px,4vw,17px) Manrope,sans-serif;white-space:normal;line-height:1.2;text-align:center}
+.vup-sep-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
+.vup-vs-badge{font:900 13px Manrope,sans-serif;letter-spacing:.14em;color:var(--muted);font-style:normal;
+ padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
+.vup-sep-meta{font-size:11px;color:var(--dim);font-style:normal;white-space:nowrap}
+
+/* ── Countdown block ── */
+.vup-cd{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:2px;margin-top:18px;padding:14px 16px;
+ border-radius:16px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);
+ text-align:center;
+}
+.vup-cd-label{font:600 11px 'DM Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.vup-cd-time{font:900 clamp(28px,8vw,44px)/1 Manrope,sans-serif;letter-spacing:-.04em;color:var(--text);
+ transition:color .4s}
+/* urgent: pulsing red-green when < 10 min */
+.vup-cd-urgent{background:rgba(214,42,77,.1);border-color:rgba(214,42,77,.3)}
+.vup-cd-urgent .vup-cd-label{color:var(--danger)}
+.vup-cd-urgent .vup-cd-time{color:var(--danger);animation:cd-pulse 1s ease-in-out infinite alternate}
+@keyframes cd-pulse{from{opacity:1}to{opacity:.55}}
+
+/* Non-hero compact countdown */
+.vup-card:not(.vup-hero) .vup-cd{
+ flex-direction:row;gap:6px;margin-top:10px;padding:8px 12px;
+ border-radius:12px;justify-content:flex-start;
+}
+.vup-card:not(.vup-hero) .vup-cd-label{font-size:11px}
+.vup-card:not(.vup-hero) .vup-cd-time{font:800 15px Manrope,sans-serif;letter-spacing:-.02em}
+
+/* ── Mobile refinements ── */
+@media(max-width:520px){
+ .vup-hero{padding:18px 16px}
+ .vup-hero .vup-cd-time{font-size:clamp(24px,9vw,36px)}
+ .vup-hero .vup-team b{font-size:clamp(12px,3.8vw,16px)}
+}
 .vlist{display:grid;gap:10px}@media(min-width:800px){.vlist{grid-template-columns:1fr 1fr}}
 .vrow{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:14px 16px}.vr-t{display:flex;align-items:center;gap:9px;min-width:0}.vr-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vr-t em{margin-left:auto;font:800 15px Manrope,sans-serif;font-style:normal}
 .vrow>small{grid-column:1/-1;color:var(--acc);font-weight:700}

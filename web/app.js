@@ -99,7 +99,7 @@ async function refreshPub(){
  if(VW.sigOf()===oldSig)return;
  badge();if(!VW.patch(r.page,r.arg,prev))paint(r);
 }
-setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at)},1000);
+setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickCountdowns()},1000);
 setInterval(()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
 
