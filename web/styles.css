@@ -337,6 +337,16 @@ a.vcard{display:block;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-
 .lc-crease{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 0;font-size:12.5px;color:var(--muted)}.lc-crease em{color:var(--acc);font-style:normal;font-weight:800}.lc-crease .bw .ic{width:13px;height:13px;margin-right:5px;vertical-align:-2px;color:var(--acc)}
 .lc-foot{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding-top:11px;border-top:1px solid var(--line);font:700 12.5px 'DM Sans',sans-serif;color:var(--acc)}
 .idle{text-align:center;padding:38px 20px}.idle-ball{width:88px;margin:0 auto 14px;animation:float 6s ease-in-out infinite;filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}.idle h3{margin-bottom:6px}
+
+/* upcoming fixtures grid (viewer live page) */
+.vup-grid{display:grid;gap:12px}@media(min-width:600px){.vup-grid{grid-template-columns:1fr 1fr}}@media(min-width:1000px){.vup-grid{grid-template-columns:1fr 1fr 1fr}}
+.vup-card{padding:16px 18px}
+.vup-vs{display:flex;align-items:center;gap:8px;margin:10px 0 12px}
+.vup-team{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.vup-team b{font:700 14px 'DM Sans',sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vup-away{flex-direction:row-reverse;text-align:right}
+.vup-sep{flex:0 0 auto;text-align:center}.vup-sep em{display:block;font:800 10px Manrope,sans-serif;letter-spacing:.1em;color:var(--muted);font-style:normal;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.vup-meta{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding-top:10px;border-top:1px solid var(--line)}.vup-meta .ic{width:13px;height:13px;flex-shrink:0}
+.vup-ic{color:var(--acc)}
 .vlist{display:grid;gap:10px}@media(min-width:800px){.vlist{grid-template-columns:1fr 1fr}}
 .vrow{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:14px 16px}.vr-t{display:flex;align-items:center;gap:9px;min-width:0}.vr-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vr-t em{margin-left:auto;font:800 15px Manrope,sans-serif;font-style:normal}
 .vrow>small{grid-column:1/-1;color:var(--acc);font-weight:700}

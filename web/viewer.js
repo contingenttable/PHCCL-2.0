@@ -49,7 +49,56 @@ function teamRow(s,id,team,idx){
   <span class="lc-score">${i&&i.balls>0?`${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}<small>(${esc(i.overs)})</small>`:`<small>${i?'Yet to bat':'Yet to bat'}</small>`}</span></div>`;
 }
 
-/* ---------- LIVE SCORES window ---------- */
+/* ---------- UPCOMING FIXTURES (device-local, always available) ---------- */
+function upcomingFixtures(){
+ // Pull scheduled/postponed fixtures from local db, sorted by date (undated last).
+ return S.db.fixtures
+  .filter(f=>f.status==='scheduled'||f.status==='postponed')
+  .slice()
+  .sort((a,b)=>{
+   if(!a.startsAt&&!b.startsAt)return 0;
+   if(!a.startsAt)return 1;
+   if(!b.startsAt)return -1;
+   return new Date(a.startsAt)-new Date(b.startsAt);
+  })
+  .slice(0,6);
+}
+
+function fmtDate(str){
+ if(!str)return 'Date TBD';
+ try{
+  const d=new Date(str);
+  if(isNaN(d))return str;
+  const now=new Date(),isToday=d.toDateString()===now.toDateString();
+  const diff=Math.ceil((d-now)/864e5);
+  const dayLabel=isToday?'Today':diff===1?'Tomorrow':diff>1&&diff<7?d.toLocaleDateString('en-IN',{weekday:'short'}):d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  const time=d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true}).replace(/\bam\b/i,'AM').replace(/\bpm\b/i,'PM');
+  return `${dayLabel} · ${time}`;
+ }catch{return str}
+}
+
+function upcomingCard(f,k){
+ const nm=id=>S.db.teams.find(t=>t.id===id)?.name||'TBD';
+ const tn=S.db.tournaments.find(t=>t.teamIds?.includes(f.home)||t.teamIds?.includes(f.away));
+ const homeNm=nm(f.home),awayNm=nm(f.away);
+ const postponed=f.status==='postponed';
+ return `<div class="vcard vup-card stg" style="--i:${k}">
+  <div class="lc-top">
+   <span class="chip${postponed?' warn':''}">${postponed?'POSTPONED':'UPCOMING'}</span>
+   <small>${esc(tn?.name||'Friendly')}${f.venue?` · ${esc(f.venue)}`:''}</small>
+  </div>
+  <div class="vup-vs">
+   <div class="vup-team">${avatar(homeNm,'sm')}<b>${esc(homeNm)}</b></div>
+   <span class="vup-sep"><em>VS</em></span>
+   <div class="vup-team vup-away">${avatar(awayNm,'sm')}<b>${esc(awayNm)}</b></div>
+  </div>
+  <div class="vup-meta">
+   ${icon('clock','vup-ic')}<span>${esc(fmtDate(f.startsAt))}</span>
+  </div>
+ </div>`;
+}
+
+
 function liveCard({id,snap:s}){
  const i=curInn(s),sig=`${i?.runs}/${i?.wickets}/${i?.balls}`;
  const over=(i?.recent||[]).slice(-6);
@@ -67,11 +116,18 @@ function miniResult({id,snap:s}){
 }
 export function live(){
  const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap)),up=all.filter(x=>!started(x.snap)&&!isDone(x.snap));
+ const fixtures=upcomingFixtures();
  let body;
  if(loading())body=`<div class="lgrid">${skel(2)}</div>`;
  else if(lv.length)body=`<div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
  else body=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.${up.length?` ${up.length} match${up.length>1?'es':''} coming up.`:''}</p></div>`;
+
+ const upcomingSection=fixtures.length
+  ?`<div class="vsect"><h2>Upcoming fixtures</h2></div><div class="vup-grid stg">${fixtures.map(upcomingCard).join('')}</div>`
+  :'';
+
  return vhead('Live scores',lv.length?'Happening now':'Live scores',lv.length?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`:'Follow every ball as it happens')+banner()+body
+  +upcomingSection
   +(done.length?`<div class="vsect"><h2>Latest results</h2><a class="more" href="#/v/recent">All results ${icon('next')}</a></div><div class="vlist stg">${done.slice(0,3).map(miniResult).join('')}</div>`:'');
 }
 
