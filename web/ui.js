@@ -12,6 +12,11 @@ export const empty=(title,msg,cta='')=>`<div class="card emptycard"><div class="
 export const tbl=(heads,rows,cls='')=>`<div class="tscroll"><table class="tbl ${cls}"><thead><tr>${heads.map((h,i)=>`<th${i?' class="n"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 export const pl=id=>`<a class="pl" href="#/player/${esc(id)}">${esc(name(id))}</a>`;
 export const tl=id=>`<a class="pl" href="#/team/${esc(id)}">${esc(name(id))}</a>`;
+export function av(id,cls=''){
+ const p=S.db.players.find(x=>x.id===id);if(p)return avatar(p.name,cls,p.photo||'');
+ const t=S.db.teams.find(x=>x.id===id);if(t)return avatar(t.name,cls,t.logo||'');
+ return avatar(name(id),cls);
+}
 export const formChips=f=>`<span class="form">${f.map(r=>`<i class="fc ${r}" title="${r==='W'?'Won':r==='L'?'Lost':'Tied'}">${r}</i>`).join('')||'<small class="muted">No results yet</small>'}</span>`;
 
 export function dismissal(kind,{bowlerId,fielderId,assistId}={}){
@@ -38,7 +43,7 @@ export function inningsLine(m,inn){const p=project(inn,m.rules);return {team:inn
 export function matchCard(m){
  const live=m.status!=='completed',o=outcome(m),t=S.db.tournaments.find(x=>x.id===m.tournamentId),started=m.innings.some(i=>i.events.some(e=>e.type==='ball'));
  const last=m.innings.at(-1),rows=[m.teamA,m.teamB].map(tid=>{const inn=m.innings.find(i=>i.batting===tid),p=inn&&inn.events.some(e=>e.type==='ball')?project(inn,m.rules):null,cur=live&&last?.batting===tid;
-  return `<div class="mc-row${o&&o.winner===tid?' win':''}${cur?' cur':''}"><span class="mc-team">${avatar(name(tid),'sm')}<b>${esc(name(tid))}</b></span><span class="mc-sc">${p?`<b>${p.runs}/${p.wickets}</b> <small>(${p.overs})</small>`:`<small>${inn?'Yet to bat':'Yet to bat'}</small>`}</span></div>`}).join('');
+  return `<div class="mc-row${o&&o.winner===tid?' win':''}${cur?' cur':''}"><span class="mc-team">${av(tid,'sm')}<b>${esc(name(tid))}</b></span><span class="mc-sc">${p?`<b>${p.runs}/${p.wickets}</b> <small>(${p.overs})</small>`:`<small>${inn?'Yet to bat':'Yet to bat'}</small>`}</span></div>`}).join('');
  let foot='';if(o)foot=`<span class="res">${esc(resultText(m,name))}</span>`;
  else if(last?.target){const c=chase(m,last);foot=`<span class="res">${esc(name(last.batting))} need ${c.need} from ${c.left} balls</span>`}
  else foot=`<span class="res">${started?esc(name(last.batting))+' batting':'Match not started'}</span>`;

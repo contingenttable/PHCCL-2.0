@@ -1,7 +1,7 @@
 /* local app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer} from './engine.js';
+import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam} from './engine.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty} from './state.js';
-import {$,esc,icon,avatar,oversStr} from './util.js';
+import {$,esc,icon,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
 import * as V from './views.js';
@@ -292,11 +292,11 @@ const A={
  startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
  async delmatch(el){if(await confirmSheet('Delete this match?','The scorecard and all ball-by-ball data will be removed from this device.',{ok:'Delete',danger:true})){const id=el.dataset.id;S.db.matches=S.db.matches.filter(m=>m.id!==id);for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';location.hash='#/matches';save()}},
  /* teams & players */
- async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team'});
-  if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
+ async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'Logo is compressed and stored on this device.'});
+  if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
  async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
-  const r=await pickPlayer('Add to '+t.name,cands);if(!r)return;const id=r.newName?player(S.db,r.newName):r.id;addToRoster(t.id,id);save();notice('Player added','ok')},
- async renameteam(el){const t=teamById(el.dataset.id);const v=await formSheet('Rename team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60}]);if(!v||!v.n)return;if(S.db.teams.some(x=>x.id!==t.id&&x.name.toLowerCase()===v.n.toLowerCase()))return notice('Team name already exists','bad');t.name=v.n;save()},
+  const r=await pickPlayer('Add to '+t.name,cands);if(!r)return;const id=r.newName?player(S.db,r.newName):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();notice('Player added','ok')},
+ async renameteam(el){const t=teamById(el.dataset.id);const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Logo is compressed and stored on this device.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save()}catch(err){notice(err.message,'bad')}},
  async delteam(el){const t=teamById(el.dataset.id);if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
  async renameplayer(el){return A.editplayer(el)},
  async editplayer(el){
@@ -306,19 +306,20 @@ const A={
   const BOWL=[['','— not set —'],['Right-arm fast','Right-arm fast'],['Right-arm medium','Right-arm medium'],['Right-arm off-spin','Right-arm off-spin'],['Right-arm leg-spin','Right-arm leg-spin'],['Left-arm fast','Left-arm fast'],['Left-arm medium','Left-arm medium'],['Left-arm orthodox','Left-arm orthodox'],['Left-arm wrist-spin','Left-arm wrist-spin'],['N/A','N/A']];
   const DESIG=[['','— none —'],['Captain','Captain'],['Vice-Captain','Vice-Captain'],['Wicket-keeper','Wicket-keeper']];
   const v=await formSheet('Edit player profile',[
-   {name:'name',   label:'Scoring name',         value:p.name,       required:true,  maxlength:80, placeholder:'As shown on scorecard'},
-   {name:'legalName',label:'Full legal name',     value:p.legalName||'', maxlength:120,placeholder:'e.g. Rahul Kumar Sharma'},
-   {name:'nickName', label:'Nick name',           value:p.nickName||'',  maxlength:40, placeholder:'e.g. Rocky'},
+   {name:'name',   label:'Scoring name',         value:p.name,       required:true,  maxlength:80, placeholder:'As shown on scorecard', autocomplete:'off'},
+   {name:'legalName',label:'Full legal name',     value:p.legalName||'', maxlength:120,placeholder:'e.g. Rahul Kumar Sharma', autocomplete:'name'},
+   {name:'nickName', label:'Nick name (optional)',value:p.nickName||'',  maxlength:40, placeholder:'Only if different from scoring name', autocomplete:'nickname'},
+   {name:'photo',  label:'Player picture',       type:'file', current:p.photo||'', previewName:p.name},
    {name:'jersey',  label:'Jersey number',        value:p.jersey||'',    maxlength:10, placeholder:'e.g. 7'},
    {name:'role',    label:'Player role',          type:'select', value:p.role||'',    options:ROLES},
    {name:'hand',    label:'Batting hand',         type:'select', value:p.hand||'',    options:HANDS},
    {name:'bowling', label:'Bowling style',        type:'select', value:p.bowling||'', options:BOWL},
    {name:'designation',label:'Team designation',  type:'select', value:p.designation||'', options:DESIG},
-  ],{submit:'Save profile'});
+  ],{submit:'Save profile',note:'Scoring name is what appears on the scorecard. Nick name is optional and is hidden if it matches the scoring name. Pictures are compressed on this device.'});
   if(!v)return;
   try{updatePlayer(S.db,p.id,v);save();notice('Profile updated','ok')}catch(err){notice(err.message,'bad')}
  },
- async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);save();notice('Added to team','ok')},
+ async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);S.ui.teamTab='squad';save();notice('Added to team','ok')},
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
   const v=await formSheet('New tournament',[{name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'local Premier Cup'},{name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},{name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]}],{submit:'Create & generate fixtures'});

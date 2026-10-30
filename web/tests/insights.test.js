@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {project} from '../engine.js';
+import {project,blank,team,player,updatePlayer} from '../engine.js';
 import {demoDb} from '../demo.js';
 import {overSeries,commentary,partnerships,outcome,leaderboards,teamProfile,playerProfile,records,matchPoints,chase,careerFor,runBreakdown} from '../insights.js';
 const db=demoDb(11);
@@ -12,5 +12,7 @@ test('outcome resolves winner for every completed match',()=>{for(const m of db.
 test('team W+L+T equals completed matches played',()=>{for(const t of db.teams){const p=teamProfile(db,t.id);assert.equal(p.won+p.lost+p.tied,p.res.length);assert.equal(p.res.length,3)}});
 test('leaderboards sorted descending and top runs match career',()=>{const b=leaderboards(db).find(x=>x.key==='runs');for(let i=1;i<b.rows.length;i++)assert.ok(b.rows[i-1].value>=b.rows[i].value);const c=careerFor(db).sort((a,b)=>b.runs-a.runs)[0];assert.equal(b.rows[0].value,c.runs)});
 test('player profile aggregates innings log',()=>{const id=leaderboards(db).find(x=>x.key==='runs').rows[0].id,p=playerProfile(db,id);assert.equal(p.log.bat.reduce((a,x)=>a+x.runs,0),p.runs);assert.ok(p.hs.runs>=0)});
+test('squad lists players who have not played yet',()=>{const d=blank(),a=team(d,'Home',['New Guy','Other']),b=team(d,'Away',['Opp']);void b;const p=teamProfile(d,a.id);assert.equal(p.roster.length,2);assert.deepEqual(p.roster.map(r=>r.id).sort(),[...a.roster].sort())});
+test('player profile keeps stored role and hides duplicate nick',()=>{const d=blank(),id=player(d,'Solo');updatePlayer(d,id,{role:'Wicket-keeper',nickName:'Solo'});const p=playerProfile(d,id);assert.equal(p.role,'Wicket-keeper');assert.equal(p.nickName,'')});
 test('records and points exist',()=>{const r=records(db);assert.ok(r.hi&&r.ind&&r.bowl);assert.ok(matchPoints(db.matches[0]).length>5)});
 test('chase info for live second innings',()=>{const m=db.matches.at(-1),c=chase(m,m.innings[1]);assert.ok(c.need>=0&&c.left===6*6-19)});

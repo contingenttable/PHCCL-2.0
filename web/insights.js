@@ -62,14 +62,14 @@ export function playerLog(db,id){
   const w=p.bowlers[id];if(w)bowl.push({matchId:m.id,at:m.createdAt,vs:inn.batting,team:inn.bowling,balls:w.balls,runs:w.runs,wickets:w.wickets,dots:dots[id]||0})});
  const by=(a,b)=>a.at<b.at?-1:a.at>b.at?1:0;return {bat:bat.sort(by),bowl:bowl.sort(by)};
 }
-const blankRow=id=>({id,runs:0,balls:0,fours:0,sixes:0,outs:0,wickets:0,bowlingRuns:0,bowlingBalls:0,catches:0,stumpings:0,runOuts:0,assists:0,matches:0,average:null,strikeRate:0,economy:0});
+export const blankRow=id=>({id,runs:0,balls:0,fours:0,sixes:0,outs:0,wickets:0,bowlingRuns:0,bowlingBalls:0,catches:0,stumpings:0,runOuts:0,assists:0,matches:0,average:null,strikeRate:0,economy:0});
 export function careerFor(db,tid=''){
  const scoped=tid?{...db,matches:db.matches.filter(m=>m.tournamentId===tid)}:db;const mv={};
  for(const m of scoped.matches)for(const z of matchPoints(m))mv[z.id]=(mv[z.id]||0)+z.total;
  return career(scoped).map(r=>({...r,mvp:mv[r.id]||0}));
 }
 export function playerProfile(db,id){
- const base=career(db).find(r=>r.id===id)||blankRow(id),log=playerLog(db,id);
+ const rec=db.players.find(x=>x.id===id)||{},base=career(db).find(r=>r.id===id)||blankRow(id),log=playerLog(db,id);
  let mvp=0,pom=0;for(const m of db.matches){const pts=matchPoints(m);mvp+=pts.find(z=>z.id===id)?.total||0;if(playerOfMatch(m)?.id===id)pom++}
  const inns=log.bat.length,notOuts=log.bat.filter(x=>!x.out).length;
  const hs=log.bat.reduce((a,x)=>(!a||x.runs>a.runs||(x.runs===a.runs&&!x.out&&a.out))?x:a,null);
@@ -78,17 +78,18 @@ export function playerProfile(db,id){
  const fifties=log.bat.filter(x=>x.runs>=50&&x.runs<100).length,hundreds=log.bat.filter(x=>x.runs>=100).length,thirties=log.bat.filter(x=>x.runs>=30&&x.runs<50).length;
  const ducks=log.bat.filter(x=>x.out&&x.runs===0).length;
  const threeW=log.bowl.filter(x=>x.wickets>=3).length;
- const role=p.role||( // use stored role; infer from stats if not set
+ const role=rec.role||(
   base.balls+base.bowlingBalls===0?'Player':(base.bowlingBalls>0&&base.balls>0&&base.wickets>0&&base.runs>=20)?'All-rounder':base.bowlingBalls>base.balls?'Bowler':'Batter');
  const teams=db.teams.filter(t=>t.roster.includes(id));
- return {...base,name:db.players.find(p=>p.id===id)?.name||'Player',role,teams,log,inns,notOuts,hs,bb,mvp,pom,fifties,hundreds,thirties,ducks,threeW,
-  // stored profile fields (optional — present only if scorer has filled them in)
-  legalName:db.players.find(p=>p.id===id)?.legalName||'',
-  nickName:db.players.find(p=>p.id===id)?.nickName||'',
-  jersey:db.players.find(p=>p.id===id)?.jersey||'',
-  hand:db.players.find(p=>p.id===id)?.hand||'',
-  bowling:db.players.find(p=>p.id===id)?.bowling||'',
-  designation:db.players.find(p=>p.id===id)?.designation||'',
+ const nick=(rec.nickName||'').trim(), scoring=rec.name||'Player';
+ return {...base,name:scoring,role,teams,log,inns,notOuts,hs,bb,mvp,pom,fifties,hundreds,thirties,ducks,threeW,
+  legalName:rec.legalName||'',
+  nickName:nick&&nick.toLowerCase()!==scoring.toLowerCase()?nick:'',
+  jersey:rec.jersey||'',
+  hand:rec.hand||'',
+  bowling:rec.bowling||'',
+  designation:rec.designation||'',
+  photo:rec.photo||'',
   boundaryPct:base.balls?100*(base.fours+base.sixes)/base.balls:0,dotPct:base.bowlingBalls?100*dots/base.bowlingBalls:0,
   bowlAvg:base.wickets?base.bowlingRuns/base.wickets:null,bowlSR:base.wickets?base.bowlingBalls/base.wickets:null,
   form:log.bat.slice(-6).map(x=>({runs:x.runs,out:x.out,balls:x.balls}))};
@@ -126,7 +127,8 @@ export function teamProfile(db,tid){
  const won=res.filter(x=>x.r==='W').length,lost=res.filter(x=>x.r==='L').length,tied=res.filter(x=>x.r==='T').length;
  const scores=[];for(const m of db.matches)m.innings.forEach(inn=>{if(inn.batting===tid&&balls(inn).length){const p=project(inn,m.rules);scores.push({runs:p.runs,wickets:p.wickets,overs:p.overs,m:m.id,rr:p.runRate,balls:p.balls})}});
  const hi=scores.reduce((a,x)=>!a||x.runs>a.runs?x:a,null),lo=res.length?scores.reduce((a,x)=>!a||x.runs<a.runs?x:a,null):null;
- const cr=careerFor(db).filter(r=>t.roster.includes(r.id));
+ const by=Object.fromEntries(careerFor(db).map(r=>[r.id,r]));
+ const cr=(t.roster||[]).map(id=>({...(by[id]||blankRow(id))}));
  const h2h={};for(const x of res){const h=h2h[x.opp]??={opp:x.opp,p:0,w:0,l:0,t:0};h.p++;if(x.r==='W')h.w++;else if(x.r==='L')h.l++;else h.t++}
  const played=db.matches.filter(m=>m.teamA===tid||m.teamB===tid);
  return {team:t,res,played,won,lost,tied,winPct:res.length?100*won/res.length:0,form:res.slice(-5).map(x=>x.r),hi,lo,

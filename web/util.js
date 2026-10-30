@@ -3,7 +3,30 @@ export const $=(s,r=document)=>r.querySelector(s);
 export const esc=t=>String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 export const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
 export const initials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
-export const avatar=(n,cls='')=>`<span class="av ${cls}" style="--h:${hue(n)}" aria-hidden="true">${esc(initials(n))}</span>`;
+export const avatar=(n,cls='',src='')=>src
+ ? `<span class="av photo ${cls}" style="--h:${hue(n)}" aria-hidden="true"><img src="${esc(src)}" alt=""></span>`
+ : `<span class="av ${cls}" style="--h:${hue(n)}" aria-hidden="true">${esc(initials(n))}</span>`;
+/* Shrink a picked photo/logo so it fits in localStorage (JPEG, ~192px). */
+export function compressImage(file,{size=192,quality=0.72,maxBytes=90000}={}){
+ if(!file||!String(file.type||'').startsWith('image/'))return Promise.reject(Error('Choose an image file'));
+ if(file.size>8*1024*1024)return Promise.reject(Error('Image is too large (max 8 MB)'));
+ return new Promise((resolve,reject)=>{
+  const url=URL.createObjectURL(file),img=new Image();
+  img.onload=()=>{try{
+   const s=Math.min(1,size/Math.max(img.width,img.height,1));
+   const w=Math.max(1,Math.round(img.width*s)),h=Math.max(1,Math.round(img.height*s));
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   const g=c.getContext('2d');g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+   URL.revokeObjectURL(url);
+   let q=quality,out=c.toDataURL('image/jpeg',q);
+   while(out.length>maxBytes&&q>0.35){q-=0.08;out=c.toDataURL('image/jpeg',q)}
+   if(out.length>maxBytes)return reject(Error('Could not compress that image enough'));
+   resolve(out);
+  }catch(e){URL.revokeObjectURL(url);reject(e)}};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Could not read that image'))};
+  img.src=url;
+ });
+}
 export const oversStr=(b,bp=6)=>`${Math.floor(b/bp)}.${b%bp}`;
 export const fx=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'—';
 export const dateStr=iso=>{try{return new Date(iso).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}catch{return ''}};

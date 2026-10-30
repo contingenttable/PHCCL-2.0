@@ -12,8 +12,10 @@ export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!
    hand      — 'Right-hand bat'|'Left-hand bat'
    bowling   — 'Right-arm fast'|'Right-arm medium'|'Right-arm off-spin'|'Right-arm leg-spin'|
                'Left-arm fast'|'Left-arm medium'|'Left-arm orthodox'|'Left-arm wrist-spin'|'N/A'
-   nickName  — short name shown on scorecards alongside legal name
-   designation — 'Captain'|'Vice-Captain'|'Wicket-keeper'|'' (team role, not playing position) */
+   nickName  — optional alias; stored blank when it matches the scoring name
+   designation — 'Captain'|'Vice-Captain'|'Wicket-keeper'|'' (team role, not playing position)
+   photo     — compressed data-URL of the player picture */
+const imageData=s=>{const v=String(s||'');return v.startsWith('data:image/')?v:''};
 export function updatePlayer(db,id,fields){
  const p=db.players.find(x=>x.id===id);if(!p)throw Error('Player not found');
  if(fields.name!==undefined){const n=(fields.name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');if(db.players.some(x=>x.id!==id&&normalized(x.name)===normalized(n)))throw Error('Another player already has that name');p.name=n}
@@ -23,11 +25,18 @@ export function updatePlayer(db,id,fields){
  if(fields.role!==undefined)p.role=safe(fields.role);
  if(fields.hand!==undefined)p.hand=safe(fields.hand);
  if(fields.bowling!==undefined)p.bowling=safe(fields.bowling);
- if(fields.nickName!==undefined)p.nickName=safe(fields.nickName);
+ if(fields.nickName!==undefined){const n=safe(fields.nickName);p.nickName=n&&normalized(n)!==normalized(p.name)?n:''}
  if(fields.designation!==undefined)p.designation=safe(fields.designation);
+ if(fields.photo!==undefined)p.photo=imageData(fields.photo);
  return p;
 }
 export function team(db,name,roster=[]){let n=String(name||'').trim();if(!n)throw Error('Team name required');if(db.teams.some(t=>normalized(t.name)===normalized(n)))throw Error('Team already exists');let t={id:uid(),name:n,roster:[...new Set(roster.map(x=>player(db,x)))]};db.teams.push(t);return t}
+export function updateTeam(db,id,fields){
+ const t=db.teams.find(x=>x.id===id);if(!t)throw Error('Team not found');
+ if(fields.name!==undefined){const n=String(fields.name||'').trim();if(!n)throw Error('Team name required');if(db.teams.some(x=>x.id!==id&&normalized(x.name)===normalized(n)))throw Error('Team already exists');t.name=n}
+ if(fields.logo!==undefined)t.logo=imageData(fields.logo);
+ return t;
+}
 export function match(db,a,b,overs=10,rules={}){if(!a||!b||a===b)throw Error('Select two different teams');if(!db.teams.some(t=>t.id===a)||!db.teams.some(t=>t.id===b))throw Error('Select registered teams');if(!Number.isInteger(Number(overs))||Number(overs)<1||Number(overs)>99)throw Error('Overs must be between 1 and 99');let m={id:uid(),teamA:a,teamB:b,overs:Number(overs)||10,rules:{ballsPerOver:6,wideRuns:1,noBallRuns:1,freeHit:true,maxWickets:10,...rules},innings:[emptyInnings(a,b)],status:'live',createdAt:new Date().toISOString(),result:'',tournamentId:null};db.matches.push(m);return m}
 export function delivery({bat=0,wide=0,noBall=0,bye=0,legBye=0,completed=null,wicket=null,comment=''}){return {id:uid(),type:'ball',bat:+bat,wide:+wide,noBall:+noBall,bye:+bye,legBye:+legBye,completed:completed===null?+bat+(+bye)+(+legBye):+completed,wicket,comment,at:new Date().toISOString()}}
 const isLegal=e=>e.type==='ball'&&!e.wide&&!e.noBall;
