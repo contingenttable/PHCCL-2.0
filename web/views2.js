@@ -103,14 +103,71 @@ export function stats(){
 export function settings(){
  const theme=localStorage.getItem('phccl-theme')||'auto',cfg=getCloud();
  const th=(v,l,ic)=>`<button class="opt${theme===v?' on':''}" data-act="theme" data-v="${v}">${icon(ic)} ${l}</button>`;
- return head('Settings',{eyebrow:'Preferences & data'})+`<div class="grid2">
+
+ // ── Cloud status banner — the most important thing to show the user ──
+ let cloudBanner='';
+ if(!cloudReady()){
+  cloudBanner=`<div class="banner warn setup-banner">
+   ${icon('info')}
+   <div>
+    <b>⚠ Data is only on this device right now</b>
+    <small>Other devices and viewers cannot see anything until you connect Supabase below.
+     If you clear your browser data you will lose everything — export a backup first.</small>
+    <ol class="setup-steps">
+     <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
+     <li>Run <code>002_live_publish.sql</code>, <code>003_admin_roles.sql</code>, <code>004_league_sync.sql</code> in that order</li>
+     <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
+     <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
+     <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
+    </ol>
+   </div>
+  </div>`;
+ }else if(!loggedIn()){
+  cloudBanner=`<div class="banner">
+   ${icon('lock')}
+   <div><b>Supabase connected — sign in to sync</b>
+    <small>Your Supabase URL and key are saved. Sign in as a scorer to push this league to the cloud and restore it on any device.</small></div>
+  </div>`;
+ }else{
+  const st=S.league?.state||'off';
+  cloudBanner=st==='ok'
+   ?`<div class="banner ok">${icon('check')}<div><b>League synced to Supabase ✓</b><small>Teams, players and matches are saved privately in your Supabase account. Any device that signs in will get this data.</small></div></div>`
+   :st==='syncing'
+   ?`<div class="banner">${icon('radio')}<div><b>Syncing to Supabase…</b><small>Your league is being saved to the cloud right now.</small></div></div>`
+   :st==='error'
+   ?`<div class="banner warn">${icon('info')}<div><b>Cloud sync failed</b><small>${esc(S.league?.err||'Unknown error')}. Data is still safe on this device. Check your Supabase connection below.</small></div></div>`
+   :`<div class="banner">${icon('globe')}<div><b>Supabase ready</b><small>Sign in as a scorer to sync your league.</small></div></div>`;
+ }
+
+ return head('Settings',{eyebrow:'Preferences & data'})+cloudBanner+`<div class="grid2">
  <section class="card"><h3>Appearance</h3><p class="muted">Dark is easier on the eyes at night matches; light is crisp in bright sun.</p><div class="opts">${th('auto','Auto','sliders')}${th('dark','Dark','moon')}${th('light','Light','sun')}</div></section>
- <section class="card"><h3>Your data</h3><p class="muted">${cloudReady()&&loggedIn()?(S.league.state==='ok'?'Teams, players and matches are saved on this device <b>and</b> in your Supabase account (private — viewers cannot see this).':S.league.state==='error'?`Cloud save failed: ${esc(S.league.err||'unknown error')}. Data is still on this device.`:S.league.state==='syncing'?'Saving the league to Supabase…':'Sign-in is active. The next save will copy this league to Supabase.')+' Export a file backup as well.' :'This device stores the league locally. Connect Supabase and sign in as a scorer to keep a private cloud copy. Export backups regularly.'}</p><div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button><label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label></div><div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div></section>
- <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'This device is still using the factory PIN. Change it now so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
- ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers</h3><p class="muted">Only approved scorers can publish live scores. Create the account in Supabase → Authentication, then approve it here. <b>Passwords are changed in Supabase only</b> (Authentication → Users, or the SQL snippet in <code>003_admin_roles.sql</code>).</p><div class="row"><button class="btn primary" data-act="addscorer">${icon('plus')}Approve a scorer</button><button class="btn" data-act="listscorers">${icon('users')}View scorers</button></div></section>`:''}
- <section class="card"><h3>Scorer account</h3><p class="muted">You are signed in as <b>${esc(who()||'—')}</b>. ${cloudReady()?'Your Supabase sign-in is what lets you publish live scores.':'Supabase is not connected, so this only locks the studio on this device'+(pinSet()?' with your PIN.':'.')}</p><div class="row"><button class="btn" data-act="signout">${icon('logout')}Sign out</button><a class="btn" href="#/v/live">${icon('eye')}Open viewer mode</a></div></section>
- <section class="card"><h3>Live broadcast (Supabase)</h3><p class="muted">Run <code>002_live_publish.sql</code>, <code>003_admin_roles.sql</code>, then <code>004_league_sync.sql</code>. Enter the project URL and <b>publishable / anon</b> key. Never use a secret / service-role key. League data syncs privately when you are signed in; <b>Go live</b> is still required to show a match on the public viewer.</p>
-  <form class="form" data-form="cloud"><label for="sburl">Project URL</label><input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off"><label for="sbkey">Publishable / anon key</label><input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off"><div class="row"><button class="btn primary" type="submit">Save connection</button></div></form>
-  <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live / stop for selected match</button></div><p class="mini">Once live, every ball is pushed to the public Live window within about a second.</p></section>
- </div><p class="mini c mt">local · rev 8 · Free & open assets: Lucide icons (ISC), Manrope & DM Sans (OFL), no tracking, works offline.</p>`;
+ <section class="card"><h3>Your data</h3>
+  <p class="muted">${cloudReady()&&loggedIn()
+   ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
+   :'Data lives only on this device. Connect Supabase to sync across devices.'}</p>
+  <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button><label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label></div>
+  <div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>
+ </section>
+ <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
+ ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers</h3><p class="muted">Only approved scorers can publish live scores. Create the account in Supabase → Authentication first, then approve it here.</p><div class="row"><button class="btn primary" data-act="addscorer">${icon('plus')}Approve a scorer</button><button class="btn" data-act="listscorers">${icon('users')}View scorers</button></div></section>`:''}
+ <section class="card"><h3>Scorer account</h3>
+  <p class="muted">Signed in as <b>${esc(who()||'Not signed in')}</b>. ${cloudReady()?'Sign in here to sync your league and go live.':'Supabase not connected — sign in just locks the studio on this device.'}</p>
+  <div class="row"><button class="btn" data-act="signout">${icon('logout')}Sign out</button><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a></div>
+ </section>
+ <section class="card">
+  <h3>Supabase connection</h3>
+  <p class="muted">This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.</p>
+  <div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
+  <form class="form" data-form="cloud">
+   <label for="sburl">Project URL</label>
+   <input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off">
+   <label for="sbkey">Publishable / anon key <small>(NOT the service_role key)</small></label>
+   <input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off">
+   <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
+  </form>
+  <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
+  <p class="mini mt">Required SQL migrations (run once in Supabase → SQL Editor):<br>
+   <code>002_live_publish.sql</code> → <code>003_admin_roles.sql</code> → <code>004_league_sync.sql</code></p>
+ </section>
+ </div><p class="mini c mt">local · rev 8 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
