@@ -8,7 +8,7 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
@@ -91,7 +91,14 @@ let pubBusy=false;
 async function refreshPub(){
  if(!cloudReady()||pubBusy)return;pubBusy=true;
  const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null;
- try{S.pub.rows=await listPublic();S.pub.err=''}catch(err){S.pub.err=err.message;S.pub.rows??=[]}
+ try{
+  // Fetch live scores + schedule row in parallel
+  const [rows,sched]=await Promise.all([listPublic(),fetchSchedule()]);
+  // Filter the sentinel schedule row out of the live scores list
+  S.pub.rows=rows.filter(r=>r.id!==SCHEDULE_ID);
+  S.pub.schedule=sched;
+  S.pub.err='';
+ }catch(err){S.pub.err=err.message;S.pub.rows??=[];S.pub.schedule??=null}
  S.pub.at=Date.now();pubBusy=false;
  const r=route();if(r.mode!=='viewer')return;
  const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':'live';
@@ -120,7 +127,12 @@ async function pushNow(){
  catch(err){setSync('error',err.message);notice('Live sync failed: '+err.message,'bad')}
 }
 function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
-hooks.persist.push(scheduleBroadcast);addEventListener('online',()=>{if(bcId)scheduleBroadcast()});
+hooks.persist.push(scheduleBroadcast);
+// Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
+// Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
+let schedTimer=0;
+hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
+addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{})});
 
 /* ---------- scoring helpers ---------- */
 const bpOf=m=>m.rules.ballsPerOver||6;

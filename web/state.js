@@ -1,7 +1,7 @@
 import {blank} from './engine.js';
 export const KEY='phccl2-data';
 export const S={db:blank(),selected:'',ui:{matchTab:'summary',teamTab:'overview',playerTab:'overview',statsTab:'leaders',statsT:'',matchFilter:'all',playerQ:''},
- pub:{rows:null,err:'',at:0,src:'cloud',tab:'bat'}, // viewer arena data (published snapshots)
+ pub:{rows:null,err:'',at:0,src:'cloud',tab:'bat',schedule:null}, // viewer arena data (published snapshots + schedule)
  sync:{state:'off',at:0,err:''}};                   // scorer broadcast: off | live | syncing | error
 export function load(){try{S.db=JSON.parse(localStorage.getItem(KEY)||'null')||blank()}catch{S.db=blank()}
  S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.selected=S.db.matches.at(-1)?.id||''}

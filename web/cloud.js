@@ -61,3 +61,47 @@ export async function publish(m,db,project){
 }
 export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&order=updated_at.desc&limit=40');
 export const unpublish=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
+
+/* ---- Schedule publishing -----------------------------------------------
+   Pushes fixtures + unstarted matches as a special sentinel row so viewers
+   on other devices can see upcoming matches without any extra DB table.
+   Row ID is a fixed UUID that the viewer filters out of the scores list. */
+export const SCHEDULE_ID='00000000-0000-0000-0000-000000000002';
+
+export function buildScheduleSnapshot(db){
+ const nm=id=>db.teams.find(t=>t.id===id)?.name||'';
+ const upcoming=[];
+ // A — tournament fixtures not yet started
+ for(const f of db.fixtures){
+  if(f.status!=='scheduled'&&f.status!=='postponed')continue;
+  if(f.matchId)continue; // already has a live match
+  const tour=db.tournaments.find(t=>t.id===f.tournamentId);
+  upcoming.push({kind:'fixture',home:nm(f.home),away:nm(f.away),tournament:tour?.name||'',venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
+ }
+ // B — matches with no ball bowled yet (quick matches + unstarted tournament matches)
+ const fixMatchIds=new Set(db.fixtures.map(f=>f.matchId).filter(Boolean));
+ for(const m of db.matches){
+  if(m.innings.some(inn=>inn.events.some(e=>e.type==='ball')))continue; // started
+  const tour=db.tournaments.find(t=>t.id===m.tournamentId);
+  upcoming.push({kind:'match',home:nm(m.teamA),away:nm(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
+ }
+ // Sort: dated first (soonest), undated last
+ upcoming.sort((a,b)=>{if(!a.startsAt&&!b.startsAt)return 0;if(!a.startsAt)return 1;if(!b.startsAt)return -1;return new Date(a.startsAt)-new Date(b.startsAt)});
+ return {type:'schedule',items:upcoming.slice(0,20),updatedAt:new Date().toISOString()};
+}
+
+export async function publishSchedule(db){
+ if(!cloudReady()||!loggedIn()||!S_.userId)return; // scorer must be signed in
+ const snap=buildScheduleSnapshot(db);
+ return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,
+  headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+  body:{id:SCHEDULE_ID,owner_id:S_.userId,published:true,score_snapshot:snap,updated_at:snap.updatedAt}});
+}
+
+export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_snapshot,updated_at&id=eq.${SCHEDULE_ID}&published=eq.true`).then(rows=>{
+ const row=Array.isArray(rows)?rows[0]:null;
+ if(!row)return null;
+ const s=row.score_snapshot||{};
+ if(s.type!=='schedule'||!Array.isArray(s.items))return null;
+ return{items:s.items,updatedAt:row.updated_at||s.updatedAt};
+}).catch(()=>null);

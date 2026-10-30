@@ -353,67 +353,71 @@ a.vcard{display:block;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-
 .vup-ic{color:var(--acc)}.vup-ic-sm{width:11px;height:11px;vertical-align:-1px;margin-right:3px}
 
 /* ── Upcoming section header ── */
-.vup-sect{gap:10px}.vup-sect-ic{width:15px;height:15px;color:var(--acc);margin-right:4px;vertical-align:-2px}
+.vup-sect{margin-top:24px;margin-bottom:10px}.vup-sect-ic{width:15px;height:15px;color:var(--acc);margin-right:4px;vertical-align:-2px}
 
-/* ── Hero premiere card (first / next upcoming match) ── */
+/* ── Hero premiere card ── */
 .vup-hero-wrap{margin-bottom:12px}
 .vup-hero{
- padding:22px 20px 20px;
+ padding:20px 18px 18px;
  background:linear-gradient(135deg,rgba(77,124,255,.13) 0%,rgba(167,123,255,.10) 50%,rgba(52,229,160,.10) 100%),
             linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.03) 60%);
  border-color:rgba(167,123,255,.35);
  position:relative;overflow:hidden;
 }
-/* animated shimmer border on hero */
-.vup-hero::after{
- content:'';position:absolute;inset:-1px;border-radius:inherit;
- background:linear-gradient(100deg,transparent 20%,rgba(167,123,255,.5) 40%,rgba(52,229,160,.5) 55%,transparent 75%);
- background-size:200% 100%;
+/* animated shimmer border — uses ::before to avoid z-index conflicts on mobile */
+.vup-hero::before{
+ content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:0;
+ background:linear-gradient(100deg,transparent 20%,rgba(167,123,255,.4) 40%,rgba(52,229,160,.4) 55%,transparent 75%);
+ background-size:250% 100%;
  animation:premiere-shimmer 3s linear infinite;
- pointer-events:none;z-index:0;mix-blend-mode:screen;
+ opacity:.6;
 }
-@keyframes premiere-shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
-.vup-hero>*{position:relative;z-index:1}
+@keyframes premiere-shimmer{0%{background-position:250% 0}100%{background-position:-250% 0}}
+/* keep all card content above the shimmer overlay */
+.vup-hero .lc-top,.vup-hero .vup-vs,.vup-hero .vup-cd{position:relative;z-index:1}
 
-/* Hero VS layout — large avatars, bold names */
-.vup-hero .vup-vs{margin:16px 0 0;gap:12px}
-.vup-hero .vup-team{flex-direction:column;align-items:center;text-align:center;gap:8px;flex:1}
-.vup-hero .vup-away{flex-direction:column;align-items:center;text-align:right}
-.vup-hero .vup-team b{font:800 clamp(13px,4vw,17px) Manrope,sans-serif;white-space:normal;line-height:1.2;text-align:center}
-.vup-sep-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;flex:0 0 auto}
-.vup-vs-badge{font:900 13px Manrope,sans-serif;letter-spacing:.14em;color:var(--muted);font-style:normal;
- padding:6px 12px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--line)}
-.vup-sep-meta{font-size:11px;color:var(--dim);font-style:normal;white-space:nowrap}
+/* Hero VS layout — stacked columns, large avatars */
+.vup-hero .vup-vs{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:14px 0 0}
+.vup-hero .vup-team{flex-direction:column;align-items:center;text-align:center;gap:8px;flex:1;width:100%}
+.vup-hero .vup-away{flex-direction:column;align-items:center;text-align:center}
+.vup-hero .vup-team b{font:800 clamp(13px,4vw,17px) Manrope,sans-serif;white-space:normal;line-height:1.2;text-align:center;color:var(--text);overflow:visible;word-break:break-word}
+.vup-sep-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;flex:0 0 auto}
+.vup-vs-badge{font:900 12px Manrope,sans-serif;letter-spacing:.12em;color:var(--muted);font-style:normal;
+ padding:5px 10px;border-radius:99px;background:rgba(255,255,255,.07);border:1px solid var(--line);white-space:nowrap}
+.vup-sep-meta{font-size:11px;color:var(--dim);font-style:normal;white-space:nowrap;text-align:center;display:block;margin-top:2px}
 
 /* ── Countdown block ── */
 .vup-cd{
  display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:2px;margin-top:18px;padding:14px 16px;
+ gap:3px;margin-top:16px;padding:14px 16px;
  border-radius:16px;background:rgba(0,0,0,.25);border:1px solid rgba(255,255,255,.08);
  text-align:center;
 }
-.vup-cd-label{font:600 11px 'DM Sans',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.vup-cd-time{font:900 clamp(28px,8vw,44px)/1 Manrope,sans-serif;letter-spacing:-.04em;color:var(--text);
- transition:color .4s}
-/* urgent: pulsing red-green when < 10 min */
-.vup-cd-urgent{background:rgba(214,42,77,.1);border-color:rgba(214,42,77,.3)}
-.vup-cd-urgent .vup-cd-label{color:var(--danger)}
+.vup-cd-label{font:700 11px 'DM Sans',sans-serif;letter-spacing:.07em;text-transform:uppercase;color:var(--dim)}
+.vup-cd-time{font:900 clamp(26px,8vw,44px)/1 Manrope,sans-serif;letter-spacing:-.04em;color:var(--text);
+ display:block;margin-top:2px;transition:color .4s}
+/* urgent — red pulse when < 10 min */
+.vup-cd-urgent{background:rgba(214,42,77,.10);border-color:rgba(214,42,77,.28)}
+.vup-cd-urgent .vup-cd-label{color:color-mix(in srgb,var(--danger) 80%,var(--muted))}
 .vup-cd-urgent .vup-cd-time{color:var(--danger);animation:cd-pulse 1s ease-in-out infinite alternate}
-@keyframes cd-pulse{from{opacity:1}to{opacity:.55}}
+@keyframes cd-pulse{from{opacity:1}to{opacity:.5}}
 
-/* Non-hero compact countdown */
+/* Non-hero compact countdown — horizontal row */
 .vup-card:not(.vup-hero) .vup-cd{
- flex-direction:row;gap:6px;margin-top:10px;padding:8px 12px;
- border-radius:12px;justify-content:flex-start;
+ flex-direction:row;align-items:center;gap:6px;
+ margin-top:10px;padding:8px 12px;border-radius:12px;justify-content:flex-start;text-align:left;
 }
-.vup-card:not(.vup-hero) .vup-cd-label{font-size:11px}
-.vup-card:not(.vup-hero) .vup-cd-time{font:800 15px Manrope,sans-serif;letter-spacing:-.02em}
+.vup-card:not(.vup-hero) .vup-cd-label::after{content:':';margin-right:2px}
+.vup-card:not(.vup-hero) .vup-cd-time{font:800 15px Manrope,sans-serif;letter-spacing:-.02em;margin-top:0}
 
-/* ── Mobile refinements ── */
-@media(max-width:520px){
- .vup-hero{padding:18px 16px}
- .vup-hero .vup-cd-time{font-size:clamp(24px,9vw,36px)}
- .vup-hero .vup-team b{font-size:clamp(12px,3.8vw,16px)}
+/* ── Mobile: full-width hero, comfortable touch targets ── */
+@media(max-width:699px){
+ .vup-hero{padding:18px 15px 16px}
+ .vup-hero .vup-cd-time{font-size:clamp(22px,9vw,36px)}
+ .vup-hero .vup-team b{font-size:clamp(12px,4vw,16px)}
+ .vup-hero .vup-vs{gap:6px}
+ .vup-grid{grid-template-columns:1fr}
+ .vup-sect{margin-top:18px}
 }
 .vlist{display:grid;gap:10px}@media(min-width:800px){.vlist{grid-template-columns:1fr 1fr}}
 .vrow{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;padding:14px 16px}.vr-t{display:flex;align-items:center;gap:9px;min-width:0}.vr-t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}.vr-t em{margin-left:auto;font:800 15px Manrope,sans-serif;font-style:normal}

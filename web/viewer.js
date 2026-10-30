@@ -63,12 +63,21 @@ const matchStarted=m=>m.innings.some(inn=>inn.events.some(e=>e.type==='ball'));
 const teamName=id=>S.db.teams.find(t=>t.id===id)?.name||'TBD';
 
 function upcomingItems(){
+ // In cloud mode: read from S.pub.schedule (fetched from Supabase, visible on ALL devices).
+ // In local/preview mode: read from S.db directly (scorer's own device only).
+ if(cloudReady()){
+  const items=S.pub.schedule?.items;
+  if(Array.isArray(items))return items.slice(0,8);
+  // Schedule not yet fetched (first load) — fall through to S.db as a temporary fill
+  // so the scorer's own device still shows something immediately.
+ }
+
+ // Local fallback — works on the scorer's device and when Supabase is not configured
  // A — fixture-based: scheduled/postponed fixtures that don't have a live match yet
  const fixtureItems=S.db.fixtures
   .filter(f=>(f.status==='scheduled'||f.status==='postponed')&&!f.matchId)
   .map(f=>({
    kind:'fixture',
-   id:f.id,
    home:teamName(f.home),
    away:teamName(f.away),
    tournament:S.db.tournaments.find(t=>t.id===f.tournamentId)?.name||'',
@@ -78,7 +87,6 @@ function upcomingItems(){
   }));
 
  // B — match-based: any match object where no ball has been bowled yet
- // (covers quick matches + tournament matches that were created but scorer hasn't started yet)
  const fixtureMatchIds=new Set(S.db.fixtures.map(f=>f.matchId).filter(Boolean));
  const matchItems=S.db.matches
   .filter(m=>!matchStarted(m))
@@ -86,7 +94,6 @@ function upcomingItems(){
    const tour=S.db.tournaments.find(t=>t.id===m.tournamentId);
    return{
     kind:'match',
-    id:m.id,
     home:teamName(m.teamA),
     away:teamName(m.teamB),
     tournament:tour?.name||'',
@@ -98,14 +105,12 @@ function upcomingItems(){
    };
   });
 
- // Sort: items with a date first (soonest first), undated last
  const all=[...fixtureItems,...matchItems].sort((a,b)=>{
   if(!a.startsAt&&!b.startsAt)return 0;
   if(!a.startsAt)return 1;
   if(!b.startsAt)return -1;
   return new Date(a.startsAt)-new Date(b.startsAt);
  });
-
  return all.slice(0,8);
 }
 
