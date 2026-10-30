@@ -1,4 +1,4 @@
-/* PHCCL analytics: pure functions over the db + engine projections (no DOM). */
+/* local analytics: pure functions over the db + engine projections (no DOM). */
 import {project,career} from './engine.js';
 const totalRuns=e=>(e.bat||0)+(e.wide||0)+(e.noBall||0)+(e.bye||0)+(e.legBye||0);
 const isLegal=e=>!e.wide&&!e.noBall;

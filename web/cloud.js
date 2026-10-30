@@ -1,4 +1,4 @@
-// PHCCL public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
+// local public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
 import {buildSnapshot} from './snapshot.js';
 
 /* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/003_admin_roles.sql.

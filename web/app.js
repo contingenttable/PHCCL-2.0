@@ -220,7 +220,7 @@ const A={
  async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);save();notice('Added to team','ok')},
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
-  const v=await formSheet('New tournament',[{name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'PHCCL Premier Cup'},{name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},{name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]}],{submit:'Create & generate fixtures'});
+  const v=await formSheet('New tournament',[{name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'local Premier Cup'},{name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},{name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]}],{submit:'Create & generate fixtures'});
   if(!v)return;if(!v.n||v.ids.length<2)return notice('Enter a name and choose 2+ teams','bad');
   const t={id:uid(),name:v.n,teamIds:v.ids,format:v.fmt==='double'?'double-round-robin':'round-robin'};S.db.tournaments.push(t);
   const mk=(h,a)=>S.db.fixtures.push({id:uid(),tournamentId:t.id,home:h,away:a,status:'scheduled',startsAt:'',venue:'',matchId:null,history:[]});
@@ -235,7 +235,7 @@ const A={
  async demo(){if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
   S.db=demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
  async wipe(){if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
- export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`PHCCL-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(route().page==='settings')render()};
   if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();

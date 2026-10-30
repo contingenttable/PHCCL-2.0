@@ -29,7 +29,7 @@ function play(db,m,inn,r,{target=null,stopAfter=null}={}){
 export function demoDb(seed=11){
  const r=rng(seed),db=blank(),ids=[];
  for(const[n,sq]of Object.entries(SQUADS))ids.push(team(db,n,sq).id);
- const t={id:uid(),name:'PHCCL Premier Cup',teamIds:ids,format:'round-robin'};db.tournaments.push(t);
+ const t={id:uid(),name:'local Premier Cup',teamIds:ids,format:'round-robin'};db.tournaments.push(t);
  const day=864e5,now=Date.now();let k=0;
  for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
   const m=match(db,ids[i],ids[j],6,{maxWickets:7});m.tournamentId=t.id;m.createdAt=new Date(now-(8-k)*day).toISOString();k++;
