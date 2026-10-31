@@ -6,9 +6,18 @@ export const initials=n=>String(n||'').trim().split(/\s+/).slice(0,2).map(w=>w[0
 export const avatar=(n,cls='',src='')=>src
  ? `<span class="av photo ${cls}" style="--h:${hue(n)}" aria-hidden="true"><img src="${esc(src)}" alt=""></span>`
  : `<span class="av ${cls}" style="--h:${hue(n)}" aria-hidden="true">${esc(initials(n))}</span>`;
-/* Shrink a picked photo/logo so it fits in localStorage (JPEG, ~192px). */
+/* Shrink a picked photo/logo so it fits in localStorage (JPEG, ~192px).
+   Accepts any image/* MIME type; also accepts files with no MIME type set
+   (common on Android file-pickers) by sniffing the filename extension. */
 export function compressImage(file,{size=192,quality=0.72,maxBytes=90000}={}){
- if(!file||!String(file.type||'').startsWith('image/'))return Promise.reject(Error('Choose an image file'));
+ if(!file)return Promise.reject(Error('No file selected'));
+ const ALLOWED_EXT=/\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i;
+ const type=String(file.type||'');
+ const name=String(file.name||'');
+ // Accept if the MIME type says image/*, OR if the type is blank but the
+ // filename has a known image extension (Android file-pickers often omit type).
+ const isImage=type.startsWith('image/')||(type===''&&ALLOWED_EXT.test(name));
+ if(!isImage)return Promise.reject(Error('Please choose a JPG, PNG or similar image file'));
  if(file.size>8*1024*1024)return Promise.reject(Error('Image is too large (max 8 MB)'));
  return new Promise((resolve,reject)=>{
   const url=URL.createObjectURL(file),img=new Image();
@@ -20,10 +29,10 @@ export function compressImage(file,{size=192,quality=0.72,maxBytes=90000}={}){
    URL.revokeObjectURL(url);
    let q=quality,out=c.toDataURL('image/jpeg',q);
    while(out.length>maxBytes&&q>0.35){q-=0.08;out=c.toDataURL('image/jpeg',q)}
-   if(out.length>maxBytes)return reject(Error('Could not compress that image enough'));
+   if(out.length>maxBytes)return reject(Error('Could not compress that image enough — try a smaller file'));
    resolve(out);
   }catch(e){URL.revokeObjectURL(url);reject(e)}};
-  img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Could not read that image'))};
+  img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Could not read that image — try a different file or format (JPG, PNG)'))};
   img.src=url;
  });
 }
