@@ -17,6 +17,11 @@ export const sigOf=()=>snaps().map(x=>x.id+x.updatedAt).join('|');
 
 /* ---------- small pieces ---------- */
 export const ballHtml=e=>{const f=ballFace(e);return `<span class="ball ${f.c}"><i>${esc(f.t)}</i></span>`};
+const teamAvatar=(name,size='sm',src='')=>avatar(name,`${size} team-mark`,src);
+const matchTeamAvatar=(s,name,size='sm')=>{
+ const logo=s.teamA===name?s.teamALogo:s.teamB===name?s.teamBLogo:'';
+ return teamAvatar(name,size,logo||S.db.teams.find(t=>t.name===name)?.logo||'');
+};
 const bpOf=s=>s.bp||6;
 const oversOf=(balls,bp=6)=>`${Math.floor(balls/bp)}.${balls%bp}`;
 const KIND={bowled:'bowled',caught:'caught',lbw:'lbw',stumped:'stumped',run_out:'run out',hit_wicket:'hit wicket',retired_out:'retired'};
@@ -45,7 +50,7 @@ const curInn=s=>[...s.innings].reverse().find(i=>i.live)||s.innings.at(-1);
 
 function teamRow(s,id,team,idx){
  const i=inningsOf(s,team),n=s.innings.indexOf(i),cur=i&&i.live&&isLive(s);
- return `<div class="lc-team${cur?' cur':''}${s.winner===team?' win':''}">${avatar(team,'sm')}<b>${esc(team)}</b>
+ return `<div class="lc-team${cur?' cur':''}${s.winner===team?' win':''}">${matchTeamAvatar(s,team,'sm')}<b>${esc(team)}</b>
   <span class="lc-score">${i&&i.balls>0?`${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}<small>(${esc(i.overs)})</small>`:`<small>${i?'Yet to bat':'Yet to bat'}</small>`}</span></div>`;
 }
 
@@ -156,9 +161,9 @@ function upcomingCard(item,k,isHero=false){
    <small>${esc(meta||'Friendly')}</small>
   </div>
   <div class="vup-vs">
-   <div class="vup-team">${avatar(item.home,isHero?'lg':'sm',item.homeLogo||'')}<b>${esc(item.home)}</b></div>
+   <div class="vup-team">${teamAvatar(item.home,isHero?'lg':'sm',item.homeLogo||'')}<b>${esc(item.home)}</b></div>
    <div class="vup-sep-wrap"><em class="vup-vs-badge">VS</em>${isHero?`<small class="vup-sep-meta">${esc(item.overs?item.overs+' overs':'Match')}</small>`:''}</div>
-   <div class="vup-team vup-away">${avatar(item.away,isHero?'lg':'sm',item.awayLogo||'')}<b>${esc(item.away)}</b></div>
+   <div class="vup-team vup-away">${teamAvatar(item.away,isHero?'lg':'sm',item.awayLogo||'')}<b>${esc(item.away)}</b></div>
   </div>
   ${cdHtml}
  </${tag}>`;
@@ -189,7 +194,7 @@ function liveCard({id,snap:s}){
 }
 function miniResult({id,snap:s}){
  const sc=t=>{const i=inningsOf(s,t);return i?`${i.runs}/${i.wickets}`:'–'};
- return `<a class="vrow vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}"><span class="vr-t">${avatar(s.teamA,'sm')}<b>${esc(s.teamA)}</b><em>${sc(s.teamA)}</em></span><span class="vr-t">${avatar(s.teamB,'sm')}<b>${esc(s.teamB)}</b><em>${sc(s.teamB)}</em></span><small>${esc(s.result||'Result pending')}</small></a>`;
+ return `<a class="vrow vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}"><span class="vr-t">${matchTeamAvatar(s,s.teamA,'sm')}<b>${esc(s.teamA)}</b><em>${sc(s.teamA)}</em></span><span class="vr-t">${matchTeamAvatar(s,s.teamB,'sm')}<b>${esc(s.teamB)}</b><em>${sc(s.teamB)}</em></span><small>${esc(s.result||'Result pending')}</small></a>`;
 }
 export function live(){
  const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap));
@@ -238,7 +243,7 @@ function ccard({id,snap:s},k){
  const {b,w}=topLine(s);
  return `<a class="ccard vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}" style="--i:${k}">
   <div class="lc-top"><span class="chip ${isDone(s)?'done':'live'}">${isDone(s)?'RESULT':'LIVE'}</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov</small></div>
-  ${[s.teamA,s.teamB].map(t=>{const i=inningsOf(s,t);return `<div class="cc-row${s.winner===t?' win':''}">${avatar(t,'sm')}<b>${esc(t)}</b><span>${i?`<strong>${i.runs}/${i.wickets}</strong><small>(${esc(i.overs)})</small>`:'<small>–</small>'}</span></div>`}).join('')}
+  ${[s.teamA,s.teamB].map(t=>{const i=inningsOf(s,t);return `<div class="cc-row${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'sm')}<b>${esc(t)}</b><span>${i?`<strong>${i.runs}/${i.wickets}</strong><small>(${esc(i.overs)})</small>`:'<small>–</small>'}</span></div>`}).join('')}
   <p class="cc-res">${esc(s.result||(s.tie?'Match tied':'Result pending'))}</p>
   <div class="cc-top">${b&&b.runs>0?`<span><em>${icon('award')}</em>${esc(b.name)} <b>${b.runs}</b><small>(${b.balls})</small></span>`:''}${w&&w.wickets>0?`<span><em>${icon('ball')}</em>${esc(w.name)} <b>${w.wickets}/${w.runs}</b></span>`:''}</div></a>`;
 }
@@ -269,7 +274,7 @@ export function match(id){
  const s=row.snap,sel=Math.min(S.pub.inn??s.innings.length-1,s.innings.length-1),inn=s.innings[sel]||s.innings[0],bp=bpOf(s);
  const {b,w}=topLine(s),liveNow=isLive(s);
  const hero=`<div class="vcard vmh vt-hero" data-live="${esc(id)}"><div class="lc-top"><span class="chip ${isDone(s)?'done':liveNow?'live':''}">${isDone(s)?'RESULT':liveNow?'LIVE':'UPCOMING'}</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov${s.venue?` · ${esc(s.venue)}`:''}</small></div>
-  <div class="vm-row">${[s.teamA,s.teamB].map(t=>{const i=inningsOf(s,t),n=s.innings.indexOf(i);return `<div class="vm-t${s.winner===t?' win':''}">${avatar(t,'lg')}<b>${esc(t)}</b>${i&&i.balls>0?`<span class="vm-sc">${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}</span><small>${esc(i.overs)} ov</small>`:'<small>Yet to bat</small>'}</div>`}).join('<span class="vs">VS</span>')}</div>
+  <div class="vm-row">${[s.teamA,s.teamB].map(t=>{const i=inningsOf(s,t),n=s.innings.indexOf(i);return `<div class="vm-t${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'lg')}<b>${esc(t)}</b>${i&&i.balls>0?`<span class="vm-sc">${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}</span><small>${esc(i.overs)} ov</small>`:'<small>Yet to bat</small>'}</div>`}).join('<span class="vs">VS</span>')}</div>
   <p class="vm-res" data-k="${esc(id)}:res" data-sig="${esc(s.result+(inn&&chaseText(s,inn)))}">${esc(s.result||'')||(liveNow&&inn?(chaseText(s,inn)||`CRR ${inn.runRate.toFixed(2)}`):'')}</p></div>`;
  const tabs=s.innings.length>1?`<div class="vseg" role="tablist">${s.innings.map((i,k)=>`<button role="tab" aria-selected="${k===sel}" class="${k===sel?'on':''}" data-act="vinn" data-v="${k}">${esc(i.batting)}</button>`).join('')}</div>`:'';
  const perf=(b&&b.runs>0)||(w&&w.wickets>0)?`<div class="vperf">${b&&b.runs>0?`<div class="vcard"><span class="eyebrow">Top batter</span><div class="pf">${avatar(b.name,'lg')}<div><b>${esc(b.name)}</b><small>${esc(b.team)}</small></div><strong>${b.runs}<em>(${b.balls})</em></strong></div></div>`:''}${w&&w.wickets>0?`<div class="vcard"><span class="eyebrow">Top bowler</span><div class="pf">${avatar(w.name,'lg')}<div><b>${esc(w.name)}</b><small>${esc(w.team)}</small></div><strong>${w.wickets}/${w.runs}</strong></div></div>`:''}</div>`:'';

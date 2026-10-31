@@ -4,10 +4,12 @@ import {outcome} from './insights.js';
 
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
 const str=(v,max=80)=>String(v??'').slice(0,max);
+const logoData=v=>{const x=String(v??'');return x.length<=120000&&/^data:image\/(?:jpe?g|png|gif|webp|bmp|avif|heif|heic);base64,[a-z0-9+/]+=*$/i.test(x)?x:''};
 
 /* Build the public snapshot of one match. Never includes ids, tokens or audit data. */
 export function buildSnapshot(m,db,project){
  const nm=id=>db.players.find(p=>p.id===id)?.name||db.teams.find(t=>t.id===id)?.name||'Unknown';
+ const teamLogo=id=>logoData(db.teams.find(t=>t.id===id)?.logo);
  const tour=db.tournaments.find(t=>t.id===m.tournamentId),o=outcome(m);
  const innings=m.innings.filter((inn,i)=>i===0||inn.events.some(e=>e.type==='ball')).map(inn=>{
   const p=project(inn,m.rules);
@@ -20,7 +22,7 @@ export function buildSnapshot(m,db,project){
    recent:p.recent.map(x=>({bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    commentary:p.commentary.slice(-20).map(x=>({ball:x.ball,text:x.text}))};
  });
- return {teamA:nm(m.teamA),teamB:nm(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,status:m.status,result:m.result||'',venue:m.venue||'',
+ return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,status:m.status,result:m.result||'',venue:m.venue||'',
   tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
 }
 
@@ -29,7 +31,7 @@ export function normalizeRow(row){
  const x=row?.score_snapshot||{};
  const ints=(a,f)=>(Array.isArray(a)?a:[]).slice(0,40).map(f);
  return {id:str(row?.id,40),updatedAt:str(row?.updated_at||x.updatedAt,40),snap:{
-  teamA:str(x.teamA),teamB:str(x.teamB),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,status:x.status==='completed'?'completed':'live',result:str(x.result,160),
+  teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,status:x.status==='completed'?'completed':'live',result:str(x.result,160),
   venue:str(x.venue),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   innings:ints(x.innings,i=>({batting:str(i?.batting),bowling:str(i?.bowling),runs:num(i?.runs),wickets:num(i?.wickets),overs:str(i?.overs,8)||'0.0',
    balls:num(i?.balls),runRate:num(i?.runRate),target:i?.target?num(i.target):null,live:!!i?.live,

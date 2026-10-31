@@ -228,6 +228,8 @@ html[data-vt=shared]::view-transition-new(root){animation:vt-fade-in var(--dur-4
 html[data-vt=morph]::view-transition-old(root){animation:vt-morph-out .6s ease both}
 @keyframes vt-morph-out{to{transform:scale(.96);filter:blur(10px) brightness(.8)}}
 html[data-vt=slide]::view-transition-old(root),html[data-vt=slide]::view-transition-new(root){mix-blend-mode:normal}
+html[data-vt=slide][data-dir=fwd]::view-transition-old(root),html[data-vt=slide][data-dir=back]::view-transition-old(root){animation-duration:var(--dur-3)}
+html[data-vt=slide][data-dir=fwd]::view-transition-new(root),html[data-vt=slide][data-dir=back]::view-transition-new(root){animation-duration:var(--dur-4)}
 
 /* admin chip + card */
 .pill-admin{display:inline-block;margin-right:8px;padding:3px 9px;border-radius:999px;font:800 10.5px Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;vertical-align:2px;
@@ -265,3 +267,38 @@ html{scroll-behavior:smooth;scrollbar-color:var(--line-2) transparent}
 
 /* live section header icon */
 .vsect .ic.vup-sect-ic{color:var(--acc);margin-right:6px;vertical-align:-2px}
+
+
+/* ───────────── 9 · Live arena polish: team identity, score focus, and tactile motion ───────────── */
+.av.team-mark{position:relative;isolation:isolate;border:1px solid rgba(255,255,255,.16);transition:transform var(--dur-3) var(--ease-pop),box-shadow var(--dur-3),border-color var(--dur-3)}
+.vcard a,.vcard button,a.vcard{transition:transform var(--dur-3) var(--ease-out),border-color var(--dur-2) var(--ease-std),box-shadow var(--dur-3) var(--ease-std)}
+.av.team-mark.photo{padding:2px;background:linear-gradient(145deg,rgba(255,255,255,.2),rgba(255,255,255,.04))}
+.av.team-mark.photo img{object-fit:contain;padding:2px;background:linear-gradient(145deg,#fff,#e9edf6);border-radius:inherit}
+.av.team-mark:not(.photo){box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 0 0 3px rgba(255,255,255,.035),0 8px 18px -8px rgba(0,0,0,.55)}
+:root[data-theme=light] .av.team-mark{border-color:rgba(24,34,70,.16)}
+:root[data-theme=light] .av.team-mark.photo{background:linear-gradient(145deg,#fff,#dfe6f3);box-shadow:0 0 0 3px rgba(24,34,70,.04),0 8px 18px -8px rgba(40,52,100,.35)}
+.lc-team{border-radius:16px;padding-inline:8px;margin-inline:-8px;transition:background var(--dur-3),box-shadow var(--dur-3),transform var(--dur-3) var(--ease-std)}
+.lc-team.cur{background:linear-gradient(90deg,var(--acc-soft),transparent 82%);box-shadow:inset 3px 0 0 var(--acc)}
+.lc-team.cur .team-mark{transform:scale(1.06);border-color:color-mix(in srgb,var(--acc) 68%,transparent);box-shadow:0 0 0 4px var(--acc-soft),0 0 24px -10px var(--acc)}
+.lc-team.cur>b{color:var(--text)}
+.lc-score{font-variant-numeric:tabular-nums}
+.lcard{isolation:isolate}
+a.lcard:focus-visible,a.vcard:focus-visible{outline:2px solid var(--acc);outline-offset:4px}
+.lcard .lc-foot .ic{transition:transform var(--dur-2) var(--ease-pop)}
+.lcard:hover .lc-foot .ic{transform:translateX(3px)}
+.lc-over.upd .ball{animation:ball-arrive 420ms var(--ease-pop) both}
+.lc-over.upd .ball:nth-last-child(2){animation-delay:45ms}
+@keyframes ball-arrive{from{opacity:.2;transform:translateY(7px) scale(.72) rotate(-14deg)}to{opacity:1;transform:translateY(0) scale(1) rotate(0)}}
+.vup-team .team-mark,.vm-t .team-mark{box-shadow:0 0 0 4px rgba(255,255,255,.04),0 12px 24px -12px rgba(0,0,0,.65)}
+:root[data-theme=light] .vup-team .team-mark,:root[data-theme=light] .vm-t .team-mark{box-shadow:0 0 0 4px rgba(24,34,70,.035),0 12px 24px -12px rgba(40,52,100,.3)}
+@media(max-width:480px){
+ .lcard.vcard{padding:15px;border-radius:21px}
+ .lc-team{gap:9px;padding-block:8px}
+ .lc-team>b{font-size:14px}
+ .lc-score{font-size:clamp(26px,8vw,34px)}
+ .lc-over{gap:8px;padding:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .av.team-mark,.lc-team,.lcard .lc-foot .ic{transition:none!important}
+ .lc-over.upd .ball{animation:none!important}
+}

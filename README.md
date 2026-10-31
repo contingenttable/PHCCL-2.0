@@ -2,6 +2,12 @@
 
 Offline-first tennis-ball cricket scoring with a Cricbuzz / CricHeroes-style interface. Works on phone, tablet and desktop, in dark and light themes. **This is source code — not a compiled APK, not a deployed site and not a certified scoring service.**
 
+## Rev 8.1 — live arena polish
+
+* Fixed missing team logos in the live viewer: public match snapshots now carry validated, size-limited raster team logos, and the live, upcoming, recent and match-detail views render them. Earlier published rows do not contain logos; they gain them when the scorer next publishes an update.
+* Team logos are local by default. When a match is broadcast, its logos are sent with the public score snapshot, so only use logos you are comfortable sharing publicly.
+* Refined live-score hierarchy with a clear batting-team highlight, cleaner logo framing, tighter small-screen score spacing, and smoother ball-arrival / card feedback. Motion continues to respect the device reduced-motion preference.
+
 ## Run it
 
 ```bash

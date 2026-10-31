@@ -80,20 +80,21 @@ export const SCHEDULE_ID='00000000-0000-0000-0000-000000000002';
 
 export function buildScheduleSnapshot(db){
  const nm=id=>db.teams.find(t=>t.id===id)?.name||'';
+ const logo=id=>{const v=String(db.teams.find(t=>t.id===id)?.logo||'');return v.length<=120000&&/^data:image\/(?:jpe?g|png|gif|webp|bmp|avif|heif|heic);base64,[a-z0-9+/]+=*$/i.test(v)?v:''};
  const upcoming=[];
  // A — tournament fixtures not yet started
  for(const f of db.fixtures){
   if(f.status!=='scheduled'&&f.status!=='postponed')continue;
   if(f.matchId)continue; // already has a live match
   const tour=db.tournaments.find(t=>t.id===f.tournamentId);
-  upcoming.push({kind:'fixture',home:nm(f.home),away:nm(f.away),tournament:tour?.name||'',venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
+  upcoming.push({kind:'fixture',home:nm(f.home),homeLogo:logo(f.home),away:nm(f.away),awayLogo:logo(f.away),tournament:tour?.name||'',venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
  }
  // B — matches with no ball bowled yet (quick matches + unstarted tournament matches)
  const fixMatchIds=new Set(db.fixtures.map(f=>f.matchId).filter(Boolean));
  for(const m of db.matches){
   if(m.innings.some(inn=>inn.events.some(e=>e.type==='ball')))continue; // started
   const tour=db.tournaments.find(t=>t.id===m.tournamentId);
-  upcoming.push({kind:'match',home:nm(m.teamA),away:nm(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
+  upcoming.push({kind:'match',home:nm(m.teamA),homeLogo:logo(m.teamA),away:nm(m.teamB),awayLogo:logo(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
  }
  // Sort: dated first (soonest), undated last
  upcoming.sort((a,b)=>{if(!a.startsAt&&!b.startsAt)return 0;if(!a.startsAt)return 1;if(!b.startsAt)return -1;return new Date(a.startsAt)-new Date(b.startsAt)});
