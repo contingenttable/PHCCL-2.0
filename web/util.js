@@ -13,26 +13,32 @@ export function compressImage(file,{size=192,quality=0.72,maxBytes=90000}={}){
  if(!file)return Promise.reject(Error('No file selected'));
  const ALLOWED_EXT=/\.(jpe?g|png|gif|webp|bmp|avif|heic|heif)$/i;
  const type=String(file.type||'');
- const name=String(file.name||'');
- // Accept if the MIME type says image/*, OR if the type is blank but the
- // filename has a known image extension (Android file-pickers often omit type).
- const isImage=type.startsWith('image/')||(type===''&&ALLOWED_EXT.test(name));
+ const fname=String(file.name||'');
+ // Accept if the MIME type says image/*, OR if the type is blank/octet-stream
+ // but the filename has a known image extension (Android file-pickers often omit type).
+ const isImage=type.startsWith('image/')||
+   ((type===''||type==='application/octet-stream')&&ALLOWED_EXT.test(fname));
  if(!isImage)return Promise.reject(Error('Please choose a JPG, PNG or similar image file'));
  if(file.size>8*1024*1024)return Promise.reject(Error('Image is too large (max 8 MB)'));
  return new Promise((resolve,reject)=>{
-  const url=URL.createObjectURL(file),img=new Image();
+  const url=URL.createObjectURL(file);
+  // Attach img to the document so WebView / Capacitor environments decode the blob URL
+  const img=Object.assign(document.createElement('img'),{style:'position:fixed;opacity:0;pointer-events:none;width:1px;height:1px'});
+  document.body?.appendChild(img);
+  const cleanup=()=>{try{document.body?.removeChild(img)}catch{}URL.revokeObjectURL(url)};
   img.onload=()=>{try{
-   const s=Math.min(1,size/Math.max(img.width,img.height,1));
-   const w=Math.max(1,Math.round(img.width*s)),h=Math.max(1,Math.round(img.height*s));
+   const s=Math.min(1,size/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height,1));
+   const w=Math.max(1,Math.round((img.naturalWidth||img.width)*s));
+   const h=Math.max(1,Math.round((img.naturalHeight||img.height)*s));
    const c=document.createElement('canvas');c.width=w;c.height=h;
    const g=c.getContext('2d');g.fillStyle='#1a1a1a';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
-   URL.revokeObjectURL(url);
+   cleanup();
    let q=quality,out=c.toDataURL('image/jpeg',q);
    while(out.length>maxBytes&&q>0.35){q-=0.08;out=c.toDataURL('image/jpeg',q)}
    if(out.length>maxBytes)return reject(Error('Could not compress that image enough — try a smaller file'));
    resolve(out);
-  }catch(e){URL.revokeObjectURL(url);reject(e)}};
-  img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Could not read that image — try a different file or format (JPG, PNG)'))};
+  }catch(e){cleanup();reject(e)}};
+  img.onerror=()=>{cleanup();reject(Error('Could not read that image — try a different file or format (JPG, PNG)'))};
   img.src=url;
  });
 }
