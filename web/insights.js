@@ -85,7 +85,6 @@ export function playerProfile(db,id){
  return {...base,name:scoring,role,teams,log,inns,notOuts,hs,bb,mvp,pom,fifties,hundreds,thirties,ducks,threeW,
   legalName:rec.legalName||'',
   nickName:nick&&nick.toLowerCase()!==scoring.toLowerCase()?nick:'',
-  jersey:rec.jersey||'',
   hand:rec.hand||'',
   bowling:rec.bowling||'',
   designation:rec.designation||'',

@@ -1,5 +1,5 @@
 /* Page renderers, part 2: teams, profiles, tournaments, statistics, live centre, settings. */
-import {esc,icon,oversStr,fx,dateStr} from './util.js';
+import {esc,icon,oversStr,fx,dateStr,nameplate} from './util.js';
 import {S,name,teamById,matchById} from './state.js';
 import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,outcome,resultText,careerFor} from './insights.js';
 import {spark,ring} from './charts.js';
@@ -29,7 +29,7 @@ export function team(id){
   const star=(r,k,u)=>r?`<a class="perf card" href="#/player/${esc(r.id)}"><span class="eyebrow">${k}</span><div class="pf-main">${av(r.id,'lg')}<div><b>${esc(name(r.id))}</b><small>${r.matches} matches</small></div><strong>${k.includes('bat')?r.runs:r.wickets}<em>${u}</em></strong></div></a>`:'';
   body=`${tiles}<div class="grid2">${star(p.topBat,'Top batter','runs')}${star(p.topBowl,'Top bowler','wkts')}</div><div class="sect"><h2>Recent results</h2></div><div class="grid3">${p.played.slice().reverse().slice(0,6).map(matchCard).join('')||'<div class="card muted pad">No matches yet.</div>'}</div>`;
  }else if(tab==='squad'){
-  body=`<div class="row between"><h2>Squad</h2><button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div><div class="grid3">${p.roster.sort((a,b)=>b.runs+b.wickets*20-a.runs-a.wickets*20).map(r=>{const raw=db.players.find(x=>x.id===r.id)||{};const jn=raw.jersey?`<span class="jersey-sm">#${esc(raw.jersey)}</span>`:'';const dsg=raw.designation?`<span class="chip ${raw.designation==='Captain'?'gold':''} chip-xs">${esc(raw.designation)}</span>`:'';return `<a class="pcard card" href="#/player/${esc(r.id)}">${av(r.id,'xl')}${jn}<b>${esc(name(r.id))}</b>${dsg||`<small class="muted">${esc(raw.role||r.role||'—')}</small>`}<div class="pc-s"><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span><span><b>${r.catches+r.stumpings+r.runOuts}</b><small>Field</small></span></div></a>`}).join('')||empty('Empty squad','Add players to this team.')}</div>`;
+  body=`<div class="row between"><h2>Squad</h2><button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div><div class="grid3">${p.roster.sort((a,b)=>b.runs+b.wickets*20-a.runs-a.wickets*20).map(r=>{const raw=db.players.find(x=>x.id===r.id)||{};const dsg=raw.designation?`<span class="chip ${raw.designation==='Captain'?'gold':''} chip-xs">${esc(raw.designation)}</span>`:'';return `<a class="pcard card" href="#/player/${esc(r.id)}">${av(r.id,'xl')}${nameplate(name(r.id),raw.nickName||'','np-sm')}${dsg||`<small class="muted">${esc(raw.role||r.role||'—')}</small>`}<div class="pc-s"><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span><span><b>${r.catches+r.stumpings+r.runOuts}</b><small>Field</small></span></div></a>`}).join('')||empty('Empty squad','Add players to this team.')}</div>`;
  }else if(tab==='matches')body=`<div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||empty('No matches','This team has not played yet.')}</div>`;
  else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="grid2"><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div><div class="card"><h3>Manage</h3><div class="row"><button class="btn" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button>${p.played.length?'':`<button class="btn danger" data-act="delteam" data-id="${esc(t.id)}">${icon('trash')}Delete team</button>`}</div></div></div>`;
  return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['matches','Matches'],['stats','Stats & manage']],tab,'ttab')+`<div class="mt stack">${body}</div>`;
@@ -47,25 +47,22 @@ export function player(id){
  const db=S.db,p=db.players.some(x=>x.id===id)?playerProfile(db,id):null;if(!p)return head('Player',{back:'#/teams'})+empty('Player not found','This player no longer exists.');
  const tab=S.ui.playerTab;
 
- // ── Profile info card (new fields) ──
+ // ── Profile info card ──
  const infoRows=[
-  ['Scoring name',     esc(p.name)],
   p.legalName   ?['Full legal name', esc(p.legalName)]                    :null,
-  p.nickName    ?['Nick name',        `"${esc(p.nickName)}"`]              :null,
-  p.jersey      ?['Jersey No.',       `<span class="jersey-badge">#${esc(p.jersey)}</span>`]:null,
   (p.hand||p.bowling)?['Batting / Bowling', [p.hand,p.bowling].filter(Boolean).map(esc).join(' · ')]:null,
   p.designation ?['Team designation', `<span class="desig-badge">${esc(p.designation)}</span>`]:null,
  ].filter(Boolean);
  const infoCard=infoRows.length?`<div class="card pinfo-card"><h3>Profile</h3><dl class="pinfo-dl">${infoRows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`:'';
 
  // ── Banner ──
- const jerseyTag=p.jersey?`<span class="jersey-tag">#${esc(p.jersey)}</span>`:'';
+ const ph=[...p.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0);
  const designationTag=p.designation?`<span class="chip ${p.designation==='Captain'?'gold':''}">${icon(p.designation==='Captain'?'award':'users','chip-sm-ic')} ${esc(p.designation)}</span>`:'';
- const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${[...p.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">
-  <div class="bp-av-wrap">${av(id,'xxl')}${jerseyTag}</div>
+ const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${ph}"></div><div class="bp-in">
+  <div class="bp-av-wrap" style="--h:${ph}">${av(id,'xxl')}</div>
   <div class="bp-t">
    <span class="eyebrow">${esc(p.role)}${p.hand?` · ${esc(p.hand)}`:''}</span>
-   <h1>${esc(p.name)}${p.nickName?` <small class="nick">"${esc(p.nickName)}"</small>`:''}</h1>
+   <h1 class="bp-nameplate">${nameplate(p.name,p.nickName,'np-lg')}</h1>
    <div class="chips">
     ${p.teams.map(t=>`<a class="chip link" href="#/team/${esc(t.id)}">${esc(t.name)}</a>`).join('')||'<span class="chip">No team</span>'}
     ${designationTag}

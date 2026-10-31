@@ -1,6 +1,6 @@
 /* local app shell: router, theme, event delegation, scoring flows. */
 import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam} from './engine.js';
-import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty} from './state.js';
+import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
@@ -310,12 +310,11 @@ const A={
    {name:'legalName',label:'Full legal name',     value:p.legalName||'', maxlength:120,placeholder:'e.g. Rahul Kumar Sharma', autocomplete:'name'},
    {name:'nickName', label:'Nick name (optional)',value:p.nickName||'',  maxlength:40, placeholder:'Only if different from scoring name', autocomplete:'nickname'},
    {name:'photo',  label:'Player picture',       type:'file', current:p.photo||'', previewName:p.name},
-   {name:'jersey',  label:'Jersey number',        value:p.jersey||'',    maxlength:10, placeholder:'e.g. 7'},
    {name:'role',    label:'Player role',          type:'select', value:p.role||'',    options:ROLES},
    {name:'hand',    label:'Batting hand',         type:'select', value:p.hand||'',    options:HANDS},
    {name:'bowling', label:'Bowling style',        type:'select', value:p.bowling||'', options:BOWL},
    {name:'designation',label:'Team designation',  type:'select', value:p.designation||'', options:DESIG},
-  ],{submit:'Save profile',note:'Scoring name is what appears on the scorecard. Nick name is optional and is hidden if it matches the scoring name. Pictures are compressed on this device.'});
+  ],{submit:'Save profile',note:'Scoring name is what appears on the scorecard. Nick name is optional; if it matches the scoring name it won\u2019t be shown. Nicknames are published when a match goes live \u2014 use a broadcast-safe alias. Pictures are compressed on this device.'});
   if(!v)return;
   try{updatePlayer(S.db,p.id,v);save();notice('Profile updated','ok')}catch(err){notice(err.message,'bad')}
  },
@@ -395,7 +394,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
 async function restore(input){const f=input.files?.[0];if(!f)return;if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
- try{const x=JSON.parse(await f.text());if(x.format!=='phccl-backup'||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...x.data};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}catch(err){notice(err.message,'bad')}}
+ try{const x=JSON.parse(await f.text());if(x.format!=='phccl-backup'||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data)};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}catch(err){notice(err.message,'bad')}}
 /* desktop keyboard scoring: 0-6 runs, W wicket, U undo */
 document.addEventListener('keydown',e=>{if(route().mode!=='scorer'||route().page!=='score'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('#sheetRoot .sheet-wrap')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
  if(/^[0-6]$/.test(e.key))A.run({dataset:{v:e.key}});else if(e.key==='w'||e.key==='W')A.wicket();else if(e.key==='u'||e.key==='U')A.undo()});

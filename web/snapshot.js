@@ -15,8 +15,8 @@ export function buildSnapshot(m,db,project){
    batting:nm(inn.batting),bowling:nm(inn.bowling),runs:p.runs,wickets:p.wickets,overs:p.overs,balls:p.balls,
    runRate:+p.runRate.toFixed(2),target:inn.target||null,live:inn.status==='live',extras:p.extras,
    striker:p.striker?nm(p.striker):'',nonStriker:p.nonStriker?nm(p.nonStriker):'',bowler:p.bowler?nm(p.bowler):'',
-   batters:Object.entries(p.batters).map(([id,v])=>({name:nm(id),runs:v.runs,balls:v.balls,fours:v.fours,sixes:v.sixes,out:v.out?v.out.kind:null})),
-   bowlers:Object.entries(p.bowlers).map(([id,v])=>({name:nm(id),balls:v.balls,runs:v.runs,wickets:v.wickets})),
+   batters:Object.entries(p.batters).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,runs:v.runs,balls:v.balls,fours:v.fours,sixes:v.sixes,out:v.out?v.out.kind:null}}),
+   bowlers:Object.entries(p.bowlers).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,balls:v.balls,runs:v.runs,wickets:v.wickets}}),
    recent:p.recent.map(x=>({bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    commentary:p.commentary.slice(-20).map(x=>({ball:x.ball,text:x.text}))};
  });
@@ -35,8 +35,8 @@ export function normalizeRow(row){
    balls:num(i?.balls),runRate:num(i?.runRate),target:i?.target?num(i.target):null,live:!!i?.live,
    striker:str(i?.striker),nonStriker:str(i?.nonStriker),bowler:str(i?.bowler),
    extras:{wide:num(i?.extras?.wide),noBall:num(i?.extras?.noBall),bye:num(i?.extras?.bye),legBye:num(i?.extras?.legBye)},
-   batters:ints(i?.batters,b=>({name:str(b?.name),runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),
-   bowlers:ints(i?.bowlers,b=>({name:str(b?.name),balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
+   batters:ints(i?.batters,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),
+   bowlers:ints(i?.bowlers,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
    recent:ints(i?.recent,r=>({bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200)}))}))}};
 }

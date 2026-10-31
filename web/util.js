@@ -73,3 +73,28 @@ const ICONS={
  clock:'<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'
 };
 export const icon=(name,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]||''}</svg>`;
+
+/* ── Nameplate component ─────────────────────────────────────────────────────
+   Renders a player's scoring name and optional nickname as a single, fit-aware
+   lockup (see §1.2 of the Pro Max spec).
+
+   Parameters:
+     name     — scoring name string (required)
+     nick     — nickname string (optional; omit or pass '' to suppress)
+     sizeCls  — CSS modifier class: 'np-sm' | 'np-md' | 'np-lg' (default: '')
+     ariaFull — string to use for the aria-label when nick is hidden at narrow
+                widths; defaults to "${name} "${nick}"" when nick present
+
+   The container-query CSS handles steps 1 (inline), 2 (stack), and 5 (drop
+   nick). Steps 3 (shrink) and 4 (abbreviate) are applied by JS via
+   fitNameplate() when a fixed-height broadcast plate calls it explicitly.
+
+   Safe to call during SSR-style innerHTML rendering — pure string output.
+   ─────────────────────────────────────────────────────────────────────────── */
+export function nameplate(playerName, nick='', sizeCls='', ariaFull=''){
+ const n=String(playerName||'').trim();
+ const k=String(nick||'').trim();
+ const label=ariaFull||(k?`${n} \u201C${k}\u201D`:n);
+ const nickHtml=k?`<span class="np-nick" aria-hidden="true">${esc(k)}</span>`:'';
+ return `<span class="np ${sizeCls}" role="text" aria-label="${esc(label)}"><span class="np-in"><span class="np-name">${esc(n)}</span>${nickHtml}</span></span>`;
+}

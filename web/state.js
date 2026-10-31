@@ -4,7 +4,14 @@ export const S={db:blank(),selected:'',ui:{matchTab:'summary',teamTab:'overview'
  pub:{rows:null,err:'',at:0,src:'cloud',tab:'bat',schedule:null}, // viewer arena data (published snapshots + schedule)
  sync:{state:'off',at:0,err:''},                   // scorer broadcast: off | live | syncing | error
  league:{state:'off',at:0,err:''}};                // private Supabase backup of the full league
-export function load(){try{S.db=JSON.parse(localStorage.getItem(KEY)||'null')||blank()}catch{S.db=blank()}
+
+/* Strip removed fields from every player so old backups import cleanly.
+   Expand this list whenever a field is deprecated. */
+export function migrateDb(db){
+ if(Array.isArray(db?.players))db.players.forEach(p=>{delete p.jersey});
+ return db;
+}
+export function load(){try{S.db=migrateDb(JSON.parse(localStorage.getItem(KEY)||'null')||blank())}catch{S.db=blank()}
  S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=S.db.matches.at(-1)?.id||''}
 export const hooks={persist:[]}; // listeners run after every successful save (used for live broadcasting)
 export const leagueEmpty=db=>!(db?.teams?.length||db?.matches?.length||db?.players?.length||db?.tournaments?.length);

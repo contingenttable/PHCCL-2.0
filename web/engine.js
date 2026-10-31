@@ -7,7 +7,6 @@ export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!
 /* Update any combination of optional profile fields on an existing player.
    name      — display/scoring name (deduplicated like always)
    legalName — full legal name (printed on scoresheets, certificates)
-   jersey    — jersey / shirt number (string so "07", "c" are valid)
    role      — 'Batter'|'Bowler'|'All-rounder'|'Wicket-keeper'|'Player' (overrides inference)
    hand      — 'Right-hand bat'|'Left-hand bat'
    bowling   — 'Right-arm fast'|'Right-arm medium'|'Right-arm off-spin'|'Right-arm leg-spin'|
@@ -21,7 +20,6 @@ export function updatePlayer(db,id,fields){
  if(fields.name!==undefined){const n=(fields.name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');if(db.players.some(x=>x.id!==id&&normalized(x.name)===normalized(n)))throw Error('Another player already has that name');p.name=n}
  const safe=s=>String(s||'').trim().slice(0,120);
  if(fields.legalName!==undefined)p.legalName=safe(fields.legalName);
- if(fields.jersey!==undefined)p.jersey=safe(fields.jersey).slice(0,10);
  if(fields.role!==undefined)p.role=safe(fields.role);
  if(fields.hand!==undefined)p.hand=safe(fields.hand);
  if(fields.bowling!==undefined)p.bowling=safe(fields.bowling);
