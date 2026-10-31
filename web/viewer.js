@@ -61,6 +61,8 @@ const matchStarted=m=>m.innings.some(inn=>inn.events.some(e=>e.type==='ball'));
 
 // Helper: look up a team name from the db by id
 const teamName=id=>S.db.teams.find(t=>t.id===id)?.name||'TBD';
+// Helper: look up a team logo from the db by id (for local/preview mode only)
+const teamLogo=id=>S.db.teams.find(t=>t.id===id)?.logo||'';
 
 function upcomingItems(){
  // In cloud mode: read from S.pub.schedule (fetched from Supabase, visible on ALL devices).
@@ -78,8 +80,10 @@ function upcomingItems(){
   .filter(f=>(f.status==='scheduled'||f.status==='postponed')&&!f.matchId)
   .map(f=>({
    kind:'fixture',
-   home:teamName(f.home),
-   away:teamName(f.away),
+   id:f.id,
+   matchId:null,
+   home:teamName(f.home),homeLogo:teamLogo(f.home),
+   away:teamName(f.away),awayLogo:teamLogo(f.away),
    tournament:S.db.tournaments.find(t=>t.id===f.tournamentId)?.name||'',
    venue:f.venue||'',
    startsAt:f.startsAt||'',
@@ -94,8 +98,10 @@ function upcomingItems(){
    const tour=S.db.tournaments.find(t=>t.id===m.tournamentId);
    return{
     kind:'match',
-    home:teamName(m.teamA),
-    away:teamName(m.teamB),
+    id:m.id,
+    matchId:m.id,
+    home:teamName(m.teamA),homeLogo:teamLogo(m.teamA),
+    away:teamName(m.teamB),awayLogo:teamLogo(m.teamB),
     tournament:tour?.name||'',
     venue:m.venue||'',
     startsAt:m.scheduledAt||'',
@@ -133,25 +139,29 @@ function upcomingCard(item,k,isHero=false){
  const chipLabel=item.postponed?'POSTPONED':'UPCOMING';
  const meta=[item.tournament,item.venue,item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
  const cd=countdownData(item.startsAt);
- const cdId=`cd-${esc(item.id)}`;
+ const cdId=`cd-${k}`;
  const cdHtml=item.postponed
   ?`<div class="vup-meta">${icon('clock','vup-ic')}<span>Postponed</span></div>`
   :`<div class="vup-cd${cd.urgent?' vup-cd-urgent':''}" id="${cdId}" data-at="${esc(item.startsAt||'')}" data-cd>
      <span class="vup-cd-label">Starts in</span>
      <span class="vup-cd-time">${esc(cd.label)}</span>
    </div>`;
- return `<div class="vcard vup-card${isHero?' vup-hero':''}" style="--i:${k}" data-up-id="${esc(item.id)}">
+ // Make card a link when a match record exists (local mode has matchId; cloud items don't)
+ const href=item.matchId?`#/v/match/${esc(item.matchId)}`:'';
+ const tag=href?'a':'div';
+ const tagAttrs=href?` href="${href}" data-vt="${esc(item.matchId)}"`:'';
+ return `<${tag} class="vcard vup-card${isHero?' vup-hero':''}"${tagAttrs} style="--i:${k}">
   <div class="lc-top">
    <span class="chip${chipCls}">${chipLabel}</span>
    <small>${esc(meta||'Friendly')}</small>
   </div>
   <div class="vup-vs">
-   <div class="vup-team">${avatar(item.home,isHero?'lg':'sm')}<b>${esc(item.home)}</b></div>
+   <div class="vup-team">${avatar(item.home,isHero?'lg':'sm',item.homeLogo||'')}<b>${esc(item.home)}</b></div>
    <div class="vup-sep-wrap"><em class="vup-vs-badge">VS</em>${isHero?`<small class="vup-sep-meta">${esc(item.overs?item.overs+' overs':'Match')}</small>`:''}</div>
-   <div class="vup-team vup-away">${avatar(item.away,isHero?'lg':'sm')}<b>${esc(item.away)}</b></div>
+   <div class="vup-team vup-away">${avatar(item.away,isHero?'lg':'sm',item.awayLogo||'')}<b>${esc(item.away)}</b></div>
   </div>
   ${cdHtml}
- </div>`;
+ </${tag}>`;
 }
 
 // Tick all live countdowns on the page — called every second

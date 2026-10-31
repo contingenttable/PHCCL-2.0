@@ -106,6 +106,13 @@ export const icon=(name,cls='')=>`<svg class="ic ${cls}" viewBox="0 0 24 24" ari
    fitNameplate() when a fixed-height broadcast plate calls it explicitly.
 
    Safe to call during SSR-style innerHTML rendering — pure string output.
+
+   NOTE: container-type:inline-size must NOT be set on the root element when it
+   is an inline element inside a flex/grid container — this causes infinite layout
+   loops in some browsers (Chrome <115, WebKit). The container query root is
+   therefore a block-level <span> via display:block in CSS (.np), and the sizing
+   class is applied to that span, not to the h1 wrapper. Never wrap .np directly
+   inside an <h1> with a clamp font-size without the .bp-nameplate reset.
    ─────────────────────────────────────────────────────────────────────────── */
 export function nameplate(playerName, nick='', sizeCls='', ariaFull=''){
  const n=String(playerName||'').trim();
