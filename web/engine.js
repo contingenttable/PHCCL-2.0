@@ -14,7 +14,11 @@ export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!
    nickName  — optional alias; stored blank when it matches the scoring name
    designation — 'Captain'|'Vice-Captain'|'Wicket-keeper'|'' (team role, not playing position)
    photo     — compressed data-URL of the player picture */
-const imageData=s=>{const v=String(s||'');return v.startsWith('data:image/')?v:''};
+/* Only raster formats are accepted — SVG is blocked because an <img> loaded
+   from a data:image/svg+xml URL can reference external resources in some engines,
+   and because the scorer UI renders photos via innerHTML (esc() is safe for HTML
+   attributes, but defence-in-depth is cheap here). */
+const imageData=s=>{const v=String(s||'');return /^data:image\/(jpeg|jpg|png|gif|webp|bmp|avif|heif|heic);base64,/.test(v)?v:''};
 export function updatePlayer(db,id,fields){
  const p=db.players.find(x=>x.id===id);if(!p)throw Error('Player not found');
  if(fields.name!==undefined){const n=(fields.name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');if(db.players.some(x=>x.id!==id&&normalized(x.name)===normalized(n)))throw Error('Another player already has that name');p.name=n}

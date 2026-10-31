@@ -130,6 +130,10 @@ export async function pushLeague(db){
  if(!cloudReady()||!loggedIn())return {skipped:true};
  const uid=await ensureAuthUser();if(!uid)return {skipped:true};
  const updated_at=db.updatedAt||new Date().toISOString();
+ // Pre-flight size check: Supabase enforces < 2 MB on the payload column.
+ // Warn early with a clear message rather than a cryptic constraint violation.
+ const payload=JSON.stringify(db);
+ if(payload.length>1900000)throw Error(`League data is too large to sync (${(payload.length/1e6).toFixed(1)} MB — limit is ~1.9 MB). Remove some player photos or export a backup and wipe old matches.`);
  try{
   await api('/rest/v1/phccl_league_state?on_conflict=user_id',{method:'POST',authenticated:true,
    headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
