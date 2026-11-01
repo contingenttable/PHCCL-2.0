@@ -104,11 +104,67 @@ export function player(id){
 /* ---------- TOURNAMENTS ---------- */
 export function tournaments(){
  const db=S.db;
- const cards=db.tournaments.map(t=>{const fx_=db.fixtures.filter(f=>f.tournamentId===t.id),played=fx_.filter(f=>f.status==='played').length,lead=leaderboards(db,t.id);const r=lead.find(b=>b.key==='runs').rows[0],w=lead.find(b=>b.key==='wickets').rows[0];
-  return `<section class="card tour"><div class="tour-h"><div><span class="eyebrow">Round robin · ${t.teamIds.length} teams</span><h2>${esc(t.name)}</h2><small class="muted">${played}/${fx_.length} fixtures played</small></div><div class="tour-b"><div class="bar"><i style="width:${fx_.length?100*played/fx_.length:0}%"></i></div></div></div>
-  <div class="grid2"><div><h3>Points table</h3>${pointsTable(t.id)}</div><div><h3>Leaders</h3><div class="stack">${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${av(r.id,'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}${w?`<a class="perf card in" href="#/player/${esc(w.id)}"><span class="eyebrow">Purple cap</span><div class="pf-main">${av(w.id,'sm')}<div><b>${esc(name(w.id))}</b><small>${esc(w.sub)}</small></div><strong>${w.value}</strong></div></a>`:''}${!r&&!w?'<p class="muted">Leaders appear after the first match.</p>':''}</div></div></div>
-  <h3>Fixtures</h3><div class="stack">${fx_.map(f=>{const m=f.matchId&&matchById(f.matchId);return `<div class="fxrow"><div class="fx-t"><span>${av(f.home,'sm')}${esc(name(f.home))}</span><small>vs</small><span>${av(f.away,'sm')}${esc(name(f.away))}</span></div><div class="fx-m"><span class="chip ${f.status==='played'?'done':f.status==='live'?'live':f.status==='cancelled'?'bad':''}">${esc(f.status)}</span><small>${esc(f.startsAt||'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small></div><div class="fx-a">${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:(f.status==='scheduled'?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">Start</button>`:'')}${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}">Edit</button>`:''}</div></div>`}).join('')||'<p class="muted">No fixtures.</p>'}</div></section>`}).join('');
- return head('Tournaments',{eyebrow:'Leagues & cups',actions:`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`})+(cards||empty('No tournaments','Create a round-robin league — fixtures and the points table are generated automatically.',`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`));
+ if(!db.tournaments.length)return head('Tournaments',{eyebrow:'Leagues & cups',actions:`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`})+empty('No tournaments','Create a round-robin league — fixtures and the points table are generated automatically.',`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`);
+ const cards=db.tournaments.map(t=>{
+  const fx_=db.fixtures.filter(f=>f.tournamentId===t.id);
+  const played=fx_.filter(f=>f.status==='played').length;
+  const lead=leaderboards(db,t.id);
+  const r=lead.find(b=>b.key==='runs')?.rows[0];
+  const w=lead.find(b=>b.key==='wickets')?.rows[0];
+  const pct=fx_.length?100*played/fx_.length:0;
+  return `<section class="card tour" id="tour-${esc(t.id)}">
+   <div class="tour-h">
+    <div>
+     <span class="eyebrow">${esc(t.format==='double-round-robin'?'Double round-robin':'Round robin')} · ${t.teamIds.length} teams</span>
+     <h2>${esc(t.name)}</h2>
+     <small class="muted">${played}/${fx_.length} fixtures played</small>
+    </div>
+    <div class="tour-b">
+     <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
+    </div>
+    <div class="tour-actions">
+     <button class="btn sm" data-act="edittour" data-id="${esc(t.id)}">${icon('edit')}Edit</button>
+     <button class="btn sm danger" data-act="deltour" data-id="${esc(t.id)}">${icon('trash')}</button>
+    </div>
+   </div>
+   <div class="grid2">
+    <div><h3>Points table</h3>${pointsTable(t.id)}</div>
+    <div><h3>Leaders</h3><div class="stack">
+     ${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${av(r.id,'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}
+     ${w?`<a class="perf card in" href="#/player/${esc(w.id)}"><span class="eyebrow">Purple cap</span><div class="pf-main">${av(w.id,'sm')}<div><b>${esc(name(w.id))}</b><small>${esc(w.sub)}</small></div><strong>${w.value}</strong></div></a>`:''}
+     ${!r&&!w?'<p class="muted">Leaders appear after the first match.</p>':''}
+    </div></div>
+   </div>
+   <div class="tour-fx-head">
+    <h3>Fixtures</h3>
+    <button class="btn sm" data-act="addfix" data-id="${esc(t.id)}">${icon('plus')}Add fixture</button>
+   </div>
+   <div class="stack">${fx_.map(f=>{
+    const m=f.matchId&&matchById(f.matchId);
+    const chipCls=f.status==='played'?'done':f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
+    return `<div class="fxrow">
+     <div class="fx-t">
+      <span>${av(f.home,'sm')}${esc(name(f.home))}</span>
+      <small>vs</small>
+      <span>${av(f.away,'sm')}${esc(name(f.away))}</span>
+     </div>
+     <div class="fx-m">
+      <span class="chip ${chipCls}">${esc(f.status)}</span>
+      <small>${esc(f.startsAt||'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>
+     </div>
+     <div class="fx-a">
+      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:''}
+      ${f.status==='scheduled'&&!m?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
+      ${f.status==='postponed'&&!m?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
+      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}">${icon('edit')}</button>`:''}
+      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}">${icon('swap')}</button>`:''}
+      ${!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}">${icon('trash')}</button>`:''}
+     </div>
+    </div>`;
+   }).join('')||'<p class="muted pad">No fixtures yet.</p>'}</div>
+  </section>`;
+ }).join('');
+ return head('Tournaments',{eyebrow:'Leagues & cups',actions:`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`})+cards;
 }
 
 /* ---------- STATISTICS ---------- */

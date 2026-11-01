@@ -382,17 +382,108 @@ const A={
  async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);S.ui.teamTab='squad';save();notice('Added to team','ok')},
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
-  const v=await formSheet('New tournament',[{name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'local Premier Cup'},{name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},{name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]}],{submit:'Create & generate fixtures'});
+  const v=await formSheet('New tournament',[
+   {name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'e.g. local Premier Cup'},
+   {name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},
+   {name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]},
+   {name:'overs',label:'Default overs per innings',type:'number',value:10,min:1,max:50,required:true},
+   {name:'players',label:'Default players per side',type:'number',value:11,min:2,max:15,required:true},
+   {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'},
+  ],{submit:'Create & generate fixtures',note:'Overs and player rules are defaults shown when starting each fixture — override per fixture anytime.'});
   if(!v)return;if(!v.n||v.ids.length<2)return notice('Enter a name and choose 2+ teams','bad');
-  const t={id:uid(),name:v.n,teamIds:v.ids,format:v.fmt==='double'?'double-round-robin':'round-robin'};S.db.tournaments.push(t);
+  const t={id:uid(),name:v.n,teamIds:v.ids,format:v.fmt==='double'?'double-round-robin':'round-robin',
+   defaultRules:{overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})}};
+  S.db.tournaments.push(t);
   const mk=(h,a)=>S.db.fixtures.push({id:uid(),tournamentId:t.id,home:h,away:a,status:'scheduled',startsAt:'',venue:'',matchId:null,history:[]});
-  for(let i=0;i<v.ids.length;i++)for(let j=i+1;j<v.ids.length;j++){mk(v.ids[i],v.ids[j]);if(v.fmt==='double')mk(v.ids[j],v.ids[i])}save();notice('Tournament created','ok')},
- async startfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;const small=Math.min(rosterOf(f.home).length,rosterOf(f.away).length);
-  const v=await formSheet(`${name(f.home)} vs ${name(f.away)}`,[{name:'overs',label:'Overs per innings',type:'number',value:6,min:1,max:50,required:true},{name:'players',label:'Players per side',type:'number',value:small>=2?small:11,min:2,max:15,required:true}],{submit:'Start match'});if(!v)return;
-  try{const m=match(S.db,f.home,f.away,+v.overs,{maxWickets:+v.players-1});m.tournamentId=f.tournamentId;m.venue=f.venue||'';f.matchId=m.id;f.status='live';S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}catch(err){notice(err.message,'bad')}},
+  for(let i=0;i<v.ids.length;i++)for(let j=i+1;j<v.ids.length;j++){mk(v.ids[i],v.ids[j]);if(v.fmt==='double')mk(v.ids[j],v.ids[i])}
+  save();notice('Tournament created','ok')},
+ async startfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
+  const t=S.db.tournaments.find(x=>x.id===f.tournamentId);
+  const dr=t?.defaultRules||{};
+  const small=Math.min(rosterOf(f.home).length,rosterOf(f.away).length);
+  const defPlayers=dr.players||(small>=2?small:11);
+  const v=await formSheet(`${name(f.home)} vs ${name(f.away)}`,[
+   {name:'overs',label:'Overs per innings',type:'number',value:dr.overs||10,min:1,max:50,required:true},
+   {name:'players',label:'Players per side',type:'number',value:defPlayers,min:2,max:15,required:true},
+   {name:'toss',label:'Toss won by',type:'select',options:[['','Skip toss (Home bats first)'],['home',name(f.home)],['away',name(f.away)]]},
+   {name:'elected',label:'Elected to',type:'select',options:[['bat','Bat first'],['bowl','Bowl first']]},
+   {name:'maxb',label:'Max overs per bowler (optional)',type:'number',value:dr.maxOversPerBowler||'',min:1,max:50,placeholder:'No limit'},
+   {name:'venue',label:'Venue',value:f.venue||'',maxlength:80,placeholder:'e.g. Sector 21 Ground'},
+  ],{submit:'Start match',note:'These settings apply to this match only. Change tournament defaults via Edit tournament.'});
+  if(!v)return;
+  try{
+   const rules={maxWickets:+v.players-1};
+   if(v.maxb)rules.maxOversPerBowler=+v.maxb;
+   let homeId=f.home,awayId=f.away;
+   if(v.toss){const winner=v.toss==='home'?f.home:f.away,loser=winner===f.home?f.away:f.home;
+    if(v.elected==='bowl'){homeId=loser;awayId=winner}else{homeId=winner;awayId=loser}}
+   const m=match(S.db,homeId,awayId,+v.overs,rules);
+   m.tournamentId=f.tournamentId;
+   m.venue=(v.venue||f.venue||'').trim().slice(0,80);
+   if(v.toss)m.toss={winner:v.toss==='home'?f.home:f.away,elected:v.elected};
+   f.matchId=m.id;f.status='live';S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)
+  }catch(err){notice(err.message,'bad')}},
  async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
-  const v=await formSheet('Edit fixture',[{name:'d',label:'Date / time',value:f.startsAt,placeholder:'e.g. 2026-11-10 10:00'},{name:'v',label:'Venue',value:f.venue},{name:'s',label:'Status',type:'select',value:f.status,options:[['scheduled','Scheduled'],['postponed','Postponed'],['cancelled','Cancelled']]},{name:'r',label:'Reason for change (required)',required:true}]);if(!v)return;if(!v.r)return notice('Reason is required','bad');
-  f.history.push({at:new Date().toISOString(),reason:v.r,old:{startsAt:f.startsAt,venue:f.venue,status:f.status}});S.db.audit.push({id:uid(),fixtureId:f.id,action:'edit',reason:v.r,at:new Date().toISOString()});f.startsAt=v.d;f.venue=v.v;f.status=v.s;save()},
+  const v=await formSheet('Edit fixture',[
+   {name:'home',label:'Home team',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.home,required:true},
+   {name:'away',label:'Away team',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.away,required:true},
+   {name:'d',label:'Date / time',value:f.startsAt,placeholder:'e.g. 2026-11-10 10:00'},
+   {name:'venue',label:'Venue',value:f.venue,maxlength:80,placeholder:'e.g. Sector 21 Ground'},
+   {name:'s',label:'Status',type:'select',value:f.status,options:[['scheduled','Scheduled'],['postponed','Postponed'],['cancelled','Cancelled']]},
+   {name:'r',label:'Reason for change (required)',required:true},
+  ]);
+  if(!v)return;if(!v.r)return notice('Reason is required','bad');
+  if(v.home===v.away)return notice('Home and away must be different teams','bad');
+  f.history.push({at:new Date().toISOString(),reason:v.r,old:{home:f.home,away:f.away,startsAt:f.startsAt,venue:f.venue,status:f.status}});
+  S.db.audit.push({id:uid(),fixtureId:f.id,action:'edit',reason:v.r,at:new Date().toISOString()});
+  f.home=v.home;f.away=v.away;f.startsAt=v.d;f.venue=v.venue||'';f.status=v.s;save()},
+ async edittour(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  const dr=t.defaultRules||{};
+  const v=await formSheet('Edit tournament',[
+   {name:'n',label:'Tournament name',value:t.name,required:true,maxlength:60},
+   {name:'ids',label:'Teams',type:'checks',options:S.db.teams.map(x=>[x.id,x.name]),value:t.teamIds},
+   {name:'overs',label:'Default overs per innings',type:'number',value:dr.overs||10,min:1,max:50,required:true},
+   {name:'players',label:'Default players per side',type:'number',value:dr.players||11,min:2,max:15,required:true},
+   {name:'maxb',label:'Max overs per bowler (optional)',type:'number',value:dr.maxOversPerBowler||'',min:1,max:50,placeholder:'No limit'},
+  ],{submit:'Save tournament'});
+  if(!v||!v.n)return;
+  if(v.ids.length<2)return notice('Choose at least 2 teams','bad');
+  t.name=v.n.trim();t.teamIds=v.ids;
+  t.defaultRules={overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})};
+  save();notice('Tournament updated','ok')},
+ async deltour(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  const hasPlayed=S.db.fixtures.some(f=>f.tournamentId===t.id&&f.status==='played');
+  const msg=hasPlayed?`"${t.name}" has played fixtures. Deleting removes the tournament and its fixtures but keeps the match scorecards.`:`Delete "${t.name}" and all its fixtures?`;
+  if(!await confirmSheet('Delete tournament?',msg,{ok:'Delete',danger:true}))return;
+  S.db.tournaments=S.db.tournaments.filter(x=>x.id!==t.id);
+  S.db.fixtures=S.db.fixtures.filter(f=>f.tournamentId!==t.id);
+  save();notice('Tournament deleted')},
+ async addfix(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  const teamOpts=t.teamIds.map(id=>[id,name(id)]);
+  if(teamOpts.length<2)return notice('Tournament needs at least 2 teams','bad');
+  const v=await formSheet('Add fixture',[
+   {name:'home',label:'Home team',type:'select',options:teamOpts,required:true},
+   {name:'away',label:'Away team',type:'select',options:teamOpts,required:true},
+   {name:'d',label:'Date / time (optional)',placeholder:'e.g. 2026-11-20 10:00'},
+   {name:'venue',label:'Venue (optional)',maxlength:80,placeholder:'e.g. Sector 21 Ground'},
+  ],{submit:'Add fixture'});
+  if(!v)return;if(v.home===v.away)return notice('Home and away must be different teams','bad');
+  S.db.fixtures.push({id:uid(),tournamentId:t.id,home:v.home,away:v.away,status:'scheduled',startsAt:v.d||'',venue:v.venue||'',matchId:null,history:[]});
+  save();notice('Fixture added','ok')},
+ async swapfix(el){
+  const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f||f.matchId)return notice('Cannot swap — match already started','bad');
+  [f.home,f.away]=[f.away,f.home];
+  f.history.push({at:new Date().toISOString(),reason:'Swapped home/away',old:{home:f.away,away:f.home}});
+  save();notice('Home and away swapped','ok')},
+ async delfix(el){
+  const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
+  if(f.matchId)return notice('Delete the match first before removing the fixture','bad');
+  if(!await confirmSheet('Delete fixture?',`${name(f.home)} vs ${name(f.away)} will be removed.`,{ok:'Delete',danger:true}))return;
+  S.db.fixtures=S.db.fixtures.filter(x=>x.id!==f.id);
+  save();notice('Fixture deleted')},
  /* data */
  async demo(){if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
   S.db=demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
