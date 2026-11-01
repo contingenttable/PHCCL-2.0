@@ -11,6 +11,7 @@ import {demoDb} from './demo.js';
 import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
+import * as BC from './broadcast.js';
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
 
 /* ---------- theme ---------- */
@@ -32,7 +33,10 @@ const TITLE={home:'Home',score:'Live scoring',matches:'Matches',match:'Match cen
 let lastKey='',lastRoute=null,lastMode='';
 const route=()=>{
  const parts=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');
- if(parts[0]==='v'){const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}}
+ if(parts[0]==='v'){
+  if(parts[1]==='broadcast'){const mid=decodeURIComponent(parts.slice(2).join('/'));return{mode:'broadcast',page:'broadcast',arg:mid}}
+  const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}
+ }
  if(parts[0]==='live')return{mode:'viewer',page:'live',arg:''};
  if(parts[0]==='login'||parts[0]==='studio')return{mode:'gate',page:'gate',arg:''};
  const[page,...rest]=parts;return{mode:'scorer',page:PAGES[page]?page:'home',arg:decodeURIComponent(rest.join('/'))};
@@ -62,20 +66,26 @@ export function render(){
  if(r.mode==='scorer'&&!isScorer()){S.next=location.hash;location.replace('#/login');return}
  if(r.mode==='gate'&&isScorer()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
-}
-function paint(r){
+}function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
  const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
  view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.classList.toggle('is-gate',r.mode==='gate');
- try{view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg)}
+ try{
+  if(r.mode==='broadcast'){
+   view.innerHTML=BC.broadcastView(arg);
+   BC.mountBroadcast(arg);
+  }else{
+   view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg);
+  }
+ }
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.querySelectorAll('[data-vnav]').forEach(a=>{const on=r.mode==='viewer'&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.title=r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
+ document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.title=r.mode==='broadcast'?`Live · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isScorer()?`Scorer · ${who()||'online'}`:'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
- if(r.mode==='viewer'){
+ if(r.mode==='viewer'||r.mode==='broadcast'){
   VW.initRolls(view);VW.mountCarousel();badge();
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
@@ -84,7 +94,7 @@ function paint(r){
 }
 const badge=()=>{const n=VW.liveCount(),b=$('#liveBadge');if(b){b.hidden=!n;b.textContent=n||''}};
 const save=()=>{if(!persist())notice('Storage full — export a backup now','bad');render()};
-addEventListener('hashchange',render);addEventListener('online',render);addEventListener('offline',render);
+addEventListener('hashchange',()=>{BC.stopMesh();render()});addEventListener('online',render);addEventListener('offline',render);
 
 /* ---------- viewer data (public, read-only) ---------- */
 let pubBusy=false;
@@ -100,19 +110,24 @@ async function refreshPub(){
   S.pub.err='';
  }catch(err){S.pub.err=err.message;S.pub.rows??=[];S.pub.schedule??=null}
  S.pub.at=Date.now();pubBusy=false;
- const r=route();if(r.mode!=='viewer')return;
+ const r=route();if(r.mode!=='viewer'&&r.mode!=='broadcast')return;
  const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':'live';
  if(first||oldErr!==S.pub.err){paint(r);return}
  if(VW.sigOf()===oldSig)return;
- badge();if(!VW.patch(r.page,r.arg,prev))paint(r);
+ badge();
+ if(r.mode==='broadcast'){
+  if(!BC.patchBroadcast(r.arg))paint(r);
+  return;
+ }
+ if(!VW.patch(r.page,r.arg,prev))paint(r);
 }
 setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickCountdowns()},1000);
 setInterval(()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()},5000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
 
 /* ---------- live broadcast (scorer → public) ---------- */
-const BC='phccl-broadcast';let bcId='',bcTimer=0;try{bcId=localStorage.getItem(BC)||''}catch{}
-const setBc=id=>{bcId=id;try{id?localStorage.setItem(BC,id):localStorage.removeItem(BC)}catch{}};
+const BCKEY='phccl-broadcast';let bcId='',bcTimer=0;try{bcId=localStorage.getItem(BCKEY)||''}catch{}
+const setBc=id=>{bcId=id;try{id?localStorage.setItem(BCKEY,id):localStorage.removeItem(BCKEY)}catch{}};
 function setSync(state,err=''){S.sync={state,at:Date.now(),err};const b=$('#syncbar');if(b)b.dataset.state=state;updateGoLive()}
 function updateGoLive(){
  const el=$('#golive');if(!el)return;const on=!!bcId&&bcId===S.selected,any=!!bcId;
@@ -295,21 +310,34 @@ const A={
  startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
  async delmatch(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
+  const wasPublished=cloudReady()&&loggedIn()&&(S.pub.rows||[]).some(r=>r.id===id);
   const live=m.status!=='completed';
-  const msg=live?'This match is still in progress. Deleting it will remove all ball-by-ball data from this device.':'The scorecard and all ball-by-ball data will be removed from this device.';
-  if(await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true})){
-   // 1 — remove from local store
-   S.db.matches=S.db.matches.filter(x=>x.id!==id);
-   for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
-   if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
-   // 2 — stop live broadcast ticker if this was the active match
-   if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
-   // 3 — delete / unpublish from Supabase (silently ignore if not connected)
-   if(cloudReady()&&loggedIn()){
-    deletePublished(id).catch(err=>notice('Removed locally — server delete failed: '+err.message,'bad'));
+  const serverLine=wasPublished?' It is currently published — it will also be removed from the live scoreboard for all viewers.':'';
+  const msg=(live?'This match is still in progress. Deleting it will remove all ball-by-ball data from this device.':'The scorecard and all ball-by-ball data will be removed from this device.')+serverLine;
+  if(!await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true}))return;
+
+  // 1 — stop live broadcast ticker if this was the active broadcast
+  if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
+
+  // 2 — delete from Supabase FIRST (while we still have the id and credentials).
+  //     Block until done so the match can't linger on other devices.
+  if(wasPublished){
+   try{
+    await deletePublished(id);
+    // Immediately evict from the in-memory viewer cache so this device updates instantly
+    if(S.pub.rows)S.pub.rows=S.pub.rows.filter(r=>r.id!==id);
+   }catch(err){
+    // Server delete failed — warn the user. Local delete still proceeds.
+    notice('Server delete failed: '+err.message+'. Match may still be visible to others.','bad');
    }
-   location.hash='#/matches';save();
   }
+
+  // 3 — remove from local store and navigate away
+  S.db.matches=S.db.matches.filter(x=>x.id!==id);
+  for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
+  if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
+  location.hash='#/matches';
+  save(); // also pushes updated league backup to Supabase (match now absent)
  },
  async postponematch(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
