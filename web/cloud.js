@@ -71,6 +71,24 @@ export async function publish(m,db,project){
 }
 export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&order=updated_at.desc&limit=40');
 export const unpublish=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
+/* Hard-delete a published score row from Supabase so it never reappears.
+   Falls back to unpublish() if the scorer doesn't have DELETE permission yet
+   (i.e. migration 005 hasn't been run). */
+export async function deletePublished(id){
+ if(!cloudReady()||!loggedIn())return;
+ if(!await ensureAuthUser())return;
+ try{
+  await api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',authenticated:true,headers:{Prefer:'return=minimal'}});
+ }catch(err){
+  // 403 / permission denied → migration 005 not applied yet; fall back to soft-delete
+  const msg=String(err?.message||'');
+  if(/42501|permission denied|not allowed|403/i.test(msg)){
+   await unpublish(id);
+  }else{
+   throw err;
+  }
+ }
+}
 
 /* ---- Schedule publishing -----------------------------------------------
    Pushes fixtures + unstarted matches as a special sentinel row so viewers

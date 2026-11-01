@@ -8,7 +8,7 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
@@ -298,10 +298,17 @@ const A={
   const live=m.status!=='completed';
   const msg=live?'This match is still in progress. Deleting it will remove all ball-by-ball data from this device.':'The scorecard and all ball-by-ball data will be removed from this device.';
   if(await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true})){
+   // 1 — remove from local store
    S.db.matches=S.db.matches.filter(x=>x.id!==id);
    for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
    if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
-   location.hash='#/matches';save()
+   // 2 — stop live broadcast ticker if this was the active match
+   if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
+   // 3 — delete / unpublish from Supabase (silently ignore if not connected)
+   if(cloudReady()&&loggedIn()){
+    deletePublished(id).catch(err=>notice('Removed locally — server delete failed: '+err.message,'bad'));
+   }
+   location.hash='#/matches';save();
   }
  },
  async postponematch(el){
