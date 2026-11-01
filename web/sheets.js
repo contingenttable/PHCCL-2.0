@@ -107,7 +107,7 @@ export function extrasSheet(type='wide'){
    3. Optionally mark if this was on a Wide / No Ball / Bye / Leg Bye
    The app splits the runs correctly for batter stats and strike rotation.    */
 export function overthrowSheet(){
- const st={total:1,completed:1,delivery:'none'};
+ const st={total:4,completed:2,delivery:'none'};
  const s=openSheet('Overthrow',`<div id="ot"></div>`,{cls:'sm'});
  const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
  const draw=()=>{
