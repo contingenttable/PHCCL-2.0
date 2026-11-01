@@ -9,7 +9,8 @@ import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} fro
 /* ---------- data ---------- */
 export function snaps(){
  if(cloudReady())return (S.pub.rows||[]).map(normalizeRow);
- return S.db.matches.slice().reverse().map(m=>normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,S.db,project)}));
+ // Exclude postponed matches from the live/results feed — they show in Upcoming instead
+ return S.db.matches.filter(m=>m.status!=='postponed').slice().reverse().map(m=>normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,S.db,project)}));
 }
 const loading=()=>cloudReady()&&S.pub.rows===null&&!S.pub.err;
 export const liveCount=()=>snaps().filter(x=>isLive(x.snap)).length;
@@ -95,10 +96,10 @@ function upcomingItems(){
    postponed:f.status==='postponed'
   }));
 
- // B — match-based: any match object where no ball has been bowled yet
+ // B — match-based: any match object where no ball has been bowled yet, or that was postponed
  const fixtureMatchIds=new Set(S.db.fixtures.map(f=>f.matchId).filter(Boolean));
  const matchItems=S.db.matches
-  .filter(m=>!matchStarted(m))
+  .filter(m=>!matchStarted(m)||m.status==='postponed')
   .map(m=>{
    const tour=S.db.tournaments.find(t=>t.id===m.tournamentId);
    return{
@@ -112,7 +113,8 @@ function upcomingItems(){
     startsAt:m.scheduledAt||'',
     overs:m.overs,
     fromFixture:fixtureMatchIds.has(m.id),
-    postponed:false
+    postponed:m.status==='postponed',
+    postponedReason:m.postponedReason||''
    };
   });
 
@@ -146,7 +148,7 @@ function upcomingCard(item,k,isHero=false){
  const cd=countdownData(item.startsAt);
  const cdId=`cd-${k}`;
  const cdHtml=item.postponed
-  ?`<div class="vup-meta">${icon('clock','vup-ic')}<span>Postponed</span></div>`
+  ?`<div class="vup-meta">${icon('clock','vup-ic')}<span>Postponed${item.postponedReason?` · ${esc(item.postponedReason)}`:''}</span></div>`
   :`<div class="vup-cd${cd.urgent?' vup-cd-urgent':''}" id="${cdId}" data-at="${esc(item.startsAt||'')}" data-cd>
      <span class="vup-cd-label">Starts in</span>
      <span class="vup-cd-time">${esc(cd.label)}</span>

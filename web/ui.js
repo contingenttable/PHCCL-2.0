@@ -41,16 +41,19 @@ export function ballText(e){
 export function inningsLine(m,inn){const p=project(inn,m.rules);return {team:inn.batting,runs:p.runs,wkts:p.wickets,overs:p.overs,p}}
 
 export function matchCard(m){
- const live=m.status!=='completed',o=outcome(m),t=S.db.tournaments.find(x=>x.id===m.tournamentId),started=m.innings.some(i=>i.events.some(e=>e.type==='ball'));
+ const live=m.status!=='completed'&&m.status!=='postponed',postponed=m.status==='postponed',o=outcome(m),t=S.db.tournaments.find(x=>x.id===m.tournamentId),started=m.innings.some(i=>i.events.some(e=>e.type==='ball'));
  const last=m.innings.at(-1),rows=[m.teamA,m.teamB].map(tid=>{const inn=m.innings.find(i=>i.batting===tid),p=inn&&inn.events.some(e=>e.type==='ball')?project(inn,m.rules):null,cur=live&&last?.batting===tid;
   return `<div class="mc-row${o&&o.winner===tid?' win':''}${cur?' cur':''}"><span class="mc-team">${av(tid,'sm')}<b>${esc(name(tid))}</b></span><span class="mc-sc">${p?`<b>${p.runs}/${p.wickets}</b> <small>(${p.overs})</small>`:`<small>${inn?'Yet to bat':'Yet to bat'}</small>`}</span></div>`}).join('');
  let foot='';if(o)foot=`<span class="res">${esc(resultText(m,name))}</span>`;
  else if(last?.target){const c=chase(m,last);foot=`<span class="res">${esc(name(last.batting))} need ${c.need} from ${c.left} balls</span>`}
+ else if(postponed)foot=`<span class="res">${m.postponedReason?esc(m.postponedReason):'Match postponed'}</span>`;
  else foot=`<span class="res">${started?esc(name(last.batting))+' batting':'Match not started'}</span>`;
  // Unstarted scheduled match: show a "Start scoring" action button inline
- const schedLine=!started&&live&&m.scheduledAt?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(fmtMatchDate(m.scheduledAt))}</span></div>`:'';
+ const schedLine=!started&&(live||postponed)&&m.scheduledAt?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(fmtMatchDate(m.scheduledAt))}</span></div>`:'';
  const startBtn=!started&&live?`<button class="btn primary sm mc-start" data-act="startscheduled" data-id="${esc(m.id)}" title="Start scoring this match">${icon('zap')}Start</button>`:'';
- return `<div class="mc card${!started&&live?' mc-upcoming':''}"><div class="mc-top"><span class="chip ${live?'live':'done'}">${live?(started?'LIVE':'UPCOMING'):'RESULT'}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}">${icon('next','chev')}</a>${startBtn}</div></div>`;
+ const chipCls=postponed?'warn':live?'live':'done';
+ const chipLabel=postponed?'POSTPONED':live?(started?'LIVE':'UPCOMING'):'RESULT';
+ return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}">${icon('next','chev')}</a>${startBtn}</div></div>`;
 }
 
 function fmtMatchDate(str){

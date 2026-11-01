@@ -213,6 +213,8 @@ const A={
    <select id="qmtoss" name="toss"><option value="">Skip toss (Team A bats first)</option><option value="a">Team A</option><option value="b">Team B</option></select>
    <label for="qmel">Elected to</label>
    <select id="qmel" name="elected"><option value="bat">Bat first</option><option value="bowl">Bowl first</option></select>
+   <label for="qmvn">Venue <small>(optional)</small></label>
+   <input id="qmvn" name="venue" type="text" maxlength="80" placeholder="e.g. Sector 21 Ground">
    <label for="qmmx">Max overs per bowler <small>(optional)</small></label>
    <input id="qmmx" name="maxb" type="number" min="1" max="50" placeholder="No limit">
    <label for="qmdt">Schedule date &amp; time <small>(optional — leave blank to start now)</small></label>
@@ -242,6 +244,7 @@ const A={
    const rules={maxWickets:pp-1};if(v.maxb)rules.maxOversPerBowler=+v.maxb;
    try{const m=match(db,first.id,second.id,ov,rules);
     if(v.toss)m.toss={winner:(v.toss==='a'?ta:tb).id,elected:v.elected};
+    if(v.venue)m.venue=v.venue.trim().slice(0,80);
     return m;
    }catch(err){notice(err.message,'bad');return null}
   };
@@ -290,7 +293,30 @@ const A={
  },
  openscorer(el){S.selected=el.dataset.id},
  startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
- async delmatch(el){if(await confirmSheet('Delete this match?','The scorecard and all ball-by-ball data will be removed from this device.',{ok:'Delete',danger:true})){const id=el.dataset.id;S.db.matches=S.db.matches.filter(m=>m.id!==id);for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';location.hash='#/matches';save()}},
+ async delmatch(el){
+  const id=el.dataset.id;const m=matchById(id);if(!m)return;
+  const live=m.status!=='completed';
+  const msg=live?'This match is still in progress. Deleting it will remove all ball-by-ball data from this device.':'The scorecard and all ball-by-ball data will be removed from this device.';
+  if(await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true})){
+   S.db.matches=S.db.matches.filter(x=>x.id!==id);
+   for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
+   if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
+   location.hash='#/matches';save()
+  }
+ },
+ async postponematch(el){
+  const id=el.dataset.id;const m=matchById(id);if(!m)return;
+  if(m.status==='completed')return notice('Cannot postpone a completed match','bad');
+  const v=await formSheet('Postpone match',[{name:'r',label:'Reason (kept in audit log)',required:true,maxlength:160,placeholder:'e.g. Rain, ground not available…'},{name:'d',label:'New date / time (optional)',placeholder:'e.g. 2026-11-15 10:00'}],{submit:'Postpone',note:'The match will appear as Postponed on the upcoming fixtures board.'});
+  if(!v)return;if(!v.r)return notice('Reason is required','bad');
+  m.status='postponed';m.postponedAt=new Date().toISOString();m.postponedReason=v.r;
+  if(v.d)m.scheduledAt=v.d;
+  S.db.audit.push({id:uid(),matchId:id,action:'postpone',reason:v.r,at:new Date().toISOString()});
+  // Reset linked fixture back to scheduled so it can be re-started
+  for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='postponed';f.history.push({at:new Date().toISOString(),reason:v.r,old:{status:'live'}})}
+  if(S.selected===id)S.selected='';
+  save();notice('Match postponed','ok')
+ },
  /* teams & players */
  async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});
   if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
