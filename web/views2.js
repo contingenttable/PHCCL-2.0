@@ -239,7 +239,16 @@ export function settings(){
   <div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>
  </section>
  <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
- ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers</h3><p class="muted">Only approved scorers can publish live scores. Create the account in Supabase → Authentication first, then approve it here.</p><div class="row"><button class="btn primary" data-act="addscorer">${icon('plus')}Approve a scorer</button><button class="btn" data-act="listscorers">${icon('users')}View scorers</button></div></section>`:''}
+ ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers &amp; Teams</h3>
+  <p class="muted">Approve scorers, review team registrations, and assign scorers to teams.</p>
+  <div class="row" style="flex-wrap:wrap">
+   <button class="btn primary" data-act="addscorer">${icon('plus')}Approve scorer</button>
+   <button class="btn" data-act="listscorers">${icon('users')}View scorers</button>
+   <button class="btn" data-act="viewregs">${icon('check')}Team registrations</button>
+   <button class="btn" data-act="assignscorer">${icon('link')}Assign scorer to team</button>
+  </div>
+  <p class="mini" style="margin-top:10px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>
+ </section>`:''}
  <section class="card"><h3>Scorer account</h3>
   <p class="muted">Signed in as <b>${esc(who()||'Not signed in')}</b>. ${cloudReady()?'Sign in here to sync your league and go live.':'Supabase not connected — sign in just locks the studio on this device.'}</p>
   <div class="row"><button class="btn" data-act="signout">${icon('logout')}Sign out</button><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a></div>

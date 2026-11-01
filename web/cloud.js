@@ -168,3 +168,41 @@ export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_sn
  if(s.type!=='schedule'||!Array.isArray(s.items))return null;
  return{items:s.items,updatedAt:row.updated_at||s.updatedAt};
 }).catch(()=>null);
+
+/* ═══════════════ TEAM REGISTRATION (rev 9) ══════════════════════════════════
+   Public-facing: anyone (anon or signed-in) can submit.
+   Admin-facing:  list, approve, reject.
+   Scorer-facing: read own assigned teams.                                   */
+
+/* Submit a team registration — no auth required */
+export async function submitRegistration({teamName,captain,contact,city='',players=[],notes=''}){
+ return api('/rest/v1/rpc/phccl_submit_registration',{method:'POST',body:{
+  p_team_name:teamName,p_captain:captain,p_contact:contact,
+  p_city:city,p_players:players,p_notes:notes}});
+}
+
+/* Admin: list registrations. status = 'pending' | 'approved' | 'rejected' | 'all' */
+export const listRegistrations=(status='pending')=>
+ api('/rest/v1/rpc/phccl_list_registrations',{method:'POST',authenticated:true,body:{p_status:status}});
+
+/* Admin: approve */
+export const approveRegistration=(regId,note='',ownerEmail='')=>
+ api('/rest/v1/rpc/phccl_approve_registration',{method:'POST',authenticated:true,
+  body:{p_reg_id:regId,p_note:note,p_owner_email:ownerEmail}});
+
+/* Admin: reject */
+export const rejectRegistration=(regId,note='')=>
+ api('/rest/v1/rpc/phccl_reject_registration',{method:'POST',authenticated:true,
+  body:{p_reg_id:regId,p_note:note}});
+
+/* Admin: assign / unassign scorer to a client team id */
+export const assignScorerTeam=(email,teamId)=>
+ api('/rest/v1/rpc/phccl_assign_scorer_team',{method:'POST',authenticated:true,
+  body:{p_email:email,p_team_id:teamId}});
+export const unassignScorerTeam=(email,teamId)=>
+ api('/rest/v1/rpc/phccl_unassign_scorer_team',{method:'POST',authenticated:true,
+  body:{p_email:email,p_team_id:teamId}});
+
+/* Scorer: read own assigned team ids */
+export const myTeams=()=>
+ api('/rest/v1/rpc/phccl_my_teams',{method:'POST',authenticated:true,body:{}});

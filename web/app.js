@@ -8,10 +8,11 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
+import {registerPage,mountRegister} from './register.js';
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
 
 /* ---------- theme ---------- */
@@ -35,6 +36,7 @@ const route=()=>{
  const parts=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');
  if(parts[0]==='v'){
   if(parts[1]==='broadcast'){const mid=decodeURIComponent(parts.slice(2).join('/'));return{mode:'broadcast',page:'broadcast',arg:mid}}
+  if(parts[1]==='register'){return{mode:'register',page:'register',arg:decodeURIComponent(parts.slice(2).join('/'))}}
   const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}
  }
  if(parts[0]==='live')return{mode:'viewer',page:'live',arg:''};
@@ -74,6 +76,9 @@ export function render(){
   if(r.mode==='broadcast'){
    view.innerHTML=BC.broadcastView(arg);
    BC.mountBroadcast(arg);
+  }else if(r.mode==='register'){
+   view.innerHTML=registerPage(arg);
+   mountRegister();
   }else{
    view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg);
   }
@@ -81,7 +86,7 @@ export function render(){
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.title=r.mode==='broadcast'?`Live · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
+ document.title=r.mode==='broadcast'?`Live · local`:r.mode==='register'?`Register team · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isScorer()?`Scorer · ${who()||'online'}`:'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
@@ -513,6 +518,59 @@ const A={
  async listscorers(){let rows;try{rows=await listScorers()}catch(err){return notice(err.message,'bad')}
   const s=openSheet('Approved scorers',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick"><span><b>${esc(r.email)}</b><small>${esc(r.role)}</small></span><button type="button" class="btn sm danger" data-act="revokescorer" data-e="${esc(r.email)}" data-close>Remove</button></div>`).join('')||'<p class="muted">No scorers yet.</p>'}</div>`,{cls:'sm'})},
  async revokescorer(el){try{await revokeScorer(el.dataset.e);notice('Removed','ok')}catch(err){notice(err.message,'bad')}},
+ async viewregs(){
+  let regs;try{regs=await listRegistrations('all')}catch(err){return notice(err.message,'bad')}
+  const s=openSheet('Team registrations',`<div class="reg-admin-panel" id="regPanel"></div>`,{cls:'wide'});
+  const panel=s.body.querySelector('#regPanel');
+  const drawReg=r=>{
+   const players=Array.isArray(r.players)?r.players.map(p=>`<span class="reg-player-tag">${esc(p.name||p)}</span>`).join(''):'';
+   return `<div class="reg-card" data-rid="${esc(r.id)}">
+    <div class="reg-card-head">
+     <div><h3>${esc(r.team_name)}</h3>
+     <div class="reg-card-meta">Captain: <b>${esc(r.captain)}</b> · ${esc(r.contact)} · ${esc(r.city||'')}</div></div>
+     <span class="reg-status-badge ${esc(r.status)}">${esc(r.status)}</span>
+    </div>
+    ${players?`<div class="reg-player-list">${players}</div>`:''}
+    ${r.notes?`<p class="mini muted">${esc(r.notes)}</p>`:''}
+    ${r.review_note?`<p class="mini">Review: ${esc(r.review_note)}</p>`:''}
+    ${r.status==='pending'?`<div class="reg-actions">
+      <button class="btn sm primary" data-act="approvereg" data-rid="${esc(r.id)}">${icon('check')}Approve</button>
+      <button class="btn sm danger" data-act="rejectreg" data-rid="${esc(r.id)}">${icon('x')}Reject</button>
+    </div>`:''}
+    ${r.status==='approved'?`<p class="mini ok">Approved${r.owner_email?` · Owner: ${esc(r.owner_email)}`:''}</p>`:''}
+   </div>`};
+   panel.innerHTML=regs.length?regs.map(drawReg).join(''):'<p class="muted pad">No registrations yet.</p>';
+ },
+ async approvereg(el){
+  const rid=el.dataset.rid;
+  const v=await formSheet('Approve team registration',[
+   {name:'note',label:'Note (optional)',placeholder:'Welcome to the league!'},
+   {name:'email',label:'Team owner email (creates their account access)',required:true,placeholder:'captain@example.com'},
+  ],{submit:'Approve team',note:'The owner account must exist in Supabase → Authentication. After approving, create the team in the scorer studio manually.'});
+  if(!v||!v.email)return;
+  try{
+   await approveRegistration(rid,v.note||'',v.email);
+   await grantScorer(v.email,'team_owner');
+   notice('Team approved — create it in the scorer studio now','ok');
+   // Re-open the list
+   A.viewregs();
+  }catch(err){notice(err.message,'bad')}
+ },
+ async rejectreg(el){
+  const rid=el.dataset.rid;
+  const v=await formSheet('Reject registration',[{name:'note',label:'Reason',required:true,placeholder:'e.g. Duplicate team name'}],{submit:'Reject',danger:true});
+  if(!v)return;
+  try{await rejectRegistration(rid,v.note);notice('Registration rejected');A.viewregs()}catch(err){notice(err.message,'bad')}
+ },
+ async assignscorer(){
+  if(!S.db.teams.length)return notice('Create teams first','bad');
+  const v=await formSheet('Assign scorer to team',[
+   {name:'email',label:'Scorer email',required:true,maxlength:120,placeholder:'scorer@example.com'},
+   {name:'team',label:'Team',type:'select',options:S.db.teams.map(t=>[t.id,t.name]),required:true},
+  ],{submit:'Assign',note:'The scorer will be able to start/score matches for this team. They must already have a scorer account.'});
+  if(!v)return;
+  try{await assignScorerTeam(v.email,v.team);notice('Scorer assigned to team','ok')}catch(err){notice(err.message,'bad')}
+ },
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},
  vinn(el){S.pub.inn=+el.dataset.v;render()},
