@@ -78,53 +78,75 @@ export function wicketSheet({striker,nonStriker,fielders,freeHit,bowler}){
 }
 
 export function extrasSheet(type='wide'){
- const st={type,n:0,src:'bat',ot:0,otCompleted:0};
+ const st={type,n:0,src:'bat'};
  const s=openSheet('Extras',`<div id="ex"></div>`,{cls:'sm'});
  const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
  const draw=()=>{const t=st.type;if(['bye','legBye'].includes(t)&&st.n<1)st.n=1;
   const nums=t==='wide'?[[0,'Wide only'],[1,'+1 run'],[2,'+2 runs'],[3,'+3 runs'],[4,'+4 (boundary)']]:t==='noBall'?[0,1,2,3,4,6].map(n=>[n,String(n)]):[1,2,3,4].map(n=>[n,String(n)]);
-  /* Overthrow section — available on all delivery types */
-  const otNums=[[0,'None'],[1,'+1'],[2,'+2'],[3,'+3'],[4,'+4 (boundary)'],[6,'+6']];
-  /* For overthrows: how many runs had been completed before the throw went awry?
-     Only matters for strike rotation, offered when overthrow > 0 */
-  const otCompNums=Array.from({length:st.ot+1},(_,i)=>[i,String(i)]);
-  const otSection=`<h3 class="sh">Overthrow runs <small style="font-weight:400;color:var(--muted)">(if fielding error added extra runs)</small></h3>
-  <div class="opts">${otNums.map(([n,l])=>chip('data-ot',n,l,st.ot===n)).join('')}</div>
-  ${st.ot>0?`<h3 class="sh">Runs completed before overthrow</h3><div class="opts">${otCompNums.map(([n,l])=>chip('data-otc',n,l,st.otCompleted===n)).join('')}</div>
-  <p class="mini warn">Strike rotates based on <em>total completed runs</em> including overthrows.</p>`:''}`;
   s.body.querySelector('#ex').innerHTML=`<div class="opts">${[['wide','Wide'],['noBall','No ball'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-t',v,l,t===v)).join('')}</div>
   <h3 class="sh">${t==='wide'?'Additional runs':t==='noBall'?'Runs scored on the no-ball':'Runs'}</h3><div class="opts">${nums.map(([n,l])=>chip('data-n',n,l,st.n===n)).join('')}</div>
   ${t==='noBall'&&st.n>0?`<h3 class="sh">Runs came from</h3><div class="opts">${[['bat','Bat'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-s',v,l,st.src===v)).join('')}</div>`:''}
-  ${otSection}
   <p class="mini">${t==='wide'||t==='noBall'?'The wide / no-ball penalty run is added automatically. The ball is not counted.':'Counted as a legal ball; no runs charged to the bowler.'}</p>
+  <p class="mini" style="margin-top:6px;color:var(--acc-text)">For overthrows, tap the <b>OT</b> button on the scoring pad.</p>
   <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="xgo">Add to score</button></div>`};
  draw();
  s.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.t){st.type=b.dataset.t;st.n=0;st.ot=0;st.otCompleted=0;draw()}
-  else if(b.dataset.n!=null){st.n=+b.dataset.n;draw()}
-  else if(b.dataset.s){st.src=b.dataset.s;draw()}
-  else if(b.dataset.ot!=null){st.ot=+b.dataset.ot;st.otCompleted=Math.min(st.otCompleted,st.ot);draw()}
-  else if(b.dataset.otc!=null){st.otCompleted=+b.dataset.otc;draw()}
-  else if(b.id==='xgo'){const{type:t,n,ot,otCompleted}=st;let d;
-   if(t==='wide'){
-    /* Base: wide penalty (1) + additional running runs (n) + overthrows (ot) */
-    const totalWide=1+n+ot;
-    /* Completed = running runs taken + completed overthrow runs */
-    const comp=n+otCompleted;
-    d=totalWide===1&&ot===0?{wide:1,completed:0}:{wide:totalWide,completed:comp};
-   }else if(t==='noBall'){
-    /* No-ball penalty (1) + batted/bye/legBye runs (n) + overthrows (ot) */
-    if(ot>0){
-     /* Overthrow runs always go to bat (charged to bowler) */
-     const batRuns=st.src==='bat'?n+ot:ot;const byeRuns=st.src==='bye'?n:0;const lbRuns=st.src==='legBye'?n:0;
-     const comp=(st.src==='bat'?n:0)+otCompleted;
-     d={noBall:1,...(batRuns?{bat:batRuns}:{}),...(byeRuns?{bye:byeRuns}:{}),...(lbRuns?{legBye:lbRuns}:{}),completed:comp};
-    }else{d=n&&st.src!=='bat'?{noBall:1,[st.src]:n}:{noBall:1,bat:n}}
+  if(b.dataset.t){st.type=b.dataset.t;st.n=0;draw()}else if(b.dataset.n!=null){st.n=+b.dataset.n;draw()}else if(b.dataset.s){st.src=b.dataset.s;draw()}
+  else if(b.id==='xgo'){const{type:t,n}=st;let d;
+   if(t==='wide')d=n===4?{wide:5,completed:0}:{wide:1+n,completed:n};
+   else if(t==='noBall')d=n&&st.src!=='bat'?{noBall:1,[st.src]:n}:{noBall:1,bat:n};
+   else d={[t]:n};
+   s.close(d)}});
+ return s.done;
+}
+
+/* ── Overthrow sheet ───────────────────────────────────────────────────────
+   Correct flow per standard scoring apps:
+   1. Select TOTAL runs on the delivery (physical + overthrow combined)
+   2. Select how many runs were physically completed before the throw
+   3. Optionally mark if this was on a Wide / No Ball / Bye / Leg Bye
+   The app splits the runs correctly for batter stats and strike rotation.    */
+export function overthrowSheet(){
+ const st={total:1,completed:1,delivery:'none'};
+ const s=openSheet('Overthrow',`<div id="ot"></div>`,{cls:'sm'});
+ const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
+ const draw=()=>{
+  const compNums=Array.from({length:st.total+1},(_,i)=>[i,String(i)]);
+  s.body.querySelector('#ot').innerHTML=`
+   <h3 class="sh">Total runs on this delivery</h3>
+   <p class="mini" style="margin:0 0 8px">Physical runs completed + overthrow runs combined.</p>
+   <div class="opts">${[0,1,2,3,4,5,6,7].map(n=>chip('data-total',n,String(n),st.total===n)).join('')}</div>
+   <h3 class="sh">Runs completed before the throw</h3>
+   <p class="mini" style="margin:0 0 8px">How many had the batsmen physically run before the overthrow? (for strike rotation)</p>
+   <div class="opts">${compNums.map(([n,l])=>chip('data-comp',n,l,st.completed===n)).join('')}</div>
+   <h3 class="sh">Delivery type</h3>
+   <div class="opts">${[['none','Legal ball'],['wide','Wide'],['noBall','No ball'],['bye','Bye'],['legBye','Leg bye']].map(([v,l])=>chip('data-del',v,l,st.delivery===v)).join('')}</div>
+   ${st.delivery==='wide'?'<p class="mini warn">All runs (including overthrows) go as wides. The wide penalty (1) is added automatically.</p>':''}
+   ${st.delivery==='noBall'?'<p class="mini warn">Runs go to the batter. The no-ball penalty (1) is added automatically.</p>':''}
+   ${st.delivery==='bye'||st.delivery==='legBye'?'<p class="mini warn">All runs go as byes/leg-byes (extras, not charged to bowler).</p>':''}
+   <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="otgo">Add to score</button></div>`};
+ draw();
+ s.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.total!=null){st.total=+b.dataset.total;st.completed=Math.min(st.completed,st.total);draw()}
+  else if(b.dataset.comp!=null){st.completed=+b.dataset.comp;draw()}
+  else if(b.dataset.del){st.delivery=b.dataset.del;draw()}
+  else if(b.id==='otgo'){
+   const{total:total,completed:comp,delivery:del}=st;
+   let d;
+   if(del==='none'){
+    /* Legal delivery: all runs credited to batter */
+    d={bat:total,completed:comp};
+   }else if(del==='wide'){
+    /* Wide: penalty (1) + all runs go as wides */
+    d={wide:1+total,completed:comp};
+   }else if(del==='noBall'){
+    /* No-ball: penalty (1) + bat runs to batter */
+    d={noBall:1,bat:total,completed:comp};
    }else{
-    /* Bye or leg-bye: total = n + ot (both not charged to batter/bowler) */
-    d={[t]:n+ot,...(ot>0?{completed:st.n+otCompleted}:{})};
+    /* Bye or leg-bye: all runs go as extras */
+    d={[del]:total,completed:comp};
    }
-   if(ot>0&&!d.comment)d.comment=`Overthrow: ${ot} run${ot>1?'s':''}`;
+   if(total>comp)d.comment=`Overthrow: ${total-comp} run${total-comp>1?'s':''}`;
    s.close(d)}});
  return s.done;
 }

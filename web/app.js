@@ -6,7 +6,7 @@ import {resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
 import * as V from './views.js';
 import * as W from './views2.js';
-import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,searchSheet} from './sheets.js';
+import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
 import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams} from './cloud.js';
 import {fx as FX} from './fx.js';
@@ -286,6 +286,7 @@ const A={
  pick(el){return pickRole(el.dataset.role)},
  run(el){if(+el.dataset.v===6&&el.getBoundingClientRect)FX.burstAt(el);return addBall({bat:+el.dataset.v})},
  async extra(el){const d=await extrasSheet(el.dataset.v);if(d)await addBall(d)},
+ async overthrow(el){const d=await overthrowSheet();if(d)await addBall(d)},
  async wicket(){
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
   const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
@@ -589,7 +590,7 @@ const A={
 
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}
- if(document.body.dataset.mode==='scorer'){const b=e.target.closest('.padb,[data-act="extra"],[data-act="undo"],[data-act="swap"]');if(b)buzz(b.classList.contains('wk')?[18,40,18]:(b.classList.contains('six')||b.classList.contains('four'))?[12,30,12]:10)}},true);
+ if(document.body.dataset.mode==='scorer'){const b=e.target.closest('.padb,[data-act="extra"],[data-act="overthrow"],[data-act="undo"],[data-act="swap"]');if(b)buzz(b.classList.contains('wk')?[18,40,18]:(b.classList.contains('six')||b.classList.contains('four'))?[12,30,12]:10)}},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=A[el.dataset.act];if(!fn)return;Promise.resolve(fn(el)).catch(err=>{console.error(err);notice(err.message||'Something went wrong','bad')})});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='selectMatch'){S.selected=t.value;render()}else if(t.dataset.change==='statsT'){S.ui.statsT=t.value;render()}else if(t.id==='restore')restore(t)});
 document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}});
@@ -605,9 +606,9 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
 async function restore(input){const f=input.files?.[0];if(!f)return;if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
  try{const x=JSON.parse(await f.text());if(x.format!=='phccl-backup'||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data)};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}catch(err){notice(err.message,'bad')}}
-/* desktop keyboard scoring: 0-6 runs, W wicket, U undo */
+/* desktop keyboard scoring: 0-6 runs, W wicket, U undo, O overthrow */
 document.addEventListener('keydown',e=>{if(route().mode!=='scorer'||route().page!=='score'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('#sheetRoot .sheet-wrap')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
- if(/^[0-6]$/.test(e.key))A.run({dataset:{v:e.key}});else if(e.key==='w'||e.key==='W')A.wicket();else if(e.key==='u'||e.key==='U')A.undo()});
+ if(/^[0-6]$/.test(e.key))A.run({dataset:{v:e.key}});else if(e.key==='w'||e.key==='W')A.wicket();else if(e.key==='u'||e.key==='U')A.undo();else if(e.key==='o'||e.key==='O')A.overthrow()});
 
 function pinDots(){const n=pinLen();document.querySelectorAll('#pinDots i').forEach((d,i)=>d.classList.toggle('on',i<G.pin.length));if(G.pin.length>=n)pinTry()}
 function pinPush(k){if(G.busy||G.pin.length>=8)return;G.pin+=k;navigator.vibrate?.(8);pinDots()}
