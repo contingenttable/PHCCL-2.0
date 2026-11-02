@@ -91,6 +91,45 @@ test('live scoreboard markup renders team logos instead of initials when availab
   assert.ok(markup.includes(b.logo));
 });
 
+test('team logos from published snapshot render on viewer (cloud path — no local S.db fallback)', async () => {
+  // Simulate what a remote viewer (empty S.db, no local team data) sees when
+  // Supabase returns a row whose score_snapshot includes teamALogo / teamBLogo.
+  const copy = structuredClone(db);
+  const m = copy.matches.find(x => x.innings.some(i => i.events.some(e => e.type === 'ball')));
+  const a = copy.teams.find(t => t.id === m.teamA);
+  const b = copy.teams.find(t => t.id === m.teamB);
+  const logoA = 'data:image/jpeg;base64,AA==';
+  const logoB = 'data:image/png;base64,AQ==';
+  a.logo = logoA;
+  b.logo = logoB;
+
+  const snap = buildSnapshot(m, copy, project);
+  assert.equal(snap.teamALogo, logoA, 'buildSnapshot must embed teamALogo');
+  assert.equal(snap.teamBLogo, logoB, 'buildSnapshot must embed teamBLogo');
+
+  const row = normalizeRow({ id: m.id, updated_at: '2026-10-30T00:00:00Z', score_snapshot: snap });
+  assert.equal(row.snap.teamALogo, logoA, 'normalizeRow must preserve teamALogo');
+  assert.equal(row.snap.teamBLogo, logoB, 'normalizeRow must preserve teamBLogo');
+
+  // Remote viewer: S.db has NO teams
+  S.db = { teams: [], matches: [], players: [], fixtures: [], tournaments: [], audit: [] };
+  S.myTeamIds = [];
+
+  const { avatar } = await import('../util.js');
+  const matchTeamAvatar = (s, name, size = 'sm') => {
+    const logo = s.teamA === name ? s.teamALogo : s.teamB === name ? s.teamBLogo : '';
+    return avatar(name, `${size} team-mark`, logo || S.db.teams.find(t => t.name === name)?.logo || '');
+  };
+
+  const htmlA = matchTeamAvatar(row.snap, row.snap.teamA, 'lg');
+  const htmlB = matchTeamAvatar(row.snap, row.snap.teamB, 'lg');
+
+  assert.ok(htmlA.includes('class="av photo'), `team A must render as photo on remote viewer, got: ${htmlA}`);
+  assert.ok(htmlA.includes(logoA), 'team A logo data URI must be in the img src');
+  assert.ok(htmlB.includes('class="av photo'), `team B must render as photo on remote viewer, got: ${htmlB}`);
+  assert.ok(htmlB.includes(logoB), 'team B logo data URI must be in the img src');
+});
+
 test('live vs completed classification', () => {
   const all = rows();
   assert.ok(all.some(x => isLive(x.snap)));

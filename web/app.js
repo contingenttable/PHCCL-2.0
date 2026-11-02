@@ -158,12 +158,14 @@ addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db)
 
 const stamp=iso=>Date.parse(iso)||0;
 async function hydrateLeague({announce=false}={}){
- if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};return}
+ if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];return}
  clearTimeout(leagueTimer);
  try{
   await ensureAuthUser();
   S.league={state:'syncing',at:Date.now(),err:''};
-  const remote=await pullLeague();
+  // Fetch assigned team ids in parallel with the league pull
+  const [remote,teamRows]=await Promise.all([pullLeague(),myTeams().catch(()=>[])]);
+  S.myTeamIds=(Array.isArray(teamRows)?teamRows:[]).map(r=>String(r.team_id||r)).filter(Boolean);
   if(remote&&(leagueEmpty(S.db)||stamp(remote.updatedAt)>stamp(S.db.updatedAt)+2000)){
    skipCloud=true;
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
