@@ -544,16 +544,38 @@ const A={
  },
  async approvereg(el){
   const rid=el.dataset.rid;
+  // Find the registration data so we can pre-fill the form and auto-create the team
+  let reg=null;
+  try{const all=await listRegistrations('all');reg=all.find(r=>r.id===rid)}catch{}
   const v=await formSheet('Approve team registration',[
-   {name:'note',label:'Note (optional)',placeholder:'Welcome to the league!'},
-   {name:'email',label:'Team owner email (creates their account access)',required:true,placeholder:'captain@example.com'},
-  ],{submit:'Approve team',note:'The owner account must exist in Supabase → Authentication. After approving, create the team in the scorer studio manually.'});
-  if(!v||!v.email)return;
+   {name:'note',label:'Note to team (optional)',placeholder:'Welcome to the league!'},
+   {name:'email',label:'Team owner / scorer email',required:true,placeholder:'captain@example.com',value:reg?.contact?.includes('@')?reg.contact:''},
+   {name:'teamname',label:'Team name in the league',required:true,maxlength:60,value:reg?.team_name||''},
+  ],{submit:'Approve & add team',note:'Creates the team in the league and gives the owner a scorer account. Their account must already exist in Supabase → Authentication → Users.'});
+  if(!v||!v.email||!v.teamname)return;
   try{
+   // 1. Mark registration as approved in Supabase
    await approveRegistration(rid,v.note||'',v.email);
-   await grantScorer(v.email,'team_owner');
-   notice('Team approved — create it in the scorer studio now','ok');
-   // Re-open the list
+   // 2. Grant scorer role so the owner can log in and go live
+   await grantScorer(v.email,'scorer');
+   // 3. Auto-create the team in S.db from registration data
+   //    Use existing team if one with the same name already exists
+   let t=S.db.teams.find(x=>x.name.trim().toLowerCase()===v.teamname.trim().toLowerCase());
+   if(!t){
+    t=team(S.db,v.teamname.trim());
+    // Add players from the registration form if provided
+    if(Array.isArray(reg?.players)&&reg.players.length){
+     for(const p of reg.players){
+      const pname=typeof p==='string'?p.trim():(p.name||'').trim();
+      if(!pname)continue;
+      try{const pid=player(S.db,pname);if(!t.roster.includes(pid))t.roster.push(pid)}catch{}
+     }
+    }
+   }
+   // 4. Save and sync — this pushes the new team to phccl_league_state
+   save();
+   notice(`Team "${v.teamname}" added · scorer account granted to ${v.email}`,'ok');
+   FX.burst();
    A.viewregs();
   }catch(err){notice(err.message,'bad')}
  },

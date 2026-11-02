@@ -34,7 +34,7 @@ language sql stable security definer set search_path=public as $$
 $$;
 create or replace function public.phccl_is_scorer() returns boolean
 language sql stable security definer set search_path=public as $$
-  select exists(select 1 from public.phccl_roles where user_id=(select auth.uid()) and role in ('admin','scorer'))
+  select exists(select 1 from public.phccl_roles where user_id=(select auth.uid()) and role in ('admin','scorer','team_owner'))
 $$;
 create or replace function public.phccl_is_admin() returns boolean
 language sql stable security definer set search_path=public as $$
@@ -47,7 +47,8 @@ language plpgsql security definer set search_path=public,auth as $$
 declare uid uuid;
 begin
   if not public.phccl_is_admin() then raise exception 'Admins only' using errcode='42501'; end if;
-  if p_role not in ('admin','scorer') then raise exception 'Role must be admin or scorer'; end if;
+  -- 'team_owner' is treated as a scorer-level role for grant purposes
+  if p_role not in ('admin','scorer','team_owner') then raise exception 'Role must be admin, scorer, or team_owner'; end if;
   select id into uid from auth.users where lower(email)=lower(trim(p_email));
   if uid is null then raise exception 'No account with that email — create the user in Supabase → Authentication first'; end if;
   insert into public.phccl_roles(user_id,role,granted_by) values(uid,p_role,(select auth.uid()))

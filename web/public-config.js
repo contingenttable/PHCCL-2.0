@@ -26,7 +26,7 @@
 // Safe to ship: ONLY the publishable / anon key, NEVER a service_role / secret key.
 // userDomain: scorer usernames become username@userDomain  (e.g. vikash → vikash@phccl.example)
 window.PHCCL_PUBLIC_CLOUD={
- url: '',          // ← paste https://xxxx.supabase.co here (or use env vars on Vercel)
- key: '',          // ← paste anon/public key here        (or use env vars on Vercel)
+ url: 'https://qohyyopiqxvqvtksjdkq.supabase.co',
+ key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFvaHl5b3BpcXh2cXZ0a3NqZGtxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzMzc0ODUsImV4cCI6MjEwODkxMzQ4NX0.q6NQT-1SBngwLEpxA_bylu3lXm5Iq7QuDjyd4c-3qi0',
  userDomain: 'phccl.example'
 };
