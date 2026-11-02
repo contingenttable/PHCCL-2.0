@@ -68,9 +68,27 @@ export const burstAt=el=>{const r=el?.getBoundingClientRect?.();burst(r?{x:r.lef
 /* 6 · Live numbers: a short flash when a value changes (viewer arena + scorer hero). */
 export function pulse(el){if(!el||reduced())return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 
+/* 7 · Floating score: "+4" rises from the tapped key and fades. */
+const FLOAT={'0':'#9aa7bd','4':'#52a9ff','6':'#d6f23c',W:'#ff5d7a'};
+export function floatAt(el,text,color){
+ if(reduced()||!el?.getBoundingClientRect)return;
+ const r=el.getBoundingClientRect(),n=document.createElement('span');
+ n.className='fx-float';n.textContent=text;n.setAttribute('aria-hidden','true');
+ n.style.cssText=`left:${r.left+r.width/2}px;top:${r.top+4}px;color:${color||FLOAT[String(text).replace('+','')]||'#34e5a0'}`;
+ document.body.appendChild(n);setTimeout(()=>n.remove(),950);
+}
+
+/* 8 · Edge flash + micro-shake for the big moments (six / four / wicket). */
+export function flash(kind){
+ if(reduced())return;
+ const n=document.createElement('div');n.className='fx-flash '+kind;n.setAttribute('aria-hidden','true');
+ document.body.appendChild(n);setTimeout(()=>n.remove(),700);
+ if(kind==='wicket'||kind==='six'){document.body.classList.remove('fx-shake');void document.body.offsetWidth;document.body.classList.add('fx-shake');setTimeout(()=>document.body.classList.remove('fx-shake'),420)}
+}
+
 export function init(){
  addEventListener('pointerdown',ripple,{passive:true});
  addEventListener('pointermove',e=>{tilt(e);magnet(e)},{passive:true});
  document.addEventListener('pointerleave',()=>{if(tiltEl){tiltEl.style.removeProperty('--rx');tiltEl.style.removeProperty('--ry')}},true);
 }
-export const fx={init,burst,burstAt,progress,pulse};
+export const fx={init,burst,burstAt,progress,pulse,floatAt,flash};

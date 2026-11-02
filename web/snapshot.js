@@ -1,6 +1,6 @@
 /* Public snapshot: the ONLY shape of data that leaves the scorer's device, plus the read-side helpers the
    viewer arena uses. Pure functions (no DOM, no network) so they can be unit-tested. */
-import {outcome} from './insights.js';
+import {outcome,lastOver} from './insights.js';
 
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
 const str=(v,max=80)=>String(v??'').slice(0,max);
@@ -20,6 +20,7 @@ export function buildSnapshot(m,db,project){
    batters:Object.entries(p.batters).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,runs:v.runs,balls:v.balls,fours:v.fours,sixes:v.sixes,out:v.out?v.out.kind:null}}),
    bowlers:Object.entries(p.bowlers).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,balls:v.balls,runs:v.runs,wickets:v.wickets}}),
    recent:p.recent.map(x=>({bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
+   thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    commentary:p.commentary.slice(-20).map(x=>({ball:x.ball,text:x.text}))};
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,status:m.status,result:m.result||'',venue:m.venue||'',
@@ -40,6 +41,7 @@ export function normalizeRow(row){
    batters:ints(i?.batters,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),
    bowlers:ints(i?.bowlers,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
    recent:ints(i?.recent,r=>({bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
+   thisOver:ints(i?.thisOver,r=>({bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200)}))}))}};
 }
 
@@ -85,3 +87,6 @@ export function aggregate(snaps){
   teams:[...team.values()].map(t=>({...t,rr:t.balls?+(t.runs*6/t.balls).toFixed(2):0})).sort((p,q)=>q.won-p.won||q.runs-p.runs)
  };
 }
+
+/* Monotonic delivery counter for viewers. recent[] is capped at 8, so its length stops changing after the 8th ball. */
+export const dcOf=i=>(i.balls||0)+(i.extras?.wide||0)+(i.extras?.noBall||0);

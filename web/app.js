@@ -13,6 +13,7 @@ import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
+import * as TOUCH from './touch.js';
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
 
 /* ---------- theme ---------- */
@@ -286,13 +287,14 @@ const A={
  },
  async setup(){await ensurePlayers()},
  pick(el){return pickRole(el.dataset.role)},
- run(el){if(+el.dataset.v===6&&el.getBoundingClientRect)FX.burstAt(el);return addBall({bat:+el.dataset.v})},
+ run(el){if(+el.dataset.v===6&&el.getBoundingClientRect){FX.burstAt(el);FX.floatAt(el,'+6');FX.flash('six')}else if(+el.dataset.v===4&&el.getBoundingClientRect){FX.floatAt(el,'+4');FX.flash('four')}else if(+el.dataset.v>0){FX.floatAt(el,'+'+el.dataset.v)}return addBall({bat:+el.dataset.v})},
  async extra(el){const d=await extrasSheet(el.dataset.v);if(d)await addBall(d)},
  async overthrow(el){const d=await overthrowSheet();if(d)await addBall(d)},
  async wicket(){
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
   const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
   const r=await wicketSheet({striker:q.striker,nonStriker:q.nonStriker,fielders:roster,freeHit:q.freeHit,bowler:q.bowler});if(!r)return;
+  FX.flash('wicket');
   let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder);addToRoster(c.inn.bowling,fid)}
   const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
   if(r.kind==='run_out'){if(r.delivery==='wide'){d.wide=1;d.completed=r.runs}else if(r.delivery==='noBall'){d.noBall=1;d.bat=r.runs}else d.bat=r.runs}
@@ -315,6 +317,7 @@ const A={
   const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
  },
  openscorer(el){S.selected=el.dataset.id},
+ openbc(el){location.hash='#/v/broadcast/'+encodeURIComponent(el.dataset.id)},
  startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
  async delmatch(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
@@ -613,8 +616,7 @@ const A={
 };
 
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
-document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}
- if(document.body.dataset.mode==='scorer'){const b=e.target.closest('.padb,[data-act="extra"],[data-act="overthrow"],[data-act="undo"],[data-act="swap"]');if(b)buzz(b.classList.contains('wk')?[18,40,18]:(b.classList.contains('six')||b.classList.contains('four'))?[12,30,12]:10)}},true);
+document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=A[el.dataset.act];if(!fn)return;Promise.resolve(fn(el)).catch(err=>{console.error(err);notice(err.message||'Something went wrong','bad')})});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='selectMatch'){S.selected=t.value;render()}else if(t.dataset.change==='statsT'){S.ui.statsT=t.value;render()}else if(t.id==='restore')restore(t)});
 document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}});
@@ -646,5 +648,6 @@ async function pinTry(){
 document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-FX.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+FX.init();TOUCH.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

@@ -40,7 +40,7 @@ export function initRolls(root=document){const els=[...root.querySelectorAll('.r
  requestAnimationFrame(()=>requestAnimationFrame(()=>els.forEach(el=>{const d=digits(el.dataset.roll);el.querySelectorAll('.rs').forEach((r,i)=>r.style.setProperty('--n',d[i]??0))})))}
 
 const skel=n=>Array.from({length:n},()=>`<div class="vcard skel"><i class="sk w40"></i><i class="sk w80 h"></i><i class="sk w70 h"></i><i class="sk w55"></i></div>`).join('');
-const vhead=(eyebrow,title,sub='')=>`<div class="vhead"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Realtime':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
+const vhead=(eyebrow,title,sub='')=>`<div class="vhead"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
 const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(S.pub.err)}</small></div></div>`
  :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches stored on this device. Connect Supabase so everyone can follow live.</small></div></div>`:'';
 
@@ -185,7 +185,7 @@ export function tickCountdowns(){
 
 function liveCard({id,snap:s}){
  const i=curInn(s),sig=`${i?.runs}/${i?.wickets}/${i?.balls}`;
- const over=(i?.recent||[]).slice(-6);
+ const over=(i?.thisOver||i?.recent||[]).slice(-12);
  return `<a class="lcard vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}" data-live="${esc(id)}">
   <div class="lc-top"><span class="chip live">LIVE</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov${s.venue?` · ${esc(s.venue)}`:''}</small></div>
   ${teamRow(s,id,s.teamA)}${teamRow(s,id,s.teamB)}
@@ -194,7 +194,7 @@ function liveCard({id,snap:s}){
   ${i&&(i.striker||i.bowler)?`<p class="lc-crease" data-k="${esc(id)}:crease" data-sig="${esc(i.striker+i.nonStriker+i.bowler)}">${i.striker?`<span>${esc(i.striker)} <em>*</em></span>`:''}${i.nonStriker?`<span>${esc(i.nonStriker)}</span>`:''}${i.bowler?`<span class="bw">${icon('ball')}${esc(i.bowler)}</span>`:''}</p>`:''}
   <div class="lc-foot">
     <span>Match centre</span>${icon('next','chev')}
-    <a class="lc-broadcast-btn" href="#/v/broadcast/${esc(id)}" onclick="event.stopPropagation()" title="Premium broadcast view">📺 Broadcast</a>
+    <button type="button" class="lc-broadcast-btn" data-act="openbc" data-id="${esc(id)}" title="Premium broadcast view">📺 Broadcast</button>
   </div></a>`;
 }
 function miniResult({id,snap:s}){
@@ -288,7 +288,7 @@ export function match(id){
   <p class="vx">Extras <b>${inn.extras.wide+inn.extras.noBall+inn.extras.bye+inn.extras.legBye}</b> <small>(w ${inn.extras.wide}, nb ${inn.extras.noBall}, b ${inn.extras.bye}, lb ${inn.extras.legBye})</small></p></div>
   <div class="vcard flushc"><div class="vt-h"><h3>${esc(inn.bowling)} bowling</h3></div><div class="tscroll"><table class="tbl"><thead><tr><th>Bowler</th><th class="n">O</th><th class="n">R</th><th class="n">W</th><th class="n">Eco</th></tr></thead><tbody>${inn.bowlers.map(x=>row2([`<b>${esc(x.name)}</b>`,oversOf(x.balls,bp),x.runs,`<b>${x.wickets}</b>`,x.balls?(x.runs*bp/x.balls).toFixed(1):'–'])).join('')}</tbody></table></div></div>`:'';
  const comm=inn&&inn.commentary.length?`<div class="vcard" ><div class="vt-h"><h3>Commentary</h3></div><div data-k="${esc(id)}:comm" data-sig="${esc(inn.commentary.length+inn.commentary.at(-1).text)}">${inn.commentary.slice().reverse().slice(0,12).map(c=>`<div class="vcm"><span>${esc(c.ball)}</span><p>${esc(c.text)}</p></div>`).join('')}</div></div>`:'';
- const strip=liveNow&&inn?`<div class="vcard lc-over big" data-k="${esc(id)}:over" data-sig="${esc(inn.recent.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${inn.recent.slice(-6).map(ballHtml).join('')}</div></div>`:'';
+ const strip=liveNow&&inn?`<div class="vcard lc-over big" data-k="${esc(id)}:over" data-sig="${esc((inn.thisOver||inn.recent).map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${(inn.thisOver||inn.recent.slice(-6)).map(ballHtml).join('')}</div></div>`:'';
  return `<a class="crumb" href="#/v/recent">${icon('back')}Back</a>${hero}${strip}${perf}${tabs}<div class="vgrid stg">${batT}</div>${comm}`;
 }
 
