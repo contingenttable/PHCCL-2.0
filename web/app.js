@@ -8,13 +8,13 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,myProfile,listAllUsers} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
-import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin} from './gate.js';
+import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
 /* ---------- theme ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
@@ -41,7 +41,11 @@ const route=()=>{
   const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}
  }
  if(parts[0]==='live')return{mode:'viewer',page:'live',arg:''};
- if(parts[0]==='login'||parts[0]==='studio')return{mode:'gate',page:'gate',arg:''};
+ if(parts[0]==='login'||parts[0]==='studio'){
+  // Detect portal from hash and store in G
+  G.portal=portalFromHash(location.hash);
+  return{mode:'gate',page:'gate',arg:''};
+ }
  const[page,...rest]=parts;return{mode:'scorer',page:PAGES[page]?page:'home',arg:decodeURIComponent(rest.join('/'))};
 };
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -598,6 +602,37 @@ const A={
   ],{submit:'Assign',note:'The scorer will be able to start/score matches for this team. They must already have a scorer account.'});
   if(!v)return;
   try{await assignScorerTeam(v.email,v.team);notice('Scorer assigned to team','ok')}catch(err){notice(err.message,'bad')}
+ },
+ async linkplayer(){
+  if(!S.db.teams.length)return notice('Create teams first','bad');
+  const teamOpts=S.db.teams.map(t=>[t.id,t.name]);
+  const v=await formSheet('Link player account',[
+   {name:'email',label:'Player email',required:true,maxlength:120,placeholder:'player@example.com'},
+   {name:'team',label:'Team',type:'select',options:teamOpts,required:true},
+   {name:'player',label:'Player name (as on scorecard)',required:true,maxlength:80,placeholder:'Exact name from squad'},
+  ],{submit:'Link account',note:'The player will be able to sign in at #/login/player and see their own stats.'});
+  if(!v)return;
+  const t=S.db.teams.find(x=>x.id===v.team);
+  try{await linkPlayer(v.email,v.player,v.team,t?.name||'');notice('Player account linked','ok')}catch(err){notice(err.message,'bad')}
+ },
+ async grantrole(){
+  const v=await formSheet('Grant role',[
+   {name:'email',label:'Account email',required:true,maxlength:120,placeholder:'user@example.com'},
+   {name:'role',label:'Role',type:'select',required:true,options:[
+    ['scorer','Scorer — can score matches and go live'],
+    ['team_admin','Team Admin — manages a team'],
+    ['player','Player — read-only portal'],
+    ['admin','Admin — manages a league'],
+    ['super_admin','Super Admin — full system access'],
+   ]},
+  ],{submit:'Grant role',note:'Account must already exist in Supabase → Authentication → Users.'});
+  if(!v)return;
+  try{await grantRole(v.email,v.role);notice(`Role "${v.role}" granted to ${v.email}`,'ok');FX.burst()}catch(err){notice(err.message,'bad')}
+ },
+ async listallusers(){
+  let rows;try{rows=await listAllUsers()}catch(err){return notice(err.message,'bad')}
+  const ROLE_COLOR={super_admin:'#ff9f43',admin:'#c8f169',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
+  const s=openSheet('All users',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick" style="justify-content:space-between"><span><b>${esc(r.email)}</b></span><span class="reg-status-badge" style="background:color-mix(in srgb,${ROLE_COLOR[r.role]||'#666'} 18%,transparent);color:${ROLE_COLOR[r.role]||'var(--dim)'};border-color:color-mix(in srgb,${ROLE_COLOR[r.role]||'#666'} 38%,transparent)">${esc(r.role)}</span></div>`).join('')||'<p class="muted">No users found.</p>'}</div>`,{cls:'wide'})
  },
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},

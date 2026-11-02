@@ -804,3 +804,241 @@
 }
 :root[data-theme=light] .reg-player-tag { background: rgba(0,0,0,.05); }
 :root[data-theme=light] .scorer-assign-row { background: rgba(0,0,0,.03); }
+
+/* ═══════════════════ ULTRA-PREMIUM GATE v2 ════════════════════════════════ */
+
+/* ── Layout ── */
+.gate-v2 {
+  display: grid;
+  place-items: center;
+  min-height: calc(100dvh - 120px);
+  padding: 24px 16px;
+}
+
+/* ── Main card ── */
+.gate-card-v2 {
+  width: min(100%, 460px);
+  margin: 0 auto;
+  text-align: center;
+  padding: 36px 32px 28px;
+  border-radius: 32px;
+  position: relative;
+  isolation: isolate;
+  /* Glass base */
+  background:
+    linear-gradient(150deg, rgba(255,255,255,.10), rgba(255,255,255,.03) 60%);
+  border: 1.5px solid var(--portal-border, rgba(200,241,105,.45));
+  backdrop-filter: blur(28px) saturate(160%);
+  -webkit-backdrop-filter: blur(28px) saturate(160%);
+  box-shadow:
+    0 0 0 1px rgba(255,255,255,.06) inset,
+    0 40px 80px -30px rgba(0,0,0,.8),
+    0 0 60px var(--portal-glow, rgba(200,241,105,.15));
+  transition: box-shadow .5s, border-color .5s;
+}
+
+/* Animated rotating gradient border */
+@property --gate-ang { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+.gate-card-v2::after {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  z-index: -1;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--gate-ang),
+    transparent 0 55%,
+    var(--portal-accent, #c8f169) 72%,
+    rgba(255,255,255,.6) 82%,
+    var(--portal-accent, #c8f169) 92%,
+    transparent 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: gate-spin 5s linear infinite;
+  opacity: .85;
+}
+@keyframes gate-spin { to { --gate-ang: 360deg; } }
+
+/* Portal-specific ambient glow behind the card */
+.gate-card-v2::before {
+  content: '';
+  position: absolute;
+  inset: -40px;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--portal-glow, rgba(200,241,105,.12)) 0%, transparent 70%);
+  z-index: -2;
+  pointer-events: none;
+  filter: blur(20px);
+  animation: gate-breathe 4s ease-in-out infinite alternate;
+}
+@keyframes gate-breathe {
+  from { opacity: .6; transform: scale(.9); }
+  to   { opacity: 1;  transform: scale(1.1); }
+}
+
+/* ── Portal icon ── */
+.gate-portal-icon {
+  width: 64px; height: 64px;
+  margin: 0 auto 16px;
+  border-radius: 20px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, rgba(255,255,255,.12), rgba(255,255,255,.04));
+  border: 1px solid var(--portal-border, rgba(255,255,255,.15));
+  box-shadow: 0 0 24px var(--portal-glow, rgba(255,255,255,.08));
+  animation: float 6s ease-in-out infinite;
+}
+.gate-portal-icon svg {
+  width: 32px; height: 32px;
+  stroke: var(--portal-accent, #c8f169);
+  filter: drop-shadow(0 0 8px var(--portal-accent, #c8f169));
+}
+
+/* ── Typography ── */
+.gate-eyebrow {
+  font: 800 11px Manrope, sans-serif;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--portal-accent, var(--acc-text));
+  display: block;
+  margin-bottom: 6px;
+  text-shadow: 0 0 20px var(--portal-glow, transparent);
+}
+.gate-title {
+  font-size: clamp(26px, 6vw, 36px);
+  line-height: 1.1;
+  letter-spacing: -.03em;
+  margin: 0 0 6px;
+}
+.gate-role-name {
+  display: block;
+  text-shadow: 0 0 32px currentColor;
+  animation: gate-breathe 3s ease-in-out infinite alternate;
+}
+.gate-sub {
+  font-size: 14px;
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+
+/* ── Portal switcher tabs ── */
+.gate-portal-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  margin: 0 0 20px;
+  border-radius: 16px;
+  background: rgba(255,255,255,.05);
+  border: 1px solid var(--line);
+  overflow-x: auto;
+  scrollbar-width: none;
+  justify-content: stretch;
+}
+.gate-portal-tabs::-webkit-scrollbar { display: none; }
+.gpt {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  font: 700 12px 'DM Sans', sans-serif;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color .2s, background .25s, box-shadow .25s;
+  text-decoration: none;
+}
+.gpt.on {
+  color: var(--pc, var(--acc-text));
+  background: linear-gradient(180deg, rgba(255,255,255,.13), rgba(255,255,255,.05));
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.14),
+    0 0 12px color-mix(in srgb, var(--pc, var(--acc)) 30%, transparent);
+}
+.gpt:hover:not(.on) { color: var(--text); background: rgba(255,255,255,.04); }
+
+/* ── Form tweaks ── */
+.gate-card-v2 .form { text-align: left; margin-top: 4px; }
+.gate-card-v2 .form input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--portal-accent, var(--acc)) 25%, transparent),
+              0 0 20px -4px var(--portal-glow, transparent);
+  border-color: var(--portal-accent, var(--acc));
+}
+.gate-card-v2 .btn.primary {
+  background: linear-gradient(180deg,
+    color-mix(in srgb, var(--portal-accent, #c8f169) 80%, white 20%),
+    var(--portal-accent, #c8f169));
+  border-color: color-mix(in srgb, var(--portal-accent, #c8f169) 60%, black 40%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.5),
+    0 4px 0 color-mix(in srgb, var(--portal-accent, #c8f169) 40%, black 60%),
+    0 0 30px color-mix(in srgb, var(--portal-accent, #c8f169) 40%, transparent);
+  color: #04140d;
+}
+
+/* ── Offline note ── */
+.gate-offline-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(255,180,84,.10);
+  border: 1px solid rgba(255,180,84,.28);
+  margin: 8px 0 16px;
+  text-align: left;
+  font-size: 13.5px;
+  color: var(--warn);
+}
+.gate-offline-note .ic { flex-shrink: 0; width: 18px; height: 18px; }
+.gate-offline-note p { margin: 0; }
+.gate-offline-note a { color: var(--acc-text); font-weight: 700; }
+
+/* ── Footer ── */
+.gate-note { margin-top: 16px; }
+.gate-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 12px;
+  font: 700 13px 'DM Sans', sans-serif;
+  color: var(--muted);
+  transition: color .2s;
+}
+.gate-back:hover { color: var(--text); }
+.gate-back .ic { width: 15px; height: 15px; }
+
+/* ── Light theme ── */
+:root[data-theme=light] .gate-card-v2 {
+  background: linear-gradient(150deg, rgba(255,255,255,.88), rgba(255,255,255,.55));
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 24px 60px -20px rgba(40,52,100,.45),
+    0 0 50px var(--portal-glow, rgba(0,0,0,.04));
+}
+:root[data-theme=light] .gate-portal-tabs { background: rgba(0,0,0,.04); }
+:root[data-theme=light] .gpt.on {
+  background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(255,255,255,.6));
+  box-shadow: inset 0 1px 0 #fff, 0 4px 12px -4px rgba(40,52,100,.3);
+}
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .gate-card-v2::after,
+  .gate-card-v2::before,
+  .gate-portal-icon,
+  .gate-role-name { animation: none !important; }
+}
+
+/* ── Responsive ── */
+@media (max-width: 520px) {
+  .gate-card-v2 { padding: 28px 18px 22px; border-radius: 24px; }
+  .gate-title { font-size: clamp(22px, 7vw, 30px); }
+  .gpt { font-size: 11px; padding: 7px 6px; }
+}

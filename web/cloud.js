@@ -206,3 +206,26 @@ export const unassignScorerTeam=(email,teamId)=>
 /* Scorer: read own assigned team ids */
 export const myTeams=()=>
  api('/rest/v1/rpc/phccl_my_teams',{method:'POST',authenticated:true,body:{}});
+
+/* ═══════════════ ROLE SYSTEM v2 (rev 10) ═══════════════════════════════════ */
+
+export const isSuperAdmin=()=>S_.role==='super_admin';
+export const isTeamAdmin=()=>['super_admin','admin','team_admin'].includes(S_.role);
+export const isPlayerRole=()=>['super_admin','admin','team_admin','scorer','player'].includes(S_.role);
+
+/* Grant any role (super_admin can grant admin; admin can grant scorer/team_admin/player) */
+export const grantRole=(email,role)=>
+ api('/rest/v1/rpc/phccl_grant_role',{method:'POST',authenticated:true,body:{p_email:toEmail(email),p_role:role}});
+
+/* Link a player account to their engine player name + team */
+export const linkPlayer=(email,playerName,teamId,teamName)=>
+ api('/rest/v1/rpc/phccl_link_player',{method:'POST',authenticated:true,
+  body:{p_email:toEmail(email),p_player_name:playerName,p_team_id:teamId,p_team_name:teamName}});
+
+/* Player reads own linked profile */
+export const myProfile=()=>
+ api('/rest/v1/rpc/phccl_my_profile',{method:'POST',authenticated:true,body:{}});
+
+/* Super admin: list all users */
+export const listAllUsers=()=>
+ api('/rest/v1/rpc/phccl_list_all_users',{method:'POST',authenticated:true,body:{}});
