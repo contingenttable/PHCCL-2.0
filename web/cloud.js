@@ -18,15 +18,19 @@ export function putCloud({url,key}){url=url.trim().replace(/\/+$/,'');key=key.tr
 
 /* ---- scorer session -------------------------------------------------------
    Kept in sessionStorage (cleared when the tab closes). "Remember this device" moves it to localStorage. */
-let S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:''};
+let S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[]};
 const store=r=>{try{return r?localStorage:sessionStorage}catch{return null}};
 const persistSession=()=>{try{for(const r of[true,false])store(r)?.removeItem(SESSION);if(S_.token)store(S_.remember)?.setItem(SESSION,JSON.stringify(S_))}catch{}};
-export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',...v,remember:r};return true}}catch{}}return false}
+export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[],...v,remember:r};return true}}catch{}}return false}
 export const loggedIn=()=>!!S_.token;
 export const loginUser=()=>shortName(S_.user);
 export const myRoleCached=()=>S_.role||'';
-export const isAdmin=()=>S_.role==='admin';
-const adopt=(r,email,remember)=>{S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember};persistSession();return S_.user};
+/* An account can hold SEVERAL roles at once (player + scorer + admin + super_admin …). */
+export const myRoles=()=>Array.isArray(S_.roles)&&S_.roles.length?S_.roles:(S_.role&&S_.role!=='none'?[S_.role]:[]);
+export const hasRole=(...r)=>myRoles().some(x=>r.includes(x));
+export const isAdmin=()=>hasRole('admin','super_admin');
+const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||email)?{role:S_.role,roles:S_.roles}:{role:'',roles:[]};
+S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,...keep};persistSession();return S_.user};
 
 async function raw(path,{method='GET',body,bearer,headers={}}={}){
  const {url,key}=getCloud();if(!url||!key)throw Error('Save the Supabase URL and publishable key first');
@@ -43,7 +47,15 @@ async function api(path,opts={}){if(opts.authenticated){if(!S_.token)throw Error
 
 export async function login(who,password,remember=false){const email=toEmail(who);const u=adopt(await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password}}),email,remember);await loadRole();return u}
 /* role: 'admin' | 'scorer' | 'none'. Comes from the database (RLS-enforced), the UI only reflects it. */
-export async function loadRole(){try{const r=await api('/rest/v1/rpc/phccl_my_role',{method:'POST',authenticated:true,body:{}});S_.role=typeof r==='string'?r.replace(/"/g,''):'';persistSession()}catch{S_.role=S_.role||''}return S_.role}
+export async function loadRole(){
+ try{await api('/rest/v1/rpc/phccl_claim_my_teams',{method:'POST',authenticated:true,body:{}}).catch(()=>{})} // owner who signed up AFTER approval claims the team + roles
+ catch{}
+ try{const r=await api('/rest/v1/rpc/phccl_my_roles',{method:'POST',authenticated:true,body:{}});
+  const list=(Array.isArray(r)?r:typeof r==='string'?r.replace(/[{}"]/g,'').split(','):[]).map(x=>String(x).trim()).filter(Boolean);
+  S_.roles=list;S_.role=list[0]||'';persistSession()}
+ catch(e){ // old database without 002 → fall back to the single-role function
+  try{const r=await api('/rest/v1/rpc/phccl_my_role',{method:'POST',authenticated:true,body:{}});S_.role=typeof r==='string'&&r!=='none'?r.replace(/"/g,''):'';S_.roles=S_.role?[S_.role]:[];persistSession()}catch{}}
+ return S_.role}
 /* Password grant sometimes omits user.id on restore; Go live / league sync need it. */
 export async function ensureAuthUser(){
  if(!S_.token)return null;
@@ -59,7 +71,7 @@ export const revokeScorer=email=>api('/rest/v1/rpc/phccl_revoke_scorer',{method:
 export const listScorers=()=>api('/rest/v1/rpc/phccl_list_scorers',{method:'POST',authenticated:true,body:{}});
 export const sendCode=email=>raw('/auth/v1/otp',{method:'POST',body:{email,create_user:false}});
 export async function verifyCode(email,token,remember=false){const u=adopt(await raw('/auth/v1/verify',{method:'POST',body:{type:'email',email,token:token.trim()}}),email,remember);await loadRole();return u}
-export function logout(){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:''};persistSession()}
+export function logout(){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[]};persistSession()}
 
 export async function publish(m,db,project){
  if(!m)throw Error('Match required');
@@ -186,9 +198,12 @@ export const listRegistrations=(status='pending')=>
  api('/rest/v1/rpc/phccl_list_registrations',{method:'POST',authenticated:true,body:{p_status:status}});
 
 /* Admin: approve */
-export const approveRegistration=(regId,note='',ownerEmail='')=>
+export const approveRegistration=(regId,note='',ownerEmail='',teamName='')=>
  api('/rest/v1/rpc/phccl_approve_registration',{method:'POST',authenticated:true,
-  body:{p_reg_id:regId,p_note:note,p_owner_email:ownerEmail}});
+  body:{p_reg_id:regId,p_note:note,p_owner_email:ownerEmail,p_team_name:teamName}});
+
+/* Server-side teams created by approvals (visible to every admin / assigned scorer) */
+export const listTeams=()=>api('/rest/v1/rpc/phccl_list_teams',{method:'POST',authenticated:true,body:{}});
 
 /* Admin: reject */
 export const rejectRegistration=(regId,note='')=>
@@ -209,9 +224,10 @@ export const myTeams=()=>
 
 /* ═══════════════ ROLE SYSTEM v2 (rev 10) ═══════════════════════════════════ */
 
-export const isSuperAdmin=()=>S_.role==='super_admin';
-export const isTeamAdmin=()=>['super_admin','admin','team_admin'].includes(S_.role);
-export const isPlayerRole=()=>['super_admin','admin','team_admin','scorer','player'].includes(S_.role);
+export const isSuperAdmin=()=>hasRole('super_admin');
+export const isTeamAdmin=()=>hasRole('super_admin','admin','team_admin');
+export const isScorerRole=()=>hasRole('super_admin','admin','team_admin','scorer');
+export const isPlayerRole=()=>hasRole('super_admin','admin','team_admin','scorer','player');
 
 /* Grant any role (super_admin can grant admin; admin can grant scorer/team_admin/player) */
 export const grantRole=(email,role)=>
@@ -223,6 +239,7 @@ export const linkPlayer=(email,playerName,teamId,teamName)=>
   body:{p_email:toEmail(email),p_player_name:playerName,p_team_id:teamId,p_team_name:teamName}});
 
 /* Player reads own linked profile */
+export const unlinkPlayer=email=>api('/rest/v1/rpc/phccl_unlink_player',{method:'POST',authenticated:true,body:{p_email:toEmail(email)}});
 export const myProfile=()=>
  api('/rest/v1/rpc/phccl_my_profile',{method:'POST',authenticated:true,body:{}});
 

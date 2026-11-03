@@ -18,9 +18,9 @@
 //   The build step writes this file automatically — leave url/key as '' here.
 //
 // REQUIRED MIGRATIONS (run once in Supabase → SQL Editor):
-//   supabase/migrations/002_live_publish.sql
-//   supabase/migrations/003_admin_roles.sql
-//   supabase/migrations/004_league_sync.sql   ← needed for cross-device sync
+//   supabase/migrations/001_complete.sql
+//   supabase/migrations/002_roles_teams_fix.sql
+//   supabase/migrations/003_hardening.sql
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Safe to ship: ONLY the publishable / anon key, NEVER a service_role / secret key.

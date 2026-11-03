@@ -1,5 +1,5 @@
 /* local app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam} from './engine.js';
+import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam} from './engine.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
@@ -8,7 +8,7 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,myProfile,listAllUsers} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
@@ -29,21 +29,20 @@ let toastT;export const notice=(msg,kind='')=>{const t=$('#toast');t.textContent
    Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
                                  #/login  scorer gate
                                  #/home, #/score, …  scorer studio (requires sign-in) */
-const PAGES={home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
+const PAGES={me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
 const NAVKEY={match:'matches',team:'teams',player:'teams'};
-const TITLE={home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
+const TITLE={me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
 
 /* Role-based page access — returns true if the current user can see this page */
 function canAccessPage(page){
- const role=G._cachedRole||'';
- // Settings: only admin/super_admin
- if(page==='settings') return ['admin','super_admin'].includes(role);
- // Scoring page: admin, super_admin, scorer (not team_admin or player)
- if(page==='score') return ['admin','super_admin','scorer'].includes(role);
- // Tournaments: admin/super_admin only (they create tournaments)
- if(page==='tournaments') return ['admin','super_admin'].includes(role);
- // Everything else: any signed-in role can see
- return true;
+ // No Supabase → device-PIN mode: the PIN holder is the owner, everything is open.
+ if(!cloudReady())return true;
+ // A user may hold several roles; access = union of what each role allows.
+ const rs=myRoles();
+ if(page==='settings') return rs.some(r=>['admin','super_admin'].includes(r));
+ if(page==='score') return rs.some(r=>['admin','super_admin','scorer','team_admin'].includes(r));
+ if(page==='tournaments') return rs.some(r=>['admin','super_admin'].includes(r));
+ return true; // home, matches, teams, stats, me …
 }
 
 /* Nav items per role */
@@ -100,6 +99,9 @@ function transition(fn,r){
 export function render(){
  const r=route();
  if(r.mode==='scorer'&&!isScorer()){S.next=location.hash;location.replace('#/login');return}
+ // Signed in but no league role (roles confirmed by the server) → only the account page; nothing else in the studio.
+ if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&G._rolesLoaded&&!myRoles().length&&r.page!=='me'){location.replace('#/me');return}
+ if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&myRoles().length&&!canAccessPage(r.page)){notice('Your account does not have access to that page','bad');location.replace('#/home');return}
  if(r.mode==='gate'&&isScorer()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
 }function paint(r){
@@ -205,6 +207,28 @@ hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn())return;clearTim
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
 const stamp=iso=>Date.parse(iso)||0;
+async function syncRoles(){G._cachedRole=await loadRole();G._roles=myRoles();G._rolesLoaded=true;return G._cachedRole}
+/* Pending registrations count (admins) → shown on the Settings button + a toast. */
+async function refreshPending(){try{const rows=await listRegistrations('pending');const n=Array.isArray(rows)?rows.length:0;
+ if(n!==S.pendingRegs){const first=S.pendingRegs===undefined;S.pendingRegs=n;if(n&&first)notice(`${n} team registration${n>1?'s':''} waiting for approval — Settings → Team registrations`);if(route().page==='settings')render()}}catch{}}
+/* Teams created server-side by approvals → local league (shared by every admin / assigned scorer).
+   Matching: same cloudId → skip; same name → just link; otherwise create team + players locally. */
+async function mergeServerTeams(){
+ if(!cloudReady()||!loggedIn())return false;
+ const rows=await listTeams();if(!Array.isArray(rows)||!rows.length)return false;
+ let changed=false;const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
+ for(const r of rows){
+  let t=S.db.teams.find(x=>x.cloudId===r.id)||S.db.teams.find(x=>norm(x.name)===norm(r.name));
+  if(!t){
+   const names=(Array.isArray(r.players)?r.players:[]).map(p=>typeof p==='string'?p:p?.name).filter(Boolean);
+   try{t=team(S.db,r.name,names)}catch{continue}
+   changed=true;
+  }
+  if(t.cloudId!==r.id){t.cloudId=r.id;changed=true}
+ }
+ if(changed){persist();if(['teams','home','settings'].includes(route().page))render()}
+ return changed;
+}
 async function hydrateLeague({announce=false}={}){
  if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];return}
  clearTimeout(leagueTimer);
@@ -212,7 +236,8 @@ async function hydrateLeague({announce=false}={}){
   await ensureAuthUser();
   S.league={state:'syncing',at:Date.now(),err:''};
   // Load and cache role for UI display
-  const role=await loadRole();G._cachedRole=role;
+  await syncRoles();
+  myProfile().then(r=>{S.profile=Array.isArray(r)?(r[0]||null):null;if(route().page==='me')render()}).catch(()=>{});
   // Fetch assigned team ids in parallel with the league pull
   const [remote,teamRows]=await Promise.all([pullLeague(),myTeams().catch(()=>[])]);
   S.myTeamIds=(Array.isArray(teamRows)?teamRows:[]).map(r=>String(r.team_id||r)).filter(Boolean);
@@ -220,8 +245,11 @@ async function hydrateLeague({announce=false}={}){
    skipCloud=true;
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
    S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
+   await mergeServerTeams().catch(()=>{});if(isAdmin())refreshPending();
    S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from Supabase','ok');render();return;
   }
+  await mergeServerTeams().catch(e=>console.warn('team merge',e.message));
+  if(isAdmin())refreshPending();
   if(!leagueEmpty(S.db))await pushLeague(S.db);
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
@@ -243,7 +271,7 @@ async function pickRole(role){
   return{id,sub:z?`${z.runs} (${z.balls})`:'Yet to bat',disabled:dis,note}});
  const label={striker:'Select striker',nonStriker:'Select non-striker',bowler:'Select bowler'}[role];
  const r=await pickPlayer(label,cands,{hint:`${isBowl?name(inn.bowling):name(inn.batting)} squad`});
- if(!r)return false;let id=r.id;if(r.newName){id=player(S.db,r.newName);addToRoster(isBowl?inn.bowling:inn.batting,id)}
+ if(!r)return false;let id=r.id;if(r.newName){id=player(S.db,r.newName,isBowl?inn.bowling:inn.batting);addToRoster(isBowl?inn.bowling:inn.batting,id)}
  try{setPosition(inn,role,id)}catch(err){notice(err.message,'bad');return false}
  persist();render();return true;
 }
@@ -344,7 +372,7 @@ const A={
   const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
   const r=await wicketSheet({striker:q.striker,nonStriker:q.nonStriker,fielders:roster,freeHit:q.freeHit,bowler:q.bowler});if(!r)return;
   FX.flash('wicket');
-  let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder);addToRoster(c.inn.bowling,fid)}
+  let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder,c.inn.bowling);addToRoster(c.inn.bowling,fid)}
   const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
   if(r.kind==='run_out'){if(r.delivery==='wide'){d.wide=1;d.completed=r.runs}else if(r.delivery==='noBall'){d.noBall=1;d.bat=r.runs}else d.bat=r.runs}
   await addBall(d);
@@ -416,7 +444,9 @@ const A={
  async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});
   if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
  async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
-  const r=await pickPlayer('Add to '+t.name,cands);if(!r)return;const id=r.newName?player(S.db,r.newName):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();notice('Player added','ok')},
+  const r=await pickPlayer('Add to '+t.name,cands,{hint:'Same name as someone in another team? Type it under "Not listed" to create a separate person.'});if(!r)return;
+  if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
+  const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();notice('Player added','ok')},
  async renameteam(el){const t=teamById(el.dataset.id);const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save()}catch(err){notice(err.message,'bad')}},
  async delteam(el){const t=teamById(el.dataset.id);if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
  async renameplayer(el){return A.editplayer(el)},
@@ -428,6 +458,7 @@ const A={
   const DESIG=[['','— none —'],['Captain','Captain'],['Vice-Captain','Vice-Captain'],['Wicket-keeper','Wicket-keeper']];
   const v=await formSheet('Edit player profile',[
    {name:'name',   label:'Scoring name',         value:p.name,       required:true,  maxlength:80, placeholder:'As shown on scorecard', autocomplete:'off'},
+   {name:'email',   label:'E-mail / login (optional)',value:p.email||'',maxlength:120,type:'email',placeholder:'player@example.com',autocomplete:'off'},
    {name:'legalName',label:'Full legal name',     value:p.legalName||'', maxlength:120,placeholder:'e.g. Rahul Kumar Sharma', autocomplete:'name'},
    {name:'nickName', label:'Nick name (optional)',value:p.nickName||'',  maxlength:40, placeholder:'Only if different from scoring name', autocomplete:'nickname'},
    {name:'photo',  label:'Player picture',       type:'file', current:p.photo||'', previewName:p.name},
@@ -437,7 +468,25 @@ const A={
    {name:'designation',label:'Team designation',  type:'select', value:p.designation||'', options:DESIG},
   ],{submit:'Save profile',note:'Scoring name is what appears on the scorecard. Nick name is optional; if it matches the scoring name it won\u2019t be shown. Nicknames are published when a match goes live \u2014 use a broadcast-safe alias. Pictures are compressed on this device.'});
   if(!v)return;
-  try{updatePlayer(S.db,p.id,v);save();notice('Profile updated','ok')}catch(err){notice(err.message,'bad')}
+  const before=p.email||'';
+  try{updatePlayer(S.db,p.id,v)}catch(err){return notice(err.message,'bad')}
+  save();notice('Profile updated','ok');
+  // E-mail = username: link (or unlink) the login account of this player
+  if(cloudReady()&&loggedIn()&&isAdmin()&&(p.email||'')!==before){
+   try{
+    if(before&&before!==p.email)await unlinkPlayer(before).catch(()=>{});
+    if(p.email){const t=teamsOf(S.db,p.id)[0];const res=await linkPlayer(p.email,p.name,t?(t.cloudId||t.id):'',t?.name||'');
+     notice(String(res).includes('pending')?`Saved. ${p.email} has no account yet — they get the Player role automatically when they first sign in with this e-mail.`:`${p.email} is linked — they can sign in and see their profile`,'ok')}
+   }catch(err){notice('Saved on this device, but linking failed: '+err.message,'bad')}
+  }else if(p.email&&!isAdmin()&&cloudReady())notice('E-mail saved. An admin must press "Link player account" to give it login access.');
+ },
+ /* one record that is really two different people → split it */
+ async splitplayer(el){
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;const ts=teamsOf(S.db,p.id);if(ts.length<2)return;
+  const v=await formSheet('Split into separate players',[{name:'keep',label:`Which team is the ORIGINAL ${p.name} (keeps this record and its career stats)?`,type:'select',value:ts[0].id,options:ts.map(t=>[t.id,t.name])}],
+   {submit:'Split players',note:'Every other team gets its own new player with the same name. Their past innings in those teams move to the new player. This cannot be merged back automatically — export a backup first if unsure.'});
+  if(!v)return;
+  try{const made=splitPlayer(S.db,p.id,v.keep);save();notice(`Split done — ${made.length} new player${made.length>1?'s':''} created`,'ok')}catch(err){notice(err.message,'bad')}
  },
  async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);S.ui.teamTab='squad';save();notice('Added to team','ok')},
  /* tournaments */
@@ -562,7 +611,7 @@ const A={
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
   if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(route().page==='settings')render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
- more(){const items=[['teams','users','Teams & players'],['tournaments','trophy','Tournaments'],['v/live','eye','Viewer mode'],['settings','sliders','Settings']];
+ more(){const items=[['me','users','My account & roles'],['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[]),['v/live','eye','Viewer mode'],...(canAccessPage('settings')?[['settings','sliders','Settings']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}<button type="button" class="pick" data-act="signout" data-close>${icon('logout')}<span><b>Sign out</b></span></button></div>`,{cls:'sm'})},
  /* tabs & filters */
  mtab:el=>{S.ui.matchTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
@@ -598,49 +647,23 @@ const A={
  },
  async approvereg(el){
   const rid=el.dataset.rid;
-  // Find the registration data so we can pre-fill the form and auto-create the team
   let reg=null;
   try{const all=await listRegistrations('all');reg=all.find(r=>r.id===rid)}catch{}
   const v=await formSheet('Approve team registration',[
-   {name:'note',label:'Note to team (optional)',placeholder:'Welcome to the league!'},
-   {name:'email',label:'Team owner / scorer email',required:true,placeholder:'captain@example.com',value:reg?.contact?.includes('@')?reg.contact:''},
    {name:'teamname',label:'Team name in the league',required:true,maxlength:60,value:reg?.team_name||''},
-  ],{submit:'Approve & add team',note:'Creates the team in the league and gives the owner a scorer account. Their account must already exist in Supabase → Authentication → Users.'});
-  if(!v||!v.email||!v.teamname)return;
+   {name:'email',label:'Team owner e-mail (optional)',placeholder:'captain@example.com',value:reg?.contact?.includes('@')?reg.contact:''},
+   {name:'note',label:'Note to team (optional)',placeholder:'Welcome to the league!'},
+  ],{submit:'Approve & add team',note:'Creates the team in the league. If the owner already has an account they become Team Admin + Scorer; if not, they get those roles automatically the first time they sign in with this e-mail.'});
+  if(!v||!v.teamname)return;
   try{
-   // 1. Mark registration as approved in Supabase
-   await approveRegistration(rid,v.note||'',v.email);
-   // 2. Grant scorer role so the owner can log in and go live
-   await grantScorer(v.email,'scorer');
-   // 3. Auto-create the team in S.db from registration data
-   //    Use existing team if one with the same name already exists
-   let t=S.db.teams.find(x=>x.name.trim().toLowerCase()===v.teamname.trim().toLowerCase());
-   if(!t){
-    t=team(S.db,v.teamname.trim());
-    // Add players from the registration form if provided
-    if(Array.isArray(reg?.players)&&reg.players.length){
-     for(const p of reg.players){
-      const pname=typeof p==='string'?p.trim():(p.name||'').trim();
-      if(!pname)continue;
-      try{const pid=player(S.db,pname);if(!t.roster.includes(pid))t.roster.push(pid)}catch{}
-     }
-    }
-   }
-   // 4. Save locally then immediately force-push to Supabase so team is visible everywhere
-   persist();
-   render(); // Update UI immediately to show the new team
-   notice(`Team "${v.teamname}" added — syncing to cloud…`);
-   FX.burst();
-   // Push league now (not debounced) so the team shows immediately on other devices
-   if(cloudReady()&&loggedIn()){
-    pushLeague(S.db)
-     .then(()=>notice(`Team "${v.teamname}" is now live in the league`,'ok'))
-     .catch(err=>notice('Saved locally — cloud sync: '+err.message,'bad'));
-   } else {
-    notice(`Team "${v.teamname}" added to league`,'ok');
-   }
-   // Close the registrations panel and show the teams list so admin sees the new team
-   location.hash='#/teams';
+   // ONE database call: approve + create team + attach owner. Either everything happens or nothing does.
+   await approveRegistration(rid,v.note||'',(v.email||'').trim(),v.teamname.trim());
+   S.pendingRegs=null;
+   const added=await mergeServerTeams();          // pull the new team into this device's league now
+   if(added||S.db.teams.some(t=>t.cloudId))FX.burst();
+   notice(`Team "${v.teamname}" approved and added to the league`,'ok');
+   if(cloudReady()&&loggedIn())pushLeague(S.db).catch(err=>notice('Saved — cloud backup: '+err.message,'bad'));
+   refreshPending();
    A.viewregs();
   }catch(err){notice(err.message,'bad')}
  },
@@ -657,7 +680,8 @@ const A={
    {name:'team',label:'Team',type:'select',options:S.db.teams.map(t=>[t.id,t.name]),required:true},
   ],{submit:'Assign',note:'The scorer will be able to start/score matches for this team. They must already have a scorer account.'});
   if(!v)return;
-  try{await assignScorerTeam(v.email,v.team);notice('Scorer assigned to team','ok')}catch(err){notice(err.message,'bad')}
+  const tt=S.db.teams.find(x=>x.id===v.team);
+  try{await assignScorerTeam(v.email,tt?.cloudId||v.team);notice('Scorer assigned to team','ok')}catch(err){notice(err.message,'bad')}
  },
  async linkplayer(){
   if(!S.db.teams.length)return notice('Create teams first','bad');
@@ -669,26 +693,27 @@ const A={
   ],{submit:'Link account',note:'The player will be able to sign in at #/login/player and see their own stats.'});
   if(!v)return;
   const t=S.db.teams.find(x=>x.id===v.team);
-  try{await linkPlayer(v.email,v.player,v.team,t?.name||'');notice('Player account linked','ok')}catch(err){notice(err.message,'bad')}
+  try{const res=await linkPlayer(v.email,v.player,t?.cloudId||v.team,t?.name||'');notice(String(res).includes('pending')?'Saved — they get the Player role on first sign-in with that e-mail':'Player account linked','ok')}catch(err){notice(err.message,'bad')}
  },
  async grantrole(){
   const v=await formSheet('Grant role',[
    {name:'email',label:'Account email',required:true,maxlength:120,placeholder:'user@example.com'},
-   {name:'role',label:'Role',type:'select',required:true,options:[
+   {name:'role',label:'Add role (an account can hold several)',type:'select',required:true,options:[
     ['scorer','Scorer — can score matches and go live'],
     ['team_admin','Team Admin — manages a team'],
     ['player','Player — read-only portal'],
     ['admin','Admin — manages a league'],
     ['super_admin','Super Admin — full system access'],
    ]},
-  ],{submit:'Grant role',note:'Account must already exist in Supabase → Authentication → Users.'});
+  ],{submit:'Add role',note:'Adds to the account\'s existing roles — it never replaces them. Account must exist in Supabase → Authentication → Users.'});
   if(!v)return;
   try{await grantRole(v.email,v.role);notice(`Role "${v.role}" granted to ${v.email}`,'ok');FX.burst()}catch(err){notice(err.message,'bad')}
  },
  async listallusers(){
   let rows;try{rows=await listAllUsers()}catch(err){return notice(err.message,'bad')}
   const ROLE_COLOR={super_admin:'#ff9f43',admin:'#c8f169',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
-  const s=openSheet('All users',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick" style="justify-content:space-between"><span><b>${esc(r.email)}</b></span><span class="reg-status-badge" style="background:color-mix(in srgb,${ROLE_COLOR[r.role]||'#666'} 18%,transparent);color:${ROLE_COLOR[r.role]||'var(--dim)'};border-color:color-mix(in srgb,${ROLE_COLOR[r.role]||'#666'} 38%,transparent)">${esc(r.role)}</span></div>`).join('')||'<p class="muted">No users found.</p>'}</div>`,{cls:'wide'})
+  const chip=ro=>`<span class="reg-status-badge" style="background:color-mix(in srgb,${ROLE_COLOR[ro]||'#666'} 18%,transparent);color:${ROLE_COLOR[ro]||'var(--dim)'};border-color:color-mix(in srgb,${ROLE_COLOR[ro]||'#666'} 38%,transparent)">${esc(ro)}</span>`;
+  const s=openSheet('All users',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>${esc(r.email)}</b></span><span style="display:flex;gap:4px;flex-wrap:wrap">${((r.roles&&r.roles.length)?r.roles:[r.role||'none']).map(chip).join('')}</span></div>`).join('')||'<p class="muted">No users found.</p>'}</div>`,{cls:'wide'})
  },
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},
@@ -719,13 +744,13 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
    try{const label=await gateSubmit(kind,d);
     if(!label){notice('Code sent — check your email','ok');render();return}
     // Load role then route based on it
-    const role=await loadRole();G._cachedRole=role;
+    const role=await syncRoles();
     const roleLabels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
-    notice(`Welcome${roleLabels[role]?' · '+roleLabels[role]:''}` ,'ok');FX.burst({big:true});
+    if(cloudReady()&&!myRoles().length)notice('Signed in, but this account has no league role yet — ask an admin to grant one.','bad');
+    notice(`Welcome · ${myRoles().map(r=>roleLabels[r]||r).join(' + ')||'signed in'}`,'ok');FX.burst({big:true});
     const n=S.next;S.next='';
-    // Route by role: player/team_admin go to viewer, others go to studio
-    const dest=n&&!/^#\/(login|studio)/.test(n)?n
-      :(role==='player'||role==='team_admin')?'#/v/live':'#/home';
+    // Several roles → land on the most capable dashboard. Player-only accounts get their own page.
+    const dest=n&&!/^#\/(login|studio)/.test(n)?n:(cloudReady()&&!isScorerRole()?'#/me':'#/home');
     location.hash=dest;hydrateLeague({announce:true})}
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});

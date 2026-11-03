@@ -3,7 +3,40 @@ export const uid=()=>globalThis.crypto?.randomUUID?.() || 'id-'+Date.now()+'-'+M
 export const blank=()=>({version:2,updatedAt:'',players:[],teams:[],tournaments:[],fixtures:[],matches:[],audit:[]});
 export const emptyInnings=(batting,bowling)=>({id:uid(),batting,bowling,events:[],striker:'',nonStriker:'',bowler:'',status:'live',target:null});
 export const normalized=s=>(s||'').trim().replace(/\s+/g,' ').toLowerCase();
-export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');let p=db.players.find(x=>normalized(x.name)===normalized(n));if(!p){p={id:uid(),name:n};db.players.push(p)}return p.id}
+/* A player is a PERSON, not a name. Two people may share a name ("Vikash" in two teams).
+   Given a team, we reuse a same-name player only if he is (a) already in THAT team, or (b) free (in no team);
+   otherwise a new person is created. Without a team (legacy callers) we keep the old name match. */
+export const teamsOf=(db,id)=>db.teams.filter(t=>(t.roster||[]).includes(id));
+export function player(db,name,teamId=''){let n=(name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');
+ const same=db.players.filter(x=>normalized(x.name)===normalized(n));let p;
+ if(!teamId)p=same[0];
+ else{const roster=db.teams.find(t=>t.id===teamId)?.roster||[];p=same.find(x=>roster.includes(x.id))||same.find(x=>!teamsOf(db,x.id).length)}
+ if(!p){p={id:uid(),name:n};db.players.push(p)}return p.id}
+const EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const cleanEmail=v=>{const e=String(v||'').trim().toLowerCase();if(!e)return '';if(e.length>120||!EMAIL.test(e))throw Error('Enter a valid e-mail address');return e};
+/* Split one record that is really two different people. The person keeps the history for `keepTeamId`;
+   every other team the record is in gets a NEW player (same name/profile, no e-mail) and its own past innings are re-pointed to it. */
+export function splitPlayer(db,id,keepTeamId){
+ const p=db.players.find(x=>x.id===id);if(!p)throw Error('Player not found');
+ const ts=teamsOf(db,id);if(ts.length<2)throw Error('This player is only in one team');
+ if(!ts.some(t=>t.id===keepTeamId))throw Error('Choose one of the teams this player is in');
+ const created=[];
+ for(const t of ts.filter(x=>x.id!==keepTeamId)){
+  const np={id:uid(),name:p.name};for(const k of ['legalName','role','hand','bowling','nickName','designation'])if(p[k])np[k]=p[k];
+  db.players.push(np);t.roster=t.roster.map(x=>x===id?np.id:x);
+  const re=v=>v===id?np.id:v;
+  for(const m of db.matches)for(const inn of m.innings){
+   const bats=inn.batting===t.id,bowls=inn.bowling===t.id;if(!bats&&!bowls)continue;
+   if(bats){inn.striker=re(inn.striker);inn.nonStriker=re(inn.nonStriker)}
+   if(bowls)inn.bowler=re(inn.bowler);
+   for(const e of inn.events){
+    if(bats){if(e.strikerId)e.strikerId=re(e.strikerId);if(e.nonStrikerId)e.nonStrikerId=re(e.nonStrikerId);if(e.type==='set_batter')e.playerId=re(e.playerId);if(e.wicket?.playerId)e.wicket.playerId=re(e.wicket.playerId)}
+    if(bowls){if(e.bowlerId)e.bowlerId=re(e.bowlerId);if(e.type==='set_bowler')e.playerId=re(e.playerId);if(e.wicket){if(e.wicket.fielderId)e.wicket.fielderId=re(e.wicket.fielderId);if(e.wicket.assistId)e.wicket.assistId=re(e.wicket.assistId)}}
+   }}
+  created.push({teamId:t.id,playerId:np.id});
+ }
+ return created;
+}
 /* Update any combination of optional profile fields on an existing player.
    name      — display/scoring name (deduplicated like always)
    legalName — full legal name (printed on scoresheets, certificates)
@@ -13,6 +46,7 @@ export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!
                'Left-arm fast'|'Left-arm medium'|'Left-arm orthodox'|'Left-arm wrist-spin'|'N/A'
    nickName  — optional alias; stored blank when it matches the scoring name
    designation — 'Captain'|'Vice-Captain'|'Wicket-keeper'|'' (team role, not playing position)
+   email     — optional login e-mail; links this player to a user account (private, never published)
    photo     — compressed data-URL of the player picture */
 /* Only raster formats are accepted — SVG is blocked because an <img> loaded
    from a data:image/svg+xml URL can reference external resources in some engines,
@@ -21,7 +55,8 @@ export function player(db,name){let n=(name||'').trim().replace(/\s+/g,' ');if(!
 const imageData=s=>{const v=String(s||'');return /^data:image\/(jpeg|jpg|png|gif|webp|bmp|avif|heif|heic);base64,/.test(v)?v:''};
 export function updatePlayer(db,id,fields){
  const p=db.players.find(x=>x.id===id);if(!p)throw Error('Player not found');
- if(fields.name!==undefined){const n=(fields.name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');if(db.players.some(x=>x.id!==id&&normalized(x.name)===normalized(n)))throw Error('Another player already has that name');p.name=n}
+ if(fields.name!==undefined){const n=(fields.name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');const mates=new Set(teamsOf(db,id).flatMap(t=>t.roster));if(db.players.some(x=>x.id!==id&&mates.has(x.id)&&normalized(x.name)===normalized(n)))throw Error('Someone in the same team already has that name — add a surname or initial');p.name=n}
+ if(fields.email!==undefined){const e=cleanEmail(fields.email);if(e){const o=db.players.find(x=>x.id!==id&&(x.email||'')===e);if(o)throw Error(`That e-mail is already linked to ${o.name}`)}p.email=e}
  const safe=s=>String(s||'').trim().slice(0,120);
  if(fields.legalName!==undefined)p.legalName=safe(fields.legalName);
  if(fields.role!==undefined)p.role=safe(fields.role);
@@ -32,7 +67,7 @@ export function updatePlayer(db,id,fields){
  if(fields.photo!==undefined)p.photo=imageData(fields.photo);
  return p;
 }
-export function team(db,name,roster=[]){let n=String(name||'').trim();if(!n)throw Error('Team name required');if(db.teams.some(t=>normalized(t.name)===normalized(n)))throw Error('Team already exists');let t={id:uid(),name:n,roster:[...new Set(roster.map(x=>player(db,x)))]};db.teams.push(t);return t}
+export function team(db,name,roster=[]){let n=String(name||'').trim();if(!n)throw Error('Team name required');if(db.teams.some(t=>normalized(t.name)===normalized(n)))throw Error('Team already exists');let t={id:uid(),name:n,roster:[]};db.teams.push(t);try{t.roster=[...new Set(roster.map(x=>player(db,x,t.id)))]}catch(e){db.teams.pop();throw e}return t}
 export function updateTeam(db,id,fields){
  const t=db.teams.find(x=>x.id===id);if(!t)throw Error('Team not found');
  if(fields.name!==undefined){const n=String(fields.name||'').trim();if(!n)throw Error('Team name required');if(db.teams.some(x=>x.id!==id&&normalized(x.name)===normalized(n)))throw Error('Team already exists');t.name=n}
