@@ -20,7 +20,7 @@ import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revoke
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
 const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
 const UM={sheet:null};
-import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
+import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
 /* ---------- theme ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
@@ -45,6 +45,7 @@ function canAccessPage(page){
  if(!cloudReady())return true;
  // A user may hold several roles; access = union of what each role allows.
  const rs=myRoles();
+ if(!rs.length)return page==='me'; // fail closed: an account with no role sees only its own account page
  if(page==='settings') return rs.some(r=>['admin','super_admin'].includes(r));
  if(page==='score') return rs.some(r=>['admin','super_admin','scorer','team_admin'].includes(r));
  if(page==='tournaments') return rs.some(r=>['admin','super_admin'].includes(r));
@@ -104,11 +105,12 @@ function transition(fn,r){
 
 export function render(){
  const r=route();
- if(r.mode==='scorer'&&!isScorer()){S.next=location.hash;location.replace('#/login');return}
- // Signed in but no league role (roles confirmed by the server) → only the account page; nothing else in the studio.
- if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&G._rolesLoaded&&!myRoles().length&&r.page!=='me'){location.replace('#/me');return}
+ if(r.mode==='scorer'&&!isSignedIn()){S.next=location.hash;location.replace('#/login');return}
+ // Signed in but NO league role → only the account page; nothing else in the studio. Fails CLOSED: it does not wait for the
+ // role lookup, so an account is never shown studio screens (or labelled 'Scorer') just because it is signed in.
+ if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&!myRoles().length&&r.page!=='me'){location.replace('#/me');return}
  if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&myRoles().length&&!canAccessPage(r.page)){notice('Your account does not have access to that page','bad');location.replace('#/home');return}
- if(r.mode==='gate'&&isScorer()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
+ if(r.mode==='gate'&&isSignedIn()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
 }function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
@@ -119,6 +121,7 @@ export function render(){
  if(r.mode==='scorer'){
   const navEl=document.getElementById('nav');
   if(navEl){
+   const gl=document.getElementById('golive');if(gl)gl.style.display=(!cloudReady()||isScorerRole())?'':'none';
    const items=navItems();
    navEl.querySelectorAll('[data-nav]').forEach(a=>{
     const pg=a.dataset.nav;
@@ -145,7 +148,7 @@ export function render(){
  document.title=r.mode==='broadcast'?`Live · local`:r.mode==='register'?`Register team · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
- const c=$('#connection');if(c){c.textContent=navigator.onLine?(isScorer()?`Scorer · ${who()||'online'}`:'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
+ const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
  if(r.mode==='viewer'||r.mode==='broadcast'){
   VW.initRolls(view);VW.mountCarousel();badge();
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
@@ -202,13 +205,13 @@ async function pushNow(){
  try{await publish(m,S.db,project);setSync('live');if(m.status==='completed'){setBc('');setTimeout(()=>setSync('off'),2500)}}
  catch(err){setSync('error',err.message);notice('Live sync failed: '+err.message,'bad')}
 }
-function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
+function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
 hooks.persist.push(scheduleBroadcast);
 // Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
-hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
+hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
  leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(route().page==='settings')render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(route().page==='settings')render()}),1200)});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
@@ -776,6 +779,7 @@ const A={
  async golive(){
   if(!cloudReady())return notice('Connect Supabase in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
+  if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');
   if(bcId===c.m.id){if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
    clearTimeout(bcTimer);try{await unpublish(c.m.id)}catch(err){return notice('Could not remove it: '+err.message,'bad')}setBc('');setSync('off');return notice('Broadcast stopped')}

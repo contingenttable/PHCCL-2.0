@@ -210,7 +210,7 @@ export function settings(){
      If you clear your browser data you will lose everything — export a backup first.</small>
     <ol class="setup-steps">
      <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
-     <li>Run <code>002_live_publish.sql</code>, <code>003_admin_roles.sql</code>, <code>004_league_sync.sql</code> in that order</li>
+     <li>Run <code>001_complete.sql</code> → <code>006_security_hardening.sql</code> in order, then <code>diagnostics.sql</code></li>
      <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
      <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
      <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
@@ -280,7 +280,7 @@ export function settings(){
   </form>
   <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
   <p class="mini mt">Required SQL migrations (run once in Supabase → SQL Editor):<br>
-   <code>002_live_publish.sql</code> → <code>003_admin_roles.sql</code> → <code>004_league_sync.sql</code></p>
+   <code>001_complete.sql</code> → … → <code>006_security_hardening.sql</code></p>
  </section>
  </div><p class="mini c mt">local · rev 8 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }

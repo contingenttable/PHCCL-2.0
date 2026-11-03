@@ -4,6 +4,16 @@
 
 create extension if not exists pgcrypto;
 
+-- SAFETY: 001 is the FIRST migration only. After 002 the roles table is multi-role and 002..006 replace many functions;
+-- running 001 again would downgrade them (and break multi-role accounts). Stop instead of silently doing that.
+do $$
+begin
+  if to_regclass('public.phccl_roles') is not null
+     and exists(select 1 from pg_constraint where conrelid=to_regclass('public.phccl_roles') and contype='p' and array_length(conkey,1)>1) then
+    raise exception '001 must not be re-run on a database that already has 002+. Run only the migrations you have not run yet.';
+  end if;
+end $$;
+
 -- ═══════════════════════════════════════════════════════════════════
 -- 1. USER ROLES (Login system)
 -- ═══════════════════════════════════════════════════════════════════
@@ -276,10 +286,15 @@ create policy "admin moderates scores" on public.phccl_public_scores
 -- 5. DEFAULT SUPER ADMIN (vikash)
 -- ═══════════════════════════════════════════════════════════════════
 do $$
-declare uid uuid; em text:='vikash@phccl.example'; pw text:='Vikash@9';
+declare uid uuid; em text:='vikash@phccl.example';
+  -- !!! EDIT THIS before running: choose your own strong password (12+ characters). Never commit it or paste it into chat/README.
+  pw text:='CHANGE-ME-BEFORE-RUNNING';
 begin
   select id into uid from auth.users where email=em;
   if uid is null then
+    if pw='CHANGE-ME-BEFORE-RUNNING' or length(pw)<12 then
+      raise exception 'Edit section 5 first: set pw to your own strong password (12+ characters), then run again.';
+    end if;
     uid:=gen_random_uuid();
     insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,
                            raw_app_meta_data,raw_user_meta_data,created_at,updated_at,
