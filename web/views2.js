@@ -5,7 +5,7 @@ import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,ou
 import {spark,ring} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
-import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin} from './cloud.js';
+import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 
 /* ---------- TEAMS ---------- */
@@ -245,7 +245,7 @@ export function settings(){
   <div class="row" style="flex-wrap:wrap">
    <button class="btn primary" data-act="addscorer">${icon('plus')}Approve scorer</button>
    <button class="btn" data-act="listscorers">${icon('users')}View scorers</button>
-   <button class="btn" data-act="viewregs">${icon('check')}Team registrations</button>
+   <button class="btn${S.pendingRegs?' primary':''}" data-act="viewregs">${icon('check')}Team registrations${S.pendingRegs?` (${S.pendingRegs} pending)`:''}</button>
    <button class="btn" data-act="assignscorer">${icon('link')}Assign scorer to team</button>
    <button class="btn" data-act="linkplayer">${icon('users')}Link player account</button>
   </div>
@@ -277,4 +277,18 @@ export function settings(){
    <code>002_live_publish.sql</code> → <code>003_admin_roles.sql</code> → <code>004_league_sync.sql</code></p>
  </section>
  </div><p class="mini c mt">local · rev 8 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
+}
+
+/* ---------- MY ACCOUNT: every role the signed-in account holds, linked player/team ---------- */
+export function me(){
+ const rs=myRoles(),info={super_admin:['Super Admin','Full control: all users, roles, registrations, settings'],admin:['Admin','Approve teams and scorers, manage the league'],team_admin:['Team Admin','Manage your own team and squad'],scorer:['Scorer','Score matches and go live'],player:['Player','Your own stats and fixtures']};
+ const p=S.profile,pl=p&&S.db.players.find(x=>x.name.trim().toLowerCase()===String(p.player_name).trim().toLowerCase());
+ const mine=(S.db.teams||[]).filter(t=>(S.myTeamIds||[]).includes(t.cloudId||t.id));
+ return head('My account',{eyebrow:loginUser()||'Account'})
+ +`<section class="card pad"><h3>Roles</h3><p class="muted">One account can hold several roles at once. You can use everything each role allows.</p><div class="chips">${rs.length?rs.map(r=>`<span class="chip ok" title="${esc(info[r]?.[1]||'')}">${esc(info[r]?.[0]||r)}</span>`).join(''):'<span class="chip bad">No role yet — ask an admin</span>'}</div>
+  <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
+ +(p?`<section class="card pad"><h3>Linked player</h3><p>${pl?`<a href="#/player/${esc(pl.id)}"><b>${esc(p.player_name)}</b></a>`:`<b>${esc(p.player_name)}</b> <small class="muted">(no scorecard data on this device yet)</small>`}${p.team_name?` · ${esc(p.team_name)}`:''}</p></section>`
+  :hasRole('player')?`<section class="card pad"><h3>Linked player</h3><p class="muted">An admin has not linked your account to a squad player yet.</p></section>`:'')
+ +(mine.length?`<section class="card pad"><h3>My teams</h3><div class="grid3">${mine.map(t=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players</small></div></div></a>`).join('')}</div></section>`:'')
+ +`<section class="card pad"><div class="row"><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a><button class="btn" data-act="signout">${icon('logout')}Sign out</button></div></section>`;
 }
