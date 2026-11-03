@@ -168,6 +168,8 @@ async function hydrateLeague({announce=false}={}){
  try{
   await ensureAuthUser();
   S.league={state:'syncing',at:Date.now(),err:''};
+  // Load and cache role for UI display
+  const role=await loadRole();G._cachedRole=role;
   // Fetch assigned team ids in parallel with the league pull
   const [remote,teamRows]=await Promise.all([pullLeague(),myTeams().catch(()=>[])]);
   S.myTeamIds=(Array.isArray(teamRows)?teamRows:[]).map(r=>String(r.team_id||r)).filter(Boolean);
@@ -581,10 +583,18 @@ const A={
      }
     }
    }
-   // 4. Save and sync — this pushes the new team to phccl_league_state
-   save();
-   notice(`Team "${v.teamname}" added · scorer account granted to ${v.email}`,'ok');
+   // 4. Save locally then immediately force-push to Supabase so team is visible everywhere
+   persist();
+   notice(`Team "${v.teamname}" added — syncing to cloud…`);
    FX.burst();
+   // Push league now (not debounced) so the team shows immediately on other devices
+   if(cloudReady()&&loggedIn()){
+    pushLeague(S.db)
+     .then(()=>notice(`Team "${v.teamname}" is now live in the league`,'ok'))
+     .catch(err=>notice('Saved locally — cloud sync: '+err.message,'bad'));
+   } else {
+    notice(`Team "${v.teamname}" added to league`,'ok');
+   }
    A.viewregs();
   }catch(err){notice(err.message,'bad')}
  },
@@ -662,7 +672,15 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
    const btn=e.submitter;if(btn){const r=btn.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};btn.disabled=true}
    try{const label=await gateSubmit(kind,d);
     if(!label){notice('Code sent — check your email','ok');render();return}
-    notice('Welcome, scorer','ok');FX.burst({big:true});const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home';hydrateLeague({announce:true})}
+    // Load role then route based on it
+    const role=await loadRole();G._cachedRole=role;
+    const roleLabels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
+    notice(`Welcome${roleLabels[role]?' · '+roleLabels[role]:''}` ,'ok');FX.burst({big:true});
+    const n=S.next;S.next='';
+    // Route by role: player/team_admin go to viewer, others go to studio
+    const dest=n&&!/^#\/(login|studio)/.test(n)?n
+      :(role==='player'||role==='team_admin')?'#/v/live':'#/home';
+    location.hash=dest;hydrateLeague({announce:true})}
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
 async function restore(input){const f=input.files?.[0];if(!f)return;if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';

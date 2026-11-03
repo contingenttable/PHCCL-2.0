@@ -1,18 +1,18 @@
-/* Scorer gate — ultra-premium role-aware sign-in.
-   Five role portals:
-     super_admin  → #/login/superadmin
-     admin        → #/login (default, or #/login/admin)
-     team_admin   → #/login/team
-     scorer       → #/login/scorer
-     player       → #/login/player
-   Device PIN fallback when Supabase is not configured (locks studio on this device only). */
+/* gate.js — Unified sign-in & registration.
+   Single clean form — no role tabs. Email OTP works free on Supabase.
+   After sign-in the app reads the role from Supabase and routes to the
+   right dashboard automatically.
+   Device PIN fallback when Supabase is not configured.                       */
 import {esc,icon} from './util.js';
-import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,logout as cloudLogout,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,myProfile} from './cloud.js';
+import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,logout as cloudLogout,
+        isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,myProfile,loadRole} from './cloud.js';
 
-const PIN='phccl-device-pin',OPEN='phccl-studio-open';
-export const G={tab:'pw',sentTo:'',pin:'',portal:'admin'};
+/* ── State ── */
+const PIN='phccl-device-pin', OPEN='phccl-studio-open';
+export const G={tab:'code',sentTo:'',pin:'',_cachedRole:''};
 const ss=()=>{try{return sessionStorage}catch{return null}};
 
+/* ── PIN helpers (unchanged) ── */
 const DEFAULT_PIN='7258';
 const rec=()=>{try{return JSON.parse(localStorage.getItem(PIN)||'null')}catch{return null}};
 export const pinSet=()=>!!rec();
@@ -21,28 +21,17 @@ export const pinLen=()=>rec()?.n||DEFAULT_PIN.length;
 export const unlocked=()=>ss()?.getItem(OPEN)==='1';
 export const isScorer=()=>cloudReady()?loggedIn():unlocked();
 export const who=()=>{
- if(!loggedIn())return unlocked()?'This device':'';
- const r=G._cachedRole||'';
- const labels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
- return labels[r]?`${loginUser()} · ${labels[r]}`:loginUser();
+  if(!loggedIn()) return unlocked()?'This device':'';
+  const labels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
+  const r=G._cachedRole||'';
+  return labels[r]?`${loginUser()} · ${labels[r]}`:loginUser();
 };
 export function lock(){ss()?.removeItem(OPEN);cloudLogout();G._cachedRole='';}
 
-/* Role portal detection from hash */
-export function portalFromHash(hash=''){
- const p=(hash.replace(/^#\//,'')||'').split('/');
- if(p[0]==='login'){
-  const sub=p[1]||'';
-  if(sub==='superadmin')return 'super_admin';
-  if(sub==='team')return 'team_admin';
-  if(sub==='scorer')return 'scorer';
-  if(sub==='player')return 'player';
-  return 'admin';
- }
- return 'admin';
-}
+/* Keep portalFromHash so app.js router still works — now just a no-op alias */
+export const portalFromHash=()=>'admin';
 
-/* ── PBKDF2 + PIN logic (unchanged from gate.js v8) ── */
+/* ── PBKDF2 (unchanged) ── */
 const b64=u8=>btoa(String.fromCharCode(...u8)),unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const K256=Uint32Array.from('428a2f98 71374491 b5c0fbcf e9b5dba5 3956c25b 59f111f1 923f82a4 ab1c5ed5 d807aa98 12835b01 243185be 550c7dc3 72be5d74 80deb1fe 9bdc06a7 c19bf174 e49b69c1 efbe4786 0fc19dc6 240ca1cc 2de92c6f 4a7484aa 5cb0a9dc 76f988da 983e5152 a831c66d b00327c8 bf597fc7 c6e00bf3 d5a79147 06ca6351 14292967 27b70a85 2e1b2138 4d2c6dfc 53380d13 650a7354 766a0abb 81c2c92e 92722c85 a2bfe8a1 a81a664b c24b8b70 c76c51a3 d192e819 d6990624 f40e3585 106aa070 19a4c116 1e376c08 2748774c 34b0bcb5 391c0cb3 4ed8aa4a 5b9cca4f 682e6ff3 748f82ee 78a5636f 84c87814 8cc70208 90befffa a4506ceb bef9a3f7 c67178f2'.split(' ').map(h=>parseInt(h,16)));
 const IV256=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19],W256=new Uint32Array(64);
@@ -60,130 +49,103 @@ export async function changePin(cur,next,again){guard();let r=rec();if(!r){r=awa
 
 /* ── Form dispatcher ── */
 export async function submit(kind,d){
- const email=String(d.email||'').trim(),remember=!!d.remember;
- if(kind==='signin'){if(!email||!d.password)throw Error('Enter username and password');return login(email,String(d.password),remember)}
- if(kind==='sendcode'){if(!/^\S+@\S+\.\S+$/.test(email))throw Error('Enter a valid email');await sendCode(email);G.sentTo=email;return ''}
- if(kind==='verify'){if(!/^\d{6,10}$/.test(String(d.code||'').trim()))throw Error('Enter the code from your email');return verifyCode(G.sentTo,String(d.code),remember)}
- if(kind==='pin')return checkPin(d.pin);
- throw Error('Unknown form');
+  const email=String(d.email||'').trim(),remember=!!d.remember;
+  if(kind==='signin'){if(!email||!d.password)throw Error('Enter email and password');return login(email,String(d.password),remember)}
+  if(kind==='sendcode'){if(!/^\S+@\S+\.\S+$/.test(email))throw Error('Enter a valid email address');await sendCode(email);G.sentTo=email;return ''}
+  if(kind==='verify'){if(!/^\d{6,10}$/.test(String(d.code||'').trim()))throw Error('Enter the 6-digit code from your email');return verifyCode(G.sentTo,String(d.code),remember)}
+  if(kind==='pin')return checkPin(d.pin);
+  throw Error('Unknown form');
 }
 
-/* ── Portal config: colours, labels, icons ── */
-const PORTALS={
- super_admin:{
-  label:'Super Admin',
-  eyebrow:'League Command Centre',
-  sub:'Full system access — manage all admins, leagues and roles.',
-  accent:'#ff9f43',        // warm gold-orange
-  glow:'rgba(255,159,67,.28)',
-  border:'rgba(255,159,67,.55)',
-  icon:/* crown SVG */ `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
- },
- admin:{
-  label:'Admin',
-  eyebrow:'Scorer Studio',
-  sub:'Manage your league, score matches and go live.',
-  accent:'#c8f169',        // lime accent (existing)
-  glow:'rgba(200,241,105,.22)',
-  border:'rgba(200,241,105,.45)',
-  icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
- },
- scorer:{
-  label:'Scorer',
-  eyebrow:'Live Scoring',
-  sub:'Score every ball, go live and publish to all viewers.',
-  accent:'#34e5a0',        // teal
-  glow:'rgba(52,229,160,.22)',
-  border:'rgba(52,229,160,.4)',
-  icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>`,
- },
- team_admin:{
-  label:'Team Admin',
-  eyebrow:'Team Management',
-  sub:'Manage your squad, view fixtures and track your team\'s stats.',
-  accent:'#4d7cff',        // sapphire blue
-  glow:'rgba(77,124,255,.24)',
-  border:'rgba(77,124,255,.45)',
-  icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
- },
- player:{
-  label:'Player',
-  eyebrow:'Player Portal',
-  sub:'Your personal stats, match history and upcoming fixtures.',
-  accent:'#a77bff',        // purple
-  glow:'rgba(167,123,255,.24)',
-  border:'rgba(167,123,255,.45)',
-  icon:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M20 21a8 8 0 1 0-16 0"/></svg>`,
- },
-};
+/* ── Role badge helper ── */
+export function roleBadge(role){
+  const map={
+    super_admin:{label:'Super Admin',color:'#ff9f43'},
+    admin:      {label:'Admin',      color:'#c8f169'},
+    scorer:     {label:'Scorer',     color:'#34e5a0'},
+    team_admin: {label:'Team Admin', color:'#4d7cff'},
+    player:     {label:'Player',     color:'#a77bff'},
+  };
+  const m=map[role];
+  if(!m)return '';
+  return `<span class="gate-role-chip" style="--rc:${m.color}">${esc(m.label)}</span>`;
+}
 
-/* ── Rendered gate view ── */
+/* ── The single unified gate view ── */
 export function gateView(){
- const cloud=cloudReady();
- const portal=G.portal||'admin';
- const p=PORTALS[portal]||PORTALS.admin;
- const field=(id,label,attrs='')=>`<label for="${id}">${esc(label)}</label><input id="${id}" ${attrs}>`;
- const rem=`<label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>`;
+  const cloud=cloudReady();
+  const field=(id,label,attrs='',hint='')=>
+    `<label for="${id}">${esc(label)}${hint?`<span class="gate-field-hint">${esc(hint)}</span>`:''}</label><input id="${id}" ${attrs}>`;
 
- /* Build portal switcher tabs */
- const allPortals=[
-  ['admin','Admin','#/login/admin'],
-  ['scorer','Scorer','#/login/scorer'],
-  ['team_admin','Team','#/login/team'],
-  ['player','Player','#/login/player'],
-  ['super_admin','Super Admin','#/login/superadmin'],
- ];
- const portalTabs=`<div class="gate-portal-tabs" role="tablist" aria-label="Sign in as">
-  ${allPortals.map(([key,label,href])=>`<a role="tab" aria-selected="${portal===key}" class="gpt${portal===key?' on':''}" href="${href}" data-portal="${key}" style="--pc:${PORTALS[key].accent}">${esc(label)}</a>`).join('')}
- </div>`;
-
- /* Build the sign-in form body */
- let body;
- if(!cloud){
-  /* PIN fallback — only available for scorer/admin portals */
-  if(portal==='player'||portal==='team_admin'){
-   body=`<div class="gate-offline-note">${icon('info')}<p>Connect Supabase to sign in as ${esc(p.label)}. <a href="#/settings">Settings →</a></p></div>`;
-  } else {
-   const n=pinLen(),keys=[1,2,3,4,5,6,7,8,9].map(k=>`<button type="button" class="pk" data-act="pinkey" data-v="${k}" aria-label="${k}">${k}</button>`).join('');
-   body=`<div class="pinpad" data-n="${n}" role="group" aria-label="Enter PIN"><div class="pin-dots" id="pinDots" aria-live="polite">${Array.from({length:n},()=>'<i></i>').join('')}</div>
-   <div class="pk-grid">${keys}<button type="button" class="pk fn" data-act="pinclear" aria-label="Clear">C</button><button type="button" class="pk" data-act="pinkey" data-v="0" aria-label="0">0</button><button type="button" class="pk fn" data-act="pinback" aria-label="Delete">${icon('back')}</button></div>
-   <button type="button" class="btn primary lg pin-go" data-act="pingo">${icon('lock')} Unlock studio</button></div>`;
+  /* ── PIN fallback (no Supabase) ── */
+  if(!cloud){
+    const n=pinLen(),keys=[1,2,3,4,5,6,7,8,9].map(k=>`<button type="button" class="pk" data-act="pinkey" data-v="${k}" aria-label="${k}">${k}</button>`).join('');
+    const pinBody=`<div class="pinpad" data-n="${n}" role="group" aria-label="Enter PIN">
+      <div class="pin-dots" id="pinDots" aria-live="polite">${Array.from({length:n},()=>'<i></i>').join('')}</div>
+      <div class="pk-grid">${keys}<button type="button" class="pk fn" data-act="pinclear" aria-label="Clear">C</button><button type="button" class="pk" data-act="pinkey" data-v="0" aria-label="0">0</button><button type="button" class="pk fn" data-act="pinback" aria-label="Delete">${icon('back')}</button></div>
+      <button type="button" class="btn primary lg pin-go" data-act="pingo">${icon('lock')} Unlock</button>
+    </div>`;
+    return _gateShell({
+      tag:'PIN', tagColor:'var(--warn)',
+      title:'Enter your PIN',
+      sub:'This PIN unlocks the scorer studio on this device.',
+      body:pinBody,
+      note:'Connect Supabase in Settings to unlock cloud sign-in for all roles.',
+    });
   }
- } else if(portal==='player'){
-  /* Players always use email code — no password */
-  body=G.sentTo
-   ?`<form class="form" data-form="verify" autocomplete="off"><p class="muted">We sent a code to <b>${esc(G.sentTo)}</b>.</p>${field('g-code','Code','name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required')}${rem}<button class="btn primary lg" type="submit" style="--acc-top:${esc(p.accent)};--acc-bot:${esc(p.accent)};--acc-edge:${esc(p.accent)}">Verify &amp; enter</button><button class="btn" type="button" data-act="gatetab" data-v="code-reset">Use a different email</button></form>`
-   :`<form class="form" data-form="sendcode">${field('g-em2','Your player email','name="email" type="email" autocomplete="username" required')} <button class="btn primary lg" type="submit">Email me a code</button></form>`;
- } else {
-  const tabsRow=`<div class="seg gate-tabs" role="tablist"><button type="button" role="tab" class="${G.tab==='pw'?'on':''}" data-act="gatetab" data-v="pw">Password</button><button type="button" role="tab" class="${G.tab==='code'?'on':''}" data-act="gatetab" data-v="code">Email code</button></div>`;
-  body=tabsRow+(G.tab==='pw'
-   ?`<form class="form" data-form="signin" autocomplete="on">${field('g-em','Username or email','name="email" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required')}${field('g-pw','Password','name="password" type="password" autocomplete="current-password" required')}${rem}<button class="btn primary lg" type="submit">${icon('lock')} Sign in</button></form>`
-   :G.sentTo
-    ?`<form class="form" data-form="verify" autocomplete="off"><p class="muted">Code sent to <b>${esc(G.sentTo)}</b>.</p>${field('g-code','Code','name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required')}${rem}<button class="btn primary lg" type="submit">Verify &amp; enter</button><button class="btn" type="button" data-act="gatetab" data-v="code-reset">Use a different email</button></form>`
-    :`<form class="form" data-form="sendcode">${field('g-em2','Email','name="email" type="email" autocomplete="username" required')}<button class="btn primary lg" type="submit">Email me a code</button></form>`);
- }
 
- const note={
-  super_admin:'Super Admin accounts are created by upgrading an existing admin in Settings.',
-  admin:'Admin accounts are created in the Supabase dashboard. Contact your super admin.',
-  scorer:'Scorer accounts are approved by the league admin.',
-  team_admin:'Team admin accounts are created when your registration is approved.',
-  player:'Player accounts are linked by your team admin.',
- }[portal];
+  /* ── Email OTP (main flow) ── */
+  if(G.tab==='code'||G.tab==='code-reset'||!G.tab){
+    /* Step 1: enter email */
+    if(!G.sentTo){
+      const body=`<form class="form gate-form" data-form="sendcode" autocomplete="on">
+        <p class="gate-method-hint">${icon('mail','gate-method-ic')} We'll email you a one-time code. No password needed.</p>
+        ${field('g-em','Email address','name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" required placeholder="you@example.com"')}
+        <button class="btn primary lg gate-signin-btn" type="submit">${icon('mail')} Send sign-in code</button>
+        <div class="gate-divider"><span>or use password</span></div>
+        <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="pw">Sign in with password</button>
+        <div class="gate-reg-hint">New here? <a href="#/v/register">Register your team →</a></div>
+      </form>`;
+      return _gateShell({title:'Sign in',sub:'One link, all your roles — scorer, team admin, player and more.',body});
+    }
+    /* Step 2: enter code */
+    const body=`<form class="form gate-form" data-form="verify" autocomplete="off">
+      <div class="gate-sent-to">${icon('mail','gate-method-ic')}<span>Code sent to <b>${esc(G.sentTo)}</b></span></div>
+      <p class="muted" style="font-size:13px;margin:0 0 16px">Check your inbox (and spam folder). The code expires in 10 minutes.</p>
+      ${field('g-code','Enter 6-digit code','name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456" autofocus')}
+      <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
+      <button class="btn primary lg gate-signin-btn" type="submit">${icon('check')} Verify &amp; sign in</button>
+      <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="code-reset">Use a different email</button>
+    </form>`;
+    return _gateShell({title:'Check your email',sub:`We sent a 6-digit code to ${G.sentTo}`,body});
+  }
 
- return `<section class="gate gate-v2">
-  <div class="gate-card gate-card-v2 vcard" data-enter data-portal="${esc(portal)}"
-    style="--portal-accent:${esc(p.accent)};--portal-glow:${esc(p.glow)};--portal-border:${esc(p.border)}">
-   <!-- Animated border glow using portal accent -->
-   <div class="gate-portal-icon" aria-hidden="true">${p.icon}</div>
-   <span class="eyebrow gate-eyebrow">${esc(p.eyebrow)}</span>
-   <h1 class="gate-title">Sign in as<br><span class="gate-role-name" style="color:${esc(p.accent)}">${esc(p.label)}</span></h1>
-   <p class="muted gate-sub">${esc(p.sub)}</p>
-   ${portalTabs}
-   ${body}
-   <p class="mini gate-note">${esc(note)}</p>
-   <a class="gate-back" href="#/v/live">${icon('back')} Back to live scores</a>
-  </div>
- </section>`;
+  /* ── Password flow (shown when user taps "Sign in with password") ── */
+  const body=`<form class="form gate-form" data-form="signin" autocomplete="on">
+    ${field('g-em','Email or username','name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="you@example.com"')}
+    ${field('g-pw','Password','name="password" type="password" autocomplete="current-password" required')}
+    <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
+    <button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Sign in</button>
+    <div class="gate-divider"><span>or use email code</span></div>
+    <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="code">Send me a code instead</button>
+    <div class="gate-reg-hint">New here? <a href="#/v/register">Register your team →</a></div>
+  </form>`;
+  return _gateShell({title:'Sign in',sub:'Access your scorer, team admin or player dashboard.',body});
 }
 
+/* ── Shell wrapper — the glassmorphic card container ── */
+function _gateShell({title,sub,body,note='',tag='',tagColor='var(--acc)'}){
+  return `<section class="gate gate-v2">
+  <div class="gate-card gate-card-v2 vcard" data-enter>
+    <div class="gate-ball-icon" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><use href="#tball"/></svg>
+    </div>
+    ${tag?`<span class="gate-tag" style="--tc:${tag==='PIN'?'var(--warn)':'var(--acc)'}">${esc(tag)}</span>`:''}
+    <h1 class="gate-title">${esc(title)}</h1>
+    <p class="muted gate-sub">${esc(sub)}</p>
+    ${body}
+    ${note?`<p class="mini gate-note" style="margin-top:16px">${esc(note)}</p>`:''}
+    <a class="gate-back" href="#/v/live">${icon('back')} Back to live scores</a>
+  </div>
+</section>`;
+}
