@@ -1,7 +1,7 @@
 // local public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
 import {buildSnapshot} from './snapshot.js';
 
-/* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/003_admin_roles.sql.
+/* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/001_complete.sql (section 5).
    Passwords are NEVER stored in this code — change them in the Supabase dashboard (Authentication → Users). */
 export const userDomain=()=>String((globalThis.PHCCL_PUBLIC_CLOUD||{}).userDomain||'phccl.example').replace(/^@/,'');
 export const toEmail=v=>{v=String(v||'').trim().toLowerCase();return v.includes('@')?v:`${v}@${userDomain()}`};
@@ -77,6 +77,7 @@ export async function publish(m,db,project){
  if(!m)throw Error('Match required');
  if(!/^[0-9a-f-]{36}$/i.test(m.id))throw Error('Match identifier incompatible with online publishing');
  if(!await ensureAuthUser())throw Error('Scorer sign-in required');
+ if(!isScorerRole())throw Error('Your account is not a scorer — ask an admin to grant the Scorer role');
  // Only the public snapshot is uploaded: no internal ids, tokens or audit data.
  return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
   body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}});
@@ -85,14 +86,14 @@ export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_sn
 export const unpublish=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
 /* Hard-delete a published score row from Supabase so it never reappears.
    Falls back to unpublish() if the scorer doesn't have DELETE permission yet
-   (i.e. migration 005 hasn't been run). */
+   (i.e. migrations 001–006 haven't all been run). */
 export async function deletePublished(id){
  if(!cloudReady()||!loggedIn())return;
- if(!await ensureAuthUser())return;
+ if(!await ensureAuthUser()||!isScorerRole())return;
  try{
   await api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',authenticated:true,headers:{Prefer:'return=minimal'}});
  }catch(err){
-  // 403 / permission denied → migration 005 not applied yet; fall back to soft-delete
+  // 403 / permission denied → a delete policy is missing; fall back to soft-delete
   const msg=String(err?.message||'');
   if(/42501|permission denied|not allowed|403/i.test(msg)){
    await unpublish(id);
@@ -133,7 +134,7 @@ export function buildScheduleSnapshot(db){
 
 export async function publishSchedule(db){
  if(!cloudReady()||!loggedIn())return;
- const uid=await ensureAuthUser();if(!uid)return;
+ const uid=await ensureAuthUser();if(!uid||!isScorerRole())return;
  const snap=buildScheduleSnapshot(db);
  return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,
   headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
@@ -144,12 +145,12 @@ export async function publishSchedule(db){
 const hint404=err=>{
  const m=String(err?.message||err||'');
  if(/schema cache|does not exist|Could not find the table|PGRST205|404/i.test(m))
-  return Error('League table missing — run supabase/migrations/004_league_sync.sql in the SQL Editor');
+  return Error('League table missing — run supabase/migrations/001_complete.sql (then 002–006) in the SQL Editor');
  return err instanceof Error?err:Error(m);
 };
 export async function pullLeague(){
  if(!cloudReady()||!loggedIn())return null;
- const uid=await ensureAuthUser();if(!uid)return null;
+ const uid=await ensureAuthUser();if(!uid||!isScorerRole())return null;
  try{
   const rows=await api(`/rest/v1/phccl_league_state?select=payload,updated_at&user_id=eq.${encodeURIComponent(uid)}`,{authenticated:true});
   const row=Array.isArray(rows)?rows[0]:null;
@@ -159,7 +160,7 @@ export async function pullLeague(){
 }
 export async function pushLeague(db){
  if(!cloudReady()||!loggedIn())return {skipped:true};
- const uid=await ensureAuthUser();if(!uid)return {skipped:true};
+ const uid=await ensureAuthUser();if(!uid||!isScorerRole())return {skipped:true};
  const updated_at=db.updatedAt||new Date().toISOString();
  // Pre-flight size check: Supabase enforces < 2 MB on the payload column.
  // Warn early with a clear message rather than a cryptic constraint violation.

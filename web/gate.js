@@ -5,7 +5,7 @@
    Device PIN fallback when Supabase is not configured.                       */
 import {esc,icon} from './util.js';
 import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,logout as cloudLogout,
-        isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,myProfile,loadRole} from './cloud.js';
+        isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,isScorerRole,myRoles,myProfile,loadRole} from './cloud.js';
 
 /* ── State ── */
 const PIN='phccl-device-pin', OPEN='phccl-studio-open';
@@ -20,11 +20,15 @@ export const pinSet=()=>!!rec();
 export const pinIsDefault=()=>{const r=rec();return !r||!!r.d};
 export const pinLen=()=>rec()?.n||DEFAULT_PIN.length;
 export const unlocked=()=>ss()?.getItem(OPEN)==='1';
-export const isScorer=()=>cloudReady()?loggedIn():unlocked();
+/* "Signed in" is NOT "scorer". Being signed in only gets you into the account shell (#/me); what you may do is decided by the
+   roles the DATABASE reports (phccl_my_roles). isScorer() is true only for a role that may score (scorer / team_admin / admin /
+   super_admin). In PIN mode (no Supabase) the PIN holder is the owner. */
+export const isSignedIn=()=>cloudReady()?loggedIn():unlocked();
+export const isScorer=()=>cloudReady()?(loggedIn()&&isScorerRole()):unlocked();
 export const who=()=>{
   if(!loggedIn()) return unlocked()?'This device':'';
   const labels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
-  const rs=(G._roles&&G._roles.length?G._roles:[G._cachedRole]).filter(r=>labels[r]);
+  const rs=myRoles().filter(r=>labels[r]);
   return rs.length?`${loginUser()} · ${rs.map(r=>labels[r]).join(' + ')}`:loginUser();
 };
 export function lock(){ss()?.removeItem(OPEN);cloudLogout();G._cachedRole='';G._roles=[];}

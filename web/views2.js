@@ -16,7 +16,7 @@ export function teams(){
  const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id);return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?' · <span class="chip ok chip-xs">Your team</span>':''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
  const players=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>{const r=by[p.id],tm=db.teams.find(t=>t.roster.includes(p.id));return `<a class="sq" href="#/player/${esc(p.id)}">${av(p.id,'sm')}<span>${esc(p.name)}<small>${esc(tm?.name||'No team')}</small></span><em>${r?`${r.runs} r · ${r.wickets} w`:'—'}</em></a>`}).join('');
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
-  +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button><button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''))
+  +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
   +`<div class="sect"><h2>Player directory</h2><input class="search" data-input="playerQ" placeholder="Search players" value="${esc(S.ui.playerQ)}" aria-label="Search players" maxlength="60"></div><div class="card flush"><div class="sqgrid">${players||'<p class="muted pad">No players found.</p>'}</div></div>`;
 }
 
@@ -210,7 +210,7 @@ export function settings(){
      If you clear your browser data you will lose everything — export a backup first.</small>
     <ol class="setup-steps">
      <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
-     <li>Run <code>002_live_publish.sql</code>, <code>003_admin_roles.sql</code>, <code>004_league_sync.sql</code> in that order</li>
+     <li>Run <code>001_complete.sql</code> → <code>006_security_hardening.sql</code> in order, then <code>diagnostics.sql</code></li>
      <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
      <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
      <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
@@ -240,7 +240,7 @@ export function settings(){
   <p class="muted">${cloudReady()&&loggedIn()
    ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
    :'Data lives only on this device. Connect Supabase to sync across devices.'}</p>
-  <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button><label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label></div>
+  <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button>${canWipeData()?`<label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label>`:''}</div>
   ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>`:''}
  </section>
  <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
@@ -280,7 +280,7 @@ export function settings(){
   </form>
   <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
   <p class="mini mt">Required SQL migrations (run once in Supabase → SQL Editor):<br>
-   <code>002_live_publish.sql</code> → <code>003_admin_roles.sql</code> → <code>004_league_sync.sql</code></p>
+   <code>001_complete.sql</code> → … → <code>006_security_hardening.sql</code></p>
  </section>
  </div><p class="mini c mt">local · rev 8 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }

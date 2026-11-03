@@ -31,7 +31,7 @@ begin
   for f in select p.oid::regprocedure as sig, p.proname from pg_proc p join pg_namespace n on n.oid=p.pronamespace
            where n.nspname='public' and p.proname like 'phccl\_%' loop
     execute format('revoke execute on function %s from public, anon', f.sig);
-    if f.proname<>'phccl_submit_registration' then
+    if f.proname not in ('phccl_submit_registration','phccl_log','phccl_check_password') then   -- internal helpers stay private
       execute format('grant execute on function %s to authenticated', f.sig);
     end if;
   end loop;

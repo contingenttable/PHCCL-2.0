@@ -14,13 +14,13 @@ import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
-import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData} from './perms.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer} from './perms.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
 const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
 const UM={sheet:null};
-import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
+import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
 /* ---------- theme ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
@@ -45,6 +45,7 @@ function canAccessPage(page){
  if(!cloudReady())return true;
  // A user may hold several roles; access = union of what each role allows.
  const rs=myRoles();
+ if(!rs.length)return page==='me'; // fail closed: an account with no role sees only its own account page
  if(page==='settings') return rs.some(r=>['admin','super_admin'].includes(r));
  if(page==='score') return rs.some(r=>['admin','super_admin','scorer','team_admin'].includes(r));
  if(page==='tournaments') return rs.some(r=>['admin','super_admin'].includes(r));
@@ -104,11 +105,12 @@ function transition(fn,r){
 
 export function render(){
  const r=route();
- if(r.mode==='scorer'&&!isScorer()){S.next=location.hash;location.replace('#/login');return}
- // Signed in but no league role (roles confirmed by the server) → only the account page; nothing else in the studio.
- if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&G._rolesLoaded&&!myRoles().length&&r.page!=='me'){location.replace('#/me');return}
+ if(r.mode==='scorer'&&!isSignedIn()){S.next=location.hash;location.replace('#/login');return}
+ // Signed in but NO league role → only the account page; nothing else in the studio. Fails CLOSED: it does not wait for the
+ // role lookup, so an account is never shown studio screens (or labelled 'Scorer') just because it is signed in.
+ if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&!myRoles().length&&r.page!=='me'){location.replace('#/me');return}
  if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&myRoles().length&&!canAccessPage(r.page)){notice('Your account does not have access to that page','bad');location.replace('#/home');return}
- if(r.mode==='gate'&&isScorer()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
+ if(r.mode==='gate'&&isSignedIn()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
 }function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
@@ -119,6 +121,7 @@ export function render(){
  if(r.mode==='scorer'){
   const navEl=document.getElementById('nav');
   if(navEl){
+   const gl=document.getElementById('golive');if(gl)gl.style.display=(!cloudReady()||isScorerRole())?'':'none';
    const items=navItems();
    navEl.querySelectorAll('[data-nav]').forEach(a=>{
     const pg=a.dataset.nav;
@@ -145,7 +148,7 @@ export function render(){
  document.title=r.mode==='broadcast'?`Live · local`:r.mode==='register'?`Register team · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
- const c=$('#connection');if(c){c.textContent=navigator.onLine?(isScorer()?`Scorer · ${who()||'online'}`:'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
+ const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
  if(r.mode==='viewer'||r.mode==='broadcast'){
   VW.initRolls(view);VW.mountCarousel();badge();
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
@@ -202,13 +205,13 @@ async function pushNow(){
  try{await publish(m,S.db,project);setSync('live');if(m.status==='completed'){setBc('');setTimeout(()=>setSync('off'),2500)}}
  catch(err){setSync('error',err.message);notice('Live sync failed: '+err.message,'bad')}
 }
-function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
+function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
 hooks.persist.push(scheduleBroadcast);
 // Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
-hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
+hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
  leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(route().page==='settings')render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(route().page==='settings')render()}),1200)});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
@@ -339,13 +342,14 @@ const A={
   };
   const build=v=>{
    const db=S.db;
-   const norm=str=>str.trim().replace(/\s+/g,' '),find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||team(db,n,[]);
+   const norm=str=>str.trim().replace(/\s+/g,' '),find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||(canCreateTeam()?team(db,n,[]):null);
    const na=norm(v.a||''),nb=norm(v.b||'');
    if(!na||!nb||na.toLowerCase()===nb.toLowerCase()){notice('Enter two different team names','bad');return null}
    const ov=+v.overs,pp=+v.players;
    if(!Number.isInteger(ov)||ov<1||ov>50){notice('Overs must be 1–50','bad');return null}
    if(!Number.isInteger(pp)||pp<2||pp>15){notice('Players per side must be 2–15','bad');return null}
-   const ta=find(na),tb=find(nb);let first=ta,second=tb;
+   const ta=find(na),tb=find(nb);if(!ta||!tb){deny('create new teams here — pick existing teams');return null}
+   let first=ta,second=tb;
    if(v.toss){const w=v.toss==='a'?ta:tb,l=w===ta?tb:ta;[first,second]=v.elected==='bat'?[w,l]:[l,w]}
    const rules={maxWickets:pp-1};if(v.maxb)rules.maxOversPerBowler=+v.maxb;
    try{const m=match(db,first.id,second.id,ov,rules);
@@ -488,7 +492,7 @@ const A={
  },
  /* one record that is really two different people → split it */
  async splitplayer(el){
-  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;if(!canEditPlayer(p.id))return deny('split this player');const ts=teamsOf(S.db,p.id);if(ts.length<2)return;
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;if(!canEditPlayer(p.id))return deny('split this player');if(!canSplitPlayer(p.id))return deny('split a player who also plays for another team — ask an admin');const ts=teamsOf(S.db,p.id);if(ts.length<2)return;
   const v=await formSheet('Split into separate players',[{name:'keep',label:`Which team is the ORIGINAL ${p.name} (keeps this record and its career stats)?`,type:'select',value:ts[0].id,options:ts.map(t=>[t.id,t.name])}],
    {submit:'Split players',note:'Every other team gets its own new player with the same name. Their past innings in those teams move to the new player. This cannot be merged back automatically — export a backup first if unsure.'});
   if(!v)return;
@@ -776,6 +780,7 @@ const A={
  async golive(){
   if(!cloudReady())return notice('Connect Supabase in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
+  if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');
   if(bcId===c.m.id){if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
    clearTimeout(bcTimer);try{await unpublish(c.m.id)}catch(err){return notice('Could not remove it: '+err.message,'bad')}setBc('');setSync('off');return notice('Broadcast stopped')}
@@ -806,7 +811,7 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-for
     location.hash=dest;hydrateLeague({announce:true})}
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
-async function restore(input){const f=input.files?.[0];if(!f)return;if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
+async function restore(input){const f=input.files?.[0];if(!f)return;if(!canWipeData()){input.value='';return deny('restore a backup (it replaces all league data)')}if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
  try{const x=JSON.parse(await f.text());if(x.format!=='phccl-backup'||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data)};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}catch(err){notice(err.message,'bad')}}
 /* desktop keyboard scoring: 0-6 runs, W wicket, U undo, O overthrow */
 document.addEventListener('keydown',e=>{if(route().mode!=='scorer'||route().page!=='score'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('#sheetRoot .sheet-wrap')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;

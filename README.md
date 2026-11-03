@@ -2,6 +2,14 @@
 
 Offline-first tennis-ball cricket scoring with a Cricbuzz / CricHeroes-style interface. Works on phone, tablet and desktop, in dark and light themes. **This is source code — not a compiled APK, not a deployed site and not a certified scoring service.**
 
+## Security notes (rev 12)
+
+* **Signed in ≠ Scorer.** A signed-in account only gets a role when an admin grants one (or a confirmed team owner / linked player signs in). Accounts with no role see only *My account*; the studio, *Go live* and league sync need a real Scorer / Team Admin / Admin / Super Admin role, and the database enforces it with RLS regardless of what the page shows.
+* Turn **off** *Allow new users to sign up* and turn **on** *Confirm email* in Supabase → Authentication → Providers → Email. People who need access are created by a Super Admin (Settings → Super Admin → Create user).
+* Run `supabase/diagnostics.sql` after every deploy: it lists who holds which role and flags any leftover default password, auto-grant trigger or over-open table.
+* Never commit a password. The old default password was published in earlier copies of this repo — treat it as compromised and rotate it.
+* `001_complete.sql` is for the very first run only and now refuses to run again once 002+ exist.
+
 ## Rev 8.1 — live arena polish
 
 * Fixed missing team logos in the live viewer: public match snapshots now carry validated, size-limited raster team logos, and the live, upcoming, recent and match-detail views render them. Earlier published rows do not contain logos; they gain them when the scorer next publishes an update.
@@ -19,17 +27,17 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 
 ## What's new in revision 8 — admin login, Vercel-ready, effects
 
-* **Admin login by username.** Sign in with username `vikash` (the app turns it into `vikash@phccl.example`) and password `Vikash@9`. The account is created by `supabase/migrations/003_admin_roles.sql`; **the password lives only in Supabase** — it is not in the web code and there is no password screen in the app. Change it in Supabase (steps at the top of the SQL file).
+* **Admin login by username.** Sign in with username `vikash` (the app turns it into `vikash@phccl.example`) and the password **you chose in `001_complete.sql` section 5** before running it (the file refuses to run with the placeholder). The password lives only in Supabase — it is not in the web code. Change it any time in Settings → Super Admin → *Change my password*.
 * **Roles enforced by the database.** New `phccl_roles` table: only `admin` / approved `scorer` accounts can publish live scores (RLS), so open sign-ups can no longer publish. Admins get Settings → *Scorers* to approve / remove scorers.
 * **Vercel-ready.** `web/vercel.json` (security headers, immutable asset caching, no-cache service worker) and a build step that writes `public-config.js` from `SUPABASE_URL` / `SUPABASE_ANON_KEY` environment variables.
 * **Effects (`fx.js` + end of `premium.css`):** touch ripples, route progress line, rotating aurora border + 3D tilt on the sign-in card, magnetic primary buttons, tennis-ball confetti (sign-in, six, match result), springy sheets, live-chip heartbeat, richer page / shared-card / studio-morph transitions. All disabled under `prefers-reduced-motion`.
 
 ### Deploy to Vercel
-1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, then `003_hardening.sql` (see FIXES.md). Auth → Providers → Email: turn **off** "Allow new users to sign up".
+1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, then `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql` (see FIXES.md), then paste `supabase/diagnostics.sql` and make sure nothing says FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up".
 2. Push this folder to GitHub.
 3. Vercel → Add New Project → import → **Root Directory = `web`**.
 4. Environment Variables: `SUPABASE_URL` = `https://PROJECT.supabase.co`, `SUPABASE_ANON_KEY` = publishable / anon key (never service_role). Optional `PHCCL_USER_DOMAIN` (default `phccl.example`, must match the SQL).
-5. Deploy → *Scorer login* → `vikash` / `Vikash@9`, then change that password in Supabase.
+5. Deploy → *Scorer login* → `vikash` + the password you chose in step 1.
 
 ## What's new in revision 7 — ultra-premium polish
 
