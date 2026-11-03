@@ -14,11 +14,14 @@ import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
-import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer} from './perms.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf} from './perms.js';
+import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
+import {assignTeamAdmin} from './cloud.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
 const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
+const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/008_owner_player_roles.sql in the Supabase SQL Editor first'):err;
 const UM={sheet:null};
 import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
@@ -216,6 +219,13 @@ hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole(
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
 const stamp=iso=>Date.parse(iso)||0;
+/* roles + team membership (typed) + linked player identity — always loaded together so the three can never disagree on screen */
+async function loadIdentity(){
+ await syncRoles();
+ const [prof,rows]=await Promise.all([myProfile().catch(()=>[]),myTeams().catch(()=>[])]);
+ S.profile=Array.isArray(prof)?(prof[0]||null):null;
+ const t=parseTeamRows(rows);S.myTeamRows=t.rows;S.myTeamIds=t.ids;S.myAdminTeamIds=t.adminIds;
+}
 async function syncRoles(){G._cachedRole=await loadRole();G._roles=myRoles();G._rolesLoaded=true;return G._cachedRole}
 /* Pending registrations count (admins) → shown on the Settings button + a toast. */
 async function refreshPending(){try{const rows=await listRegistrations('pending');const n=Array.isArray(rows)?rows.length:0;
@@ -239,17 +249,16 @@ async function mergeServerTeams(){
  return changed;
 }
 async function hydrateLeague({announce=false}={}){
- if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];return}
+ if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];S.myAdminTeamIds=null;S.myTeamRows=[];S.profile=null;return}
  clearTimeout(leagueTimer);
  try{
   await ensureAuthUser();
   S.league={state:'syncing',at:Date.now(),err:''};
   // Load and cache role for UI display
-  await syncRoles();
-  myProfile().then(r=>{S.profile=Array.isArray(r)?(r[0]||null):null;if(route().page==='me')render()}).catch(()=>{});
-  // Fetch assigned team ids in parallel with the league pull
-  const [remote,teamRows]=await Promise.all([pullLeague(),myTeams().catch(()=>[])]);
-  S.myTeamIds=(Array.isArray(teamRows)?teamRows:[]).map(r=>String(r.team_id||r)).filter(Boolean);
+  // roles, team membership and linked player together, in parallel with the league pull
+  await loadIdentity();                      // roles first: pullLeague / pushLeague do nothing without a scoring role
+  if(route().page==='me')render();
+  const remote=await pullLeague();
   if(remote&&(leagueEmpty(S.db)||stamp(remote.updatedAt)>stamp(S.db.updatedAt)+2000)){
    skipCloud=true;
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
@@ -482,13 +491,18 @@ const A={
   try{updatePlayer(S.db,p.id,v)}catch(err){return notice(err.message,'bad')}
   save();notice('Profile updated','ok');
   // E-mail = username: link (or unlink) the login account of this player
-  if(cloudReady()&&loggedIn()&&isAdmin()&&(p.email||'')!==before){
-   try{
-    if(before&&before!==p.email)await unlinkPlayer(before).catch(()=>{});
-    if(p.email){const t=teamsOf(S.db,p.id)[0];const res=await linkPlayer(p.email,p.name,t?(t.cloudId||t.id):'',t?.name||'');
-     notice(String(res).includes('pending')?`Saved. ${p.email} has no account yet — they get the Player role automatically when they first sign in with this e-mail.`:`${p.email} is linked — they can sign in and see their profile`,'ok')}
-   }catch(err){notice('Saved on this device, but linking failed: '+err.message,'bad')}
-  }else if(p.email&&!isAdmin()&&cloudReady())notice('E-mail saved. An admin must press "Link player account" to give it login access.');
+  // E-mail change → (un)link the login. A league admin may do it for anyone; a Team Admin for players of a team they manage (themselves included).
+  if(cloudReady()&&loggedIn()&&(p.email||'')!==before){
+   const lt=linkTeamOf(p.id);
+   if(lt){
+    try{
+     if(before&&before!==p.email)await unlinkPlayer(before).catch(()=>{});
+     if(p.email){const t=lt.id?lt:teamsOf(S.db,p.id)[0];const res=await linkPlayer(p.email,p.name,t?(t.cloudId||t.id):'',t?.name||'');
+      notice(String(res).includes('pending')?`Saved. ${p.email} gets the Player role automatically once that e-mail is confirmed and signs in.`:`${p.email} is linked — they can sign in and see their profile`,'ok');
+      if(normName(p.email)===normName(myEmail()))await loadIdentity().then(()=>render())}
+    }catch(err){notice('Saved on this device, but linking failed: '+err.message,'bad')}
+   }else if(p.email)notice('E-mail saved on this device. Only a league admin or the Team Admin of this player\u2019s team can give it login access.');
+  }
  },
  /* one record that is really two different people → split it */
  async splitplayer(el){
@@ -659,15 +673,23 @@ const A={
   const rid=el.dataset.rid;
   let reg=null;
   try{const all=await listRegistrations('all');reg=all.find(r=>r.id===rid)}catch{}
+  // The owner is very often a player too → let the admin say which squad slot is the owner, so the account becomes Team Admin + Scorer + Player in one step.
+  const names=[...new Set((Array.isArray(reg?.players)?reg.players:[]).map(p=>String(typeof p==='string'?p:p?.name||'').trim()).filter(Boolean))];
+  const cap=String(reg?.captain||'').trim();
+  const def=names.find(n=>normName(n)===normName(cap))||'';
+  const opts=[['','— the owner does not play —'],...names.map(n=>[n,n])];
+  if(cap&&!def)opts.push([cap,`${cap} (captain — will be added to the squad)`]);
   const v=await formSheet('Approve team registration',[
    {name:'teamname',label:'Team name in the league',required:true,maxlength:60,value:reg?.team_name||''},
    {name:'email',label:'Team owner e-mail (optional)',placeholder:'captain@example.com',value:reg?.contact?.includes('@')?reg.contact:''},
+   {name:'ownerPlayer',label:'Owner also plays as',type:'select',value:def||(cap?cap:''),options:opts},
    {name:'note',label:'Note to team (optional)',placeholder:'Welcome to the league!'},
-  ],{submit:'Approve & add team',note:'Creates the team in the league. If the owner already has an account they become Team Admin + Scorer; if not, they get those roles automatically the first time they sign in with this e-mail.'});
+  ],{submit:'Approve & add team',note:'Creates the team. The owner becomes Team Admin + Scorer (and Player if you pick their squad name) — immediately if the account exists and its e-mail is confirmed, otherwise on their first sign-in with that e-mail.'});
   if(!v||!v.teamname)return;
+  if(v.ownerPlayer&&!(v.email||'').trim())return notice('Enter the owner\u2019s e-mail to link them as a player','bad');
   try{
-   // ONE database call: approve + create team + attach owner. Either everything happens or nothing does.
-   await approveRegistration(rid,v.note||'',(v.email||'').trim(),v.teamname.trim());
+   // ONE database call: approve + create team + attach owner (+ link owner as player). Either everything happens or nothing does.
+   try{await approveRegistration(rid,v.note||'',(v.email||'').trim(),v.teamname.trim(),v.ownerPlayer||'')}catch(e){throw need008(e)}
    S.pendingRegs=null;
    const added=await mergeServerTeams();          // pull the new team into this device's league now
    if(added||S.db.teams.some(t=>t.cloudId))FX.burst();
@@ -685,13 +707,17 @@ const A={
  },
  async assignscorer(){
   if(!S.db.teams.length)return notice('Create teams first','bad');
-  const v=await formSheet('Assign scorer to team',[
-   {name:'email',label:'Scorer email',required:true,maxlength:120,placeholder:'scorer@example.com'},
+  const v=await formSheet('Assign someone to a team',[
+   {name:'email',label:'Account e-mail',required:true,maxlength:120,placeholder:'scorer@example.com'},
    {name:'team',label:'Team',type:'select',options:S.db.teams.map(t=>[t.id,t.name]),required:true},
-  ],{submit:'Assign',note:'The scorer will be able to start/score matches for this team. They must already have a scorer account.'});
+   {name:'as',label:'As',type:'select',value:'scorer',options:[['scorer','Scorer — scores matches for this team (cannot edit it)'],['team_admin','Team Admin — manages this team and its squad']]},
+  ],{submit:'Assign',note:'Rights are per team: someone can be Team Admin of one team and only a Scorer for another. The account must exist and have confirmed its e-mail.'});
   if(!v)return;
   const tt=S.db.teams.find(x=>x.id===v.team);
-  try{await assignScorerTeam(v.email,tt?.cloudId||v.team);notice('Scorer assigned to team','ok')}catch(err){notice(err.message,'bad')}
+  try{
+   if(v.as==='team_admin'){try{await assignTeamAdmin(v.email,tt?.cloudId||v.team)}catch(e){throw need008(e)}}
+   else await assignScorerTeam(v.email,tt?.cloudId||v.team);
+   notice(v.as==='team_admin'?'Team Admin assigned':'Scorer assigned to team','ok')}catch(err){notice(err.message,'bad')}
  },
  async linkplayer(){
   if(!S.db.teams.length)return notice('Create teams first','bad');
@@ -704,6 +730,39 @@ const A={
   if(!v)return;
   const t=S.db.teams.find(x=>x.id===v.team);
   try{const res=await linkPlayer(v.email,v.player,t?.cloudId||v.team,t?.name||'');notice(String(res).includes('pending')?'Saved — they get the Player role on first sign-in with that e-mail':'Player account linked','ok')}catch(err){notice(err.message,'bad')}
+ },
+ /* A Team Admin / owner who also plays: link MY account to my squad slot (no league admin needed) */
+ async linkme(){
+  if(!cloudReady()||!loggedIn())return;
+  const ids=isAdmin()?S.db.teams.map(t=>t.id):(S.myAdminTeamIds||S.myTeamIds||[]);
+  const ch=selfLinkChoices(S.db,ids);
+  if(!ch.length)return notice('No squad players found in the teams you manage — add yourself to the squad first','bad');
+  const v=await formSheet('Link my account to a player',[{name:'pick',label:'Which player are you?',type:'select',required:true,options:ch.map((c,i)=>[String(i),`${c.player.name} — ${c.team.name}`])}],
+   {submit:'This is me',note:'Your account keeps every role it has (Team Admin, Scorer …) and also becomes this player, so you see your own stats on My account.'});
+  if(!v)return;const c=ch[+v.pick];if(!c)return;
+  try{await linkPlayer(myEmail(),c.player.name,c.team.cloudId||c.team.id,c.team.name);
+   if(!c.player.email){try{updatePlayer(S.db,c.player.id,{email:myEmail().toLowerCase()});save()}catch{}}
+   await loadIdentity();notice(`You are linked as ${c.player.name}`,'ok');FX.burst();render()}
+  catch(err){notice(need008(err).message,'bad')}
+ },
+ async unlinkme(){
+  if(!cloudReady()||!loggedIn())return;
+  if(!(await confirmSheet('Unlink my player?','Your account stops being linked to a squad player. Your other roles stay as they are.',{ok:'Unlink'})))return;
+  try{await unlinkPlayer(myEmail());await loadIdentity();notice('Unlinked','ok');render()}catch(err){notice(err.message,'bad')}
+ },
+ /* from a player profile: a league admin, or the Team Admin of that player's team, links a login */
+ async linkthisplayer(el){
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;
+  const lt=linkTeamOf(p.id);if(!lt)return deny('link a login to this player');
+  const t=lt.id?lt:teamsOf(S.db,p.id)[0];
+  const v=await formSheet(`Link a login to ${p.name}`,[{name:'email',label:'Account e-mail',required:true,type:'email',maxlength:120,value:p.email||'',autocomplete:'off'}],
+   {submit:'Link account',note:'If the account does not exist yet, the link is kept and applied when that e-mail is confirmed and signs in. The e-mail is never shown publicly.'});
+  if(!v)return;const em=String(v.email||'').trim().toLowerCase();
+  try{const res=await linkPlayer(em,p.name,t?(t.cloudId||t.id):'',t?.name||'');
+   if(p.email!==em){try{updatePlayer(S.db,p.id,{email:em});save()}catch{}}
+   notice(String(res).includes('pending')?`Saved — ${em} gets the Player role once it is confirmed and signs in`:`${em} is linked to ${p.name}`,'ok');
+   if(em===normName(myEmail()))await loadIdentity();render()}
+  catch(err){notice(need008(err).message,'bad')}
  },
  async grantrole(){
   const v=await formSheet('Grant role',[

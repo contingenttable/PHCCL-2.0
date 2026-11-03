@@ -2,8 +2,11 @@
    Super Admin : may edit everything.
    Admin       : may create/edit/delete ANY team and edit ANY player (plus tournaments / fixtures / settings).
 
-   Team Admin  : may edit ONLY the team(s) they own, and the players who belong to those teams.
+   Team Admin  : may edit ONLY the team(s) they are TEAM ADMIN of (not teams they merely score for), and the players of those teams.
+                 They may also link a login to a player of their own team — themselves included (a Team Admin is often a player too).
    Scorer / Player / no role : view only.
+   Roles are global but team rights are per team: `ids` below are the teams the account is Team Admin of (S.myAdminTeamIds).
+   Before migration 008 the database cannot say which is which, so S.myAdminTeamIds stays unset and every assigned team counts.
    Device-PIN mode (no Supabase): the PIN holder is the owner → everything allowed.
    NOTE: this is a UI guard. Real enforcement needs shared server tables with RLS (see audit). */
 import {S} from './state.js';
@@ -20,9 +23,14 @@ export const mayWipeData=roles=>roles.includes('super_admin');   // Load demo le
 export const maySplitPlayer=(roles,ids,teamsOfPlayer)=>top(roles)||(roles.includes('team_admin')&&(teamsOfPlayer||[]).length>0&&(teamsOfPlayer||[]).every(t=>owns(ids,t)));
 
 const open=()=>!cloudReady();                       // PIN mode
-const ctx=()=>({roles:loggedIn()?myRoles():[],ids:S.myTeamIds||[]});
+const ctx=()=>({roles:loggedIn()?myRoles():[],ids:S.myAdminTeamIds||S.myTeamIds||[]});
 export const canCreateTeam=()=>open()||mayCreateTeam(ctx().roles);
 export const canEditTeam=t=>open()||mayEditTeam(ctx().roles,ctx().ids,t);
 export const canEditPlayer=pid=>open()||mayEditPlayer(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const canWipeData=()=>open()||mayWipeData(ctx().roles);
+/* Link a login to a player: admins any player; a Team Admin only through a team they manage (the database re-checks this).
+   Returns the team to link on ({} for a free player an admin links), or null when not allowed. */
+export const linkTeamFor=(roles,ids,teamsOfPlayer)=>{const ts=teamsOfPlayer||[];const t=ts.find(x=>mayEditTeam(roles,ids,x));return t||(top(roles)?{}:null)};
+export const canLinkPlayer=pid=>cloudReady()&&loggedIn()&&!!linkTeamFor(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
+export const linkTeamOf=pid=>linkTeamFor(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const canSplitPlayer=pid=>open()||maySplitPlayer(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));

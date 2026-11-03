@@ -120,6 +120,38 @@ checks as (
     and (has_table_privilege('authenticated',c.oid,'SELECT') or has_table_privilege('authenticated',c.oid,'INSERT')
          or has_table_privilege('authenticated',c.oid,'UPDATE') or has_table_privilege('authenticated',c.oid,'DELETE'))
 
+  -- 5b. Team Admin / owner / player consistency (migration 008) ---------------------------------
+  union all
+  select 21,'008 owner+player','008 applied: team membership is typed and approve can link the owner as a player',
+         case when exists(select 1 from information_schema.columns where table_schema='public' and table_name='phccl_team_scorers' and column_name='team_role')
+               and exists(select 1 from pg_proc where pronamespace='public'::regnamespace and proname='phccl_approve_registration' and pronargs=5)
+              then 'OK' else 'FAIL' end,'If FAIL: run supabase/migrations/008_owner_player_roles.sql'
+  union all
+  select 22,'008 owner+player','private helper schema is closed to the public and to signed-in users',
+         case when not exists(select 1 from pg_namespace where nspname='phccl_private') then 'FAIL'
+              when has_schema_privilege('authenticated','phccl_private','USAGE') or has_schema_privilege('anon','phccl_private','USAGE') then 'FAIL' else 'OK' end,
+         'phccl_private.link_player must only be reachable through phccl_link_player / phccl_approve_registration'
+  union all
+  select 23,'008 owner+player','accounts with the Team Admin role but Team Admin of NO team (they can edit nothing)',
+         case when count(*)>0 then 'WARN' else 'OK' end, coalesce(string_agg(u.email,', '),'none')
+  from public.phccl_roles r join auth.users u on u.id=r.user_id
+  where r.role='team_admin' and not exists(select 1 from public.phccl_team_scorers s where s.user_id=r.user_id and to_jsonb(s)->>'team_role'='team_admin')
+  union all
+  select 24,'008 owner+player','Team Admin of a team WITHOUT the Team Admin role (membership says yes, role says no)',
+         case when count(*)>0 then 'WARN' else 'OK' end, coalesce(string_agg(distinct u.email,', '),'none')
+  from public.phccl_team_scorers s join auth.users u on u.id=s.user_id
+  where to_jsonb(s)->>'team_role'='team_admin' and not exists(select 1 from public.phccl_roles r where r.user_id=s.user_id and r.role='team_admin')
+  union all
+  select 25,'008 owner+player','team owners who are not linked to a squad player (fine if they do not play)','INFO',
+         coalesce(string_agg(t.owner_email||' ('||t.name||')',', '),'none')
+  from public.phccl_teams t
+  where t.owner_email<>'' and not exists(select 1 from public.phccl_player_email_links l where l.email=lower(t.owner_email))
+  union all
+  select 26,'008 owner+player','player links whose account is missing the Player role',
+         case when count(*)>0 then 'WARN' else 'OK' end, coalesce(string_agg(u.email,', '),'none')
+  from public.phccl_player_links l join auth.users u on u.id=l.user_id
+  where not exists(select 1 from public.phccl_roles r where r.user_id=l.user_id and r.role='player')
+
   -- 6. activity ---------------------------------------------------------------------------------
   union all
   select 19,'activity','pending team registrations','INFO',

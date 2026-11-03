@@ -199,9 +199,9 @@ export const listRegistrations=(status='pending')=>
  api('/rest/v1/rpc/phccl_list_registrations',{method:'POST',authenticated:true,body:{p_status:status}});
 
 /* Admin: approve */
-export const approveRegistration=(regId,note='',ownerEmail='',teamName='')=>
+export const approveRegistration=(regId,note='',ownerEmail='',teamName='',ownerPlayer='')=>
  api('/rest/v1/rpc/phccl_approve_registration',{method:'POST',authenticated:true,
-  body:{p_reg_id:regId,p_note:note,p_owner_email:ownerEmail,p_team_name:teamName}});
+  body:{p_reg_id:regId,p_note:note,p_owner_email:ownerEmail,p_team_name:teamName,...(ownerPlayer?{p_owner_player:ownerPlayer}:{})}});   // p_owner_player only exists from migration 008
 
 /* Server-side teams created by approvals (visible to every admin / assigned scorer) */
 export const listTeams=()=>api('/rest/v1/rpc/phccl_list_teams',{method:'POST',authenticated:true,body:{}});
@@ -211,13 +211,18 @@ export const rejectRegistration=(regId,note='')=>
  api('/rest/v1/rpc/phccl_reject_registration',{method:'POST',authenticated:true,
   body:{p_reg_id:regId,p_note:note}});
 
+/* Admin: make an account Team Admin of one team (it can already be Scorer elsewhere — rights are per team) */
+export const assignTeamAdmin=(email,teamId)=>
+ api('/rest/v1/rpc/phccl_assign_team_admin',{method:'POST',authenticated:true,
+  body:{p_email:toEmail(email),p_team_id:teamId}});
+
 /* Admin: assign / unassign scorer to a client team id */
 export const assignScorerTeam=(email,teamId)=>
  api('/rest/v1/rpc/phccl_assign_scorer_team',{method:'POST',authenticated:true,
-  body:{p_email:email,p_team_id:teamId}});
+  body:{p_email:toEmail(email),p_team_id:teamId}});
 export const unassignScorerTeam=(email,teamId)=>
  api('/rest/v1/rpc/phccl_unassign_scorer_team',{method:'POST',authenticated:true,
-  body:{p_email:email,p_team_id:teamId}});
+  body:{p_email:toEmail(email),p_team_id:teamId}});
 
 /* Scorer: read own assigned team ids */
 export const myTeams=()=>

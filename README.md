@@ -2,6 +2,10 @@
 
 Offline-first tennis-ball cricket scoring with a Cricbuzz / CricHeroes-style interface. Works on phone, tablet and desktop, in dark and light themes. **This is source code — not a compiled APK, not a deployed site and not a certified scoring service.**
 
+## Roles: Team Admin / owner who is also a Player (rev 13)
+
+One account can be Team Admin **and** Player **and** Scorer. Three separate things are tracked: **roles** (what you may do), **team membership** (Team Admin of A, only Scorer for B) and **player identity** (which squad slot you are). A Team Admin may link themselves — or any player of a team they manage — to a login without a league admin (Player page → *Link a login*, or My account → *Link me to a player*). The approval sheet has *Owner also plays as …*. Requires `008_owner_player_roles.sql`; the app keeps working (old behaviour) until it is run.
+
 ## Security notes (rev 12)
 
 * **Signed in ≠ Scorer.** A signed-in account only gets a role when an admin grants one (or a confirmed team owner / linked player signs in). Accounts with no role see only *My account*; the studio, *Go live* and league sync need a real Scorer / Team Admin / Admin / Super Admin role, and the database enforces it with RLS regardless of what the page shows.
@@ -33,7 +37,7 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 * **Effects (`fx.js` + end of `premium.css`):** touch ripples, route progress line, rotating aurora border + 3D tilt on the sign-in card, magnetic primary buttons, tennis-ball confetti (sign-in, six, match result), springy sheets, live-chip heartbeat, richer page / shared-card / studio-morph transitions. All disabled under `prefers-reduced-motion`.
 
 ### Deploy to Vercel
-1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, then `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql` (see FIXES.md), then paste `supabase/diagnostics.sql` and make sure nothing says FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up".
+1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, then `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then **`008_owner_player_roles.sql`** (Team Admin / owner who is also a player — see FIXES.md round 6), then paste `supabase/diagnostics.sql` and make sure nothing says FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up".
 2. Push this folder to GitHub.
 3. Vercel → Add New Project → import → **Root Directory = `web`**.
 4. Environment Variables: `SUPABASE_URL` = `https://PROJECT.supabase.co`, `SUPABASE_ANON_KEY` = publishable / anon key (never service_role). Optional `PHCCL_USER_DOMAIN` (default `phccl.example`, must match the SQL).

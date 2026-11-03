@@ -1,7 +1,7 @@
 # PHCCL fixes — registration → team, roles, super-admin login
 
 ## RUN ORDER (Supabase → SQL Editor)
-1. `001_complete.sql` (first install only — edit the password in section 5 first; it refuses to re-run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`**  6. **`006_security_hardening.sql`** (002–006 are safe to re-run; always in this order). Then run **`supabase/diagnostics.sql`**.
+1. `001_complete.sql` (first install only — edit the password in section 5 first; it refuses to re-run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`**  6. **`006_security_hardening.sql`**  7. *(optional)* `007_lock_legacy_tables.sql`  8. **`008_owner_player_roles.sql`** (002–008 are safe to re-run; always in this order). Then run **`supabase/diagnostics.sql`**.
 Then redeploy the web app. Sign in with the **password** tab: username `vikash` + the password you set in 001 (rotate it if it was ever `Vikash@9`).
 
 ## Why registrations / teams never showed
@@ -69,3 +69,23 @@ The old default super-admin password was printed in the README/SQL (now removed)
 
 
 **Live-database findings (round 5b):** the first diagnostics run showed anon could still EXECUTE 12 phccl_ functions (002 re-created them after 003) → 006 now re-applies the grant loop itself, so order no longer matters. It also found four leftover tables (`phccl_scoring_assignments`, `phccl_profiles`, `phccl_matches`, `phccl_events`) writable by the public → optional `007_lock_legacy_tables.sql`.
+
+
+## Round 6 — Team Admin / Owner who is also a Player ("mind the gap")
+**Model.** An account holds three independent things, and 001–007 blurred them: **role** (what it may do), **team membership** (which team it manages / scores for) and **player identity** (which squad slot it is). Every gap below came from one being used as a stand-in for another. Each was reproduced against a real PostgreSQL 16 before fixing (`supabase/tests/owner-player-suite.sh`, 51 checks; the old 44-check `attack-suite.sh` still passes).
+
+| # | Gap | Fix |
+|---|---|---|
+| 1 | An owner who also plays could not become a Player: `phccl_link_player` was admin-only, the UI told Team Admins "an admin must press Link player account" (a button they cannot reach — Settings is admin-only), and approving a registration never linked the owner to a squad slot | Admin **or the Team Admin of that team** (themselves included) may link/unlink. Approve sheet: **Owner also plays as …** → one atomic step makes the owner Team Admin + Scorer + Player and adds them to the squad if the registration list missed them. Player page → *Link a login*; My account → *Link me to a player* |
+| 2 | Membership was untyped: Team Admin of A who the admin merely *assigned as scorer* to B was treated as Team Admin of B (role is global, "a team id" had no type) → could edit B and its players | `phccl_team_scorers.team_role` (`team_admin`/`scorer`); `phccl_my_teams()` returns it; `perms.js` uses only Team-Admin teams. New `phccl_assign_team_admin`; Settings → *Assign scorer / Team Admin*. One-time backfill keeps everyone's existing access (owners → team_admin; legacy manual Team Admins keep theirs) |
+| 3 | `phccl_approve_registration`, `assign_scorer_team`, `link_player` attached roles to **unconfirmed** e-mail accounts (006 fixed only `grant_role` and the claim) — takeover route when sign-ups are open | Confirmed accounts only; otherwise the claim applies it after the e-mail is confirmed (tested) |
+| 4 | Removing Team Admin from an owner, or un-assigning them, was **undone at their next sign-in** (`claim_my_teams` re-granted from `teams.owner_email`) | Revoke / un-assign clear `owner_email` and downgrade the membership, so it sticks. Revokes are now audited |
+| 5 | My account / Player link matched the player **by name only** → with two different "Vikash" (the Round 3 bug) the wrong person's career was shown | `identity.js: resolveLinkedPlayer` matches the linked team first, refuses to guess between same-name players |
+| 6 | Teams page "Your team" chip compared the **local** id with server ids, so it never showed for server-created teams; a Team Admin could not see their own player's login e-mail | Fixed; chip now says *You manage this* / *You score* |
+
+**Security notes on the new link right.** A Team Admin can only link into a team they are Team Admin of (checked in the database, not just the page), cannot take over an e-mail already linked to another team, and the helper that writes links lives in a private schema (`phccl_private`) that the grant loops in 003/006/008 cannot expose — re-running 006 after 008 is tested. All link/unlink/assign actions are written to `phccl_admin_log`.
+
+**Not changed on purpose.** One account links to **one** player record (one person ↔ one record; if an owner is really the same person in two teams, that is one shared record). Linked players are still view-only — I did not add "edit my own profile" because that is a policy choice. Team rights are still enforced by the page only for *editing league data* (the league lives in each scorer's private row — same limit as Round 4).
+
+**Tests.** `web/tests/owner-player.test.js` (14, total 102 pass) · `supabase/tests/owner-player-suite.sh` (51) · `supabase/tests/attack-suite.sh` (44) · `npm run build` passes (dist rebuilt).
+**How the SQL was tested:** scratch PostgreSQL 16 → `tests/stub-supabase.sql` → 001 (placeholder password replaced) → 002 … 008, then both suites; 008 re-run twice; 008 applied on top of existing data (backfill checked); diagnostics run before and after 008.

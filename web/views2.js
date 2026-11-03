@@ -7,13 +7,14 @@ import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from '.
 import {pointsTable} from './views.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
-import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData} from './perms.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer} from './perms.js';
+import {resolveLinkedPlayer,teamCapacities,selfLinkChoices} from './identity.js';
 
 /* ---------- TEAMS ---------- */
 export function teams(){
  const db=S.db,q=S.ui.playerQ.toLowerCase(),cr=careerFor(db),by=Object.fromEntries(cr.map(r=>[r.id,r]));
- const myIds=new Set(S.myTeamIds||[]);
- const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id);return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?' · <span class="chip ok chip-xs">Your team</span>':''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
+ const myIds=new Set(S.myTeamIds||[]),capOf=Object.fromEntries(teamCapacities(db,S.myTeamRows||[],myRoles()).map(c=>[c.team.id,c.capacity]));
+ const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id)||(!!t.cloudId&&myIds.has(t.cloudId));return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?` · <span class="chip ok chip-xs">${capOf[t.id]==='team_admin'?'You manage this':capOf[t.id]==='scorer'?'You score':'Your team'}</span>`:''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
  const players=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>{const r=by[p.id],tm=db.teams.find(t=>t.roster.includes(p.id));return `<a class="sq" href="#/player/${esc(p.id)}">${av(p.id,'sm')}<span>${esc(p.name)}<small>${esc(tm?.name||'No team')}</small></span><em>${r?`${r.runs} r · ${r.wickets} w`:'—'}</em></a>`}).join('');
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
   +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
@@ -95,13 +96,14 @@ export function player(id){
  }
  const inTeams=db.teams.filter(t=>t.roster.includes(id));
  const dupWarn=inTeams.length>1?`<div class="banner warn" style="margin:0 0 12px">${icon('info')}<div><b>Same record is in ${inTeams.length} teams: ${inTeams.map(t=>esc(t.name)).join(' & ')}</b><small>If these are two different people with the same name, split them so each team has its own stats.</small></div>${canEditPlayer(id)?`<button class="btn sm primary" data-act="splitplayer" data-id="${esc(id)}">Split players</button>`:''}</div>`:'';
- const loginLine=(isAdmin()||!cloudReady())&&db.players.find(x=>x.id===id)?.email?`<div class="banner" style="margin:0 0 12px">${icon('lock')}<div><b>Login e-mail: ${esc(db.players.find(x=>x.id===id).email)}</b><small>Private — never shown on the public scoreboard.</small></div></div>`:'';
+ const loginLine=(isAdmin()||!cloudReady()||canLinkPlayer(id))&&db.players.find(x=>x.id===id)?.email?`<div class="banner" style="margin:0 0 12px">${icon('lock')}<div><b>Login e-mail: ${esc(db.players.find(x=>x.id===id).email)}</b><small>Private — never shown on the public scoreboard.</small></div></div>`:'';
  return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a>`+banner+dupWarn+loginLine
   +tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab')
   +`<div class="mt stack">${body}</div>
   <div class="row c mt">
    ${canEditPlayer(id)?`<button class="btn primary" data-act="editplayer" data-id="${esc(id)}">${icon('edit')}Edit profile</button>
    <button class="btn" data-act="addtoteam" data-id="${esc(id)}">${icon('users')}Add to team</button>`:''}
+   ${canLinkPlayer(id)?`<button class="btn" data-act="linkthisplayer" data-id="${esc(id)}">${icon('link')}Link a login</button>`:''}
    <a class="btn" href="#/teams">${icon('back')}All players</a>
   </div>`;
 }
@@ -245,12 +247,12 @@ export function settings(){
  </section>
  <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
  ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers &amp; Teams</h3>
-  <p class="muted">Approve scorers, review team registrations, and assign scorers to teams.</p>
+  <p class="muted">Approve scorers, review team registrations, and assign scorers or Team Admins to teams.</p>
   <div class="row" style="flex-wrap:wrap">
    <button class="btn primary" data-act="addscorer">${icon('plus')}Approve scorer</button>
    <button class="btn" data-act="listscorers">${icon('users')}View scorers</button>
    <button class="btn${S.pendingRegs?' primary':''}" data-act="viewregs">${icon('check')}Team registrations${S.pendingRegs?` (${S.pendingRegs} pending)`:''}</button>
-   <button class="btn" data-act="assignscorer">${icon('link')}Assign scorer to team</button>
+   <button class="btn" data-act="assignscorer">${icon('link')}Assign scorer / Team Admin</button>
    <button class="btn" data-act="linkplayer">${icon('users')}Link player account</button>
   </div>
   <p class="mini" style="margin-top:10px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>
@@ -280,21 +282,30 @@ export function settings(){
   </form>
   <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
   <p class="mini mt">Required SQL migrations (run once in Supabase → SQL Editor):<br>
-   <code>001_complete.sql</code> → … → <code>006_security_hardening.sql</code></p>
+   <code>001_complete.sql</code> → … → <code>008_owner_player_roles.sql</code></p>
  </section>
  </div><p class="mini c mt">local · rev 8 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
-/* ---------- MY ACCOUNT: every role the signed-in account holds, linked player/team ---------- */
+/* ---------- MY ACCOUNT: every hat the signed-in account wears — roles, per-team rights, and which squad player it is ---------- */
 export function me(){
- const rs=myRoles(),info={super_admin:['Super Admin','Full control: all users, roles, registrations, settings'],admin:['Admin','Approve teams and scorers, manage the league'],team_admin:['Team Admin','Manage your own team and squad'],scorer:['Scorer','Score matches and go live'],player:['Player','Your own stats and fixtures']};
- const p=S.profile,pl=p&&S.db.players.find(x=>x.name.trim().toLowerCase()===String(p.player_name).trim().toLowerCase());
- const mine=(S.db.teams||[]).filter(t=>(S.myTeamIds||[]).includes(t.cloudId||t.id));
+ const rs=myRoles(),info={super_admin:['Super Admin','Full control: all users, roles, registrations, settings'],admin:['Admin','Approve teams and scorers, manage the league'],team_admin:['Team Admin','Manage the team(s) you are Team Admin of, and their squads'],scorer:['Scorer','Score matches and go live'],player:['Player','Your own stats and fixtures']};
+ const p=S.profile,pl=resolveLinkedPlayer(S.db,p);
+ const caps=teamCapacities(S.db,S.myTeamRows||[],rs);
+ const manages=hasRole('team_admin')||isAdmin();
+ const choices=manages?selfLinkChoices(S.db,isAdmin()?S.db.teams.map(t=>t.id):(S.myAdminTeamIds||S.myTeamIds||[])):[];
+ const career=pl?careerFor(S.db).find(r=>r.id===pl.id):null;
+ const both=hasRole('team_admin')&&(hasRole('player')||!!p);
+ const playerCard=p
+  ?`<section class="card pad"><h3>Linked player</h3><p>${pl?`<a href="#/player/${esc(pl.id)}"><b>${esc(pl.name)}</b></a>`:`<b>${esc(p.player_name)}</b> <small class="muted">(not found in the squads on this device yet)</small>`}${p.team_name?` · ${esc(p.team_name)}`:''}</p>
+     ${career?`<p class="muted">${career.runs||0} runs · ${career.wickets||0} wickets in recorded matches</p>`:''}
+     ${manages?`<div class="row"><button class="btn sm" data-act="unlinkme">${icon('x')}Unlink me from this player</button></div>`:''}</section>`
+  :choices.length?`<section class="card pad"><h3>Do you play too?</h3><p class="muted">Team Admins and owners are often players. Link your account to your squad slot to see your own stats here — you keep every role you already have.</p><div class="row"><button class="btn primary" data-act="linkme">${icon('users')}Link me to a player</button></div></section>`
+  :hasRole('player')?`<section class="card pad"><h3>Linked player</h3><p class="muted">Your account has the Player role but is not linked to a squad player yet. Ask your Team Admin or a league admin to link it.</p></section>`:'';
  return head('My account',{eyebrow:loginUser()||'Account'})
- +`<section class="card pad"><h3>Roles</h3><p class="muted">One account can hold several roles at once. You can use everything each role allows.</p><div class="chips">${rs.length?rs.map(r=>`<span class="chip ok" title="${esc(info[r]?.[1]||'')}">${esc(info[r]?.[0]||r)}</span>`).join(''):'<span class="chip bad">No role yet — ask an admin</span>'}</div>
+ +`<section class="card pad"><h3>Roles</h3><p class="muted">One account can hold several roles at once. You can use everything each role allows${both?' — here you are both a Team Admin and a Player':''}.</p><div class="chips">${rs.length?rs.map(r=>`<span class="chip ok" title="${esc(info[r]?.[1]||'')}">${esc(info[r]?.[0]||r)}</span>`).join(''):'<span class="chip bad">No role yet — ask an admin</span>'}</div>
   <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
- +(p?`<section class="card pad"><h3>Linked player</h3><p>${pl?`<a href="#/player/${esc(pl.id)}"><b>${esc(p.player_name)}</b></a>`:`<b>${esc(p.player_name)}</b> <small class="muted">(no scorecard data on this device yet)</small>`}${p.team_name?` · ${esc(p.team_name)}`:''}</p></section>`
-  :hasRole('player')?`<section class="card pad"><h3>Linked player</h3><p class="muted">An admin has not linked your account to a squad player yet.</p></section>`:'')
- +(mine.length?`<section class="card pad"><h3>My teams</h3><div class="grid3">${mine.map(t=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players</small></div></div></a>`).join('')}</div></section>`:'')
+ +playerCard
+ +(caps.length?`<section class="card pad"><h3>My teams</h3><p class="muted">Rights are per team: you can edit a team only where you are its Team Admin.</p><div class="grid3">${caps.map(({team:t,capacity})=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players · <span class="chip ok chip-xs">${capacity==='team_admin'?'Team Admin':'Scorer'}</span></small></div></div></a>`).join('')}</div></section>`:'')
  +`<section class="card pad"><div class="row"><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a><button class="btn" data-act="signout">${icon('logout')}Sign out</button></div></section>`;
 }
