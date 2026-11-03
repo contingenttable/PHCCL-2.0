@@ -9,7 +9,8 @@ import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,logout as cloudL
 
 /* ── State ── */
 const PIN='phccl-device-pin', OPEN='phccl-studio-open';
-export const G={tab:'code',sentTo:'',pin:'',_cachedRole:''};
+// Default = password. Usernames like "vikash" have no real mailbox, so an e-mail code could never reach them.
+export const G={tab:'pw',sentTo:'',pin:'',_cachedRole:'',_roles:[]};
 const ss=()=>{try{return sessionStorage}catch{return null}};
 
 /* ── PIN helpers (unchanged) ── */
@@ -23,10 +24,10 @@ export const isScorer=()=>cloudReady()?loggedIn():unlocked();
 export const who=()=>{
   if(!loggedIn()) return unlocked()?'This device':'';
   const labels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
-  const r=G._cachedRole||'';
-  return labels[r]?`${loginUser()} · ${labels[r]}`:loginUser();
+  const rs=(G._roles&&G._roles.length?G._roles:[G._cachedRole]).filter(r=>labels[r]);
+  return rs.length?`${loginUser()} · ${rs.map(r=>labels[r]).join(' + ')}`:loginUser();
 };
-export function lock(){ss()?.removeItem(OPEN);cloudLogout();G._cachedRole='';}
+export function lock(){ss()?.removeItem(OPEN);cloudLogout();G._cachedRole='';G._roles=[];}
 
 /* Keep portalFromHash so app.js router still works — now just a no-op alias */
 export const portalFromHash=()=>'admin';
