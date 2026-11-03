@@ -16,6 +16,10 @@ import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData} from './perms.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
+import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
+const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
+const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
+const UM={sheet:null};
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
 /* ---------- theme ---------- */
@@ -711,12 +715,58 @@ const A={
   if(!v)return;
   try{await grantRole(v.email,v.role);notice(`Role "${v.role}" granted to ${v.email}`,'ok');FX.burst()}catch(err){notice(err.message,'bad')}
  },
+ /* ═══ Super Admin portal: manage users ═══ */
  async listallusers(){
+  if(!isSuperAdmin())return deny('manage users');
   let rows;try{rows=await listAllUsers()}catch(err){return notice(err.message,'bad')}
-  const ROLE_COLOR={super_admin:'#ff9f43',admin:'#c8f169',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
-  const chip=ro=>`<span class="reg-status-badge" style="background:color-mix(in srgb,${ROLE_COLOR[ro]||'#666'} 18%,transparent);color:${ROLE_COLOR[ro]||'var(--dim)'};border-color:color-mix(in srgb,${ROLE_COLOR[ro]||'#666'} 38%,transparent)">${esc(ro)}</span>`;
-  const s=openSheet('All users',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick" style="justify-content:space-between;gap:8px;flex-wrap:wrap"><span><b>${esc(r.email)}</b></span><span style="display:flex;gap:4px;flex-wrap:wrap">${((r.roles&&r.roles.length)?r.roles:[r.role||'none']).map(chip).join('')}</span></div>`).join('')||'<p class="muted">No users found.</p>'}</div>`,{cls:'wide'})
+  UM.sheet?.close();
+  const COL={super_admin:'#ff9f43',admin:'#c8f169',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
+  const chip=(ro,em)=>`<span class="reg-status-badge" style="background:color-mix(in srgb,${COL[ro]||'#666'} 18%,transparent);color:${COL[ro]||'var(--dim)'};border-color:color-mix(in srgb,${COL[ro]||'#666'} 38%,transparent)">${esc(ro)}${ro==='none'?'':`<button type="button" data-act="rmrole" data-e="${esc(em)}" data-r="${esc(ro)}" aria-label="Remove role ${esc(ro)}" title="Remove ${esc(ro)}" style="all:unset;cursor:pointer;margin-left:7px;opacity:.85">×</button>`}</span>`;
+  const me=myEmail();
+  const row=r=>{const roles=(r.roles&&r.roles.length)?r.roles:[],self=r.email===me;
+   return `<div class="pick um-row" data-q="${esc(r.email.toLowerCase())}" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(r.email)}</b>${self?' <small>(you)</small>':''}<small style="display:block">${r.last_sign_in_at?'Last sign-in '+esc(new Date(r.last_sign_in_at).toLocaleString()):'Never signed in'}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap">${(roles.length?roles:['none']).map(x=>chip(x,r.email)).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="addrole" data-e="${esc(r.email)}">${icon('plus')}Role</button><button type="button" class="btn sm" data-act="userpw" data-e="${esc(r.email)}">${icon('lock')}Set password</button>${self?'':`<button type="button" class="btn sm danger" data-act="userdel" data-e="${esc(r.email)}">${icon('trash')}Delete</button>`}</span></div>`};
+  const s2=openSheet(`Manage users (${(rows||[]).length})`,`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn primary" data-act="createuser">${icon('plus')}Create user</button></div><input class="search" data-um-q placeholder="Search users" aria-label="Search users" maxlength="60" style="margin-bottom:10px"><div class="picklist" id="umList">${(rows||[]).map(row).join('')||'<p class="muted">No users found.</p>'}</div>`,{cls:'wide'});
+  UM.sheet=s2;s2.done.then(()=>{if(UM.sheet===s2)UM.sheet=null});
+  s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
  },
+ async createuser(){
+  if(!isSuperAdmin())return deny('create users');
+  const v=await formSheet('Create user',[
+   {name:'e',label:'Username or e-mail',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},
+   {name:'p',label:'Temporary password (8–72 characters)',type:'password',required:true,maxlength:72,autocomplete:'new-password'},
+   {name:'r',label:'Roles',type:'checks',options:ROLE_OPTS,value:['player']}],
+   {submit:'Create user',note:'The account is created confirmed, so they can sign in straight away. Give them the password privately.'});
+  if(!v)return;
+  try{await adminCreateUser(v.e,v.p,v.r.length?v.r:['player']);notice('User created','ok');FX.burst();if(UM.sheet)await A.listallusers()}catch(err){notice(need005(err).message,'bad')}},
+ async addrole(el){
+  if(!isSuperAdmin())return deny('change roles');
+  const v=await formSheet('Add role',[{name:'r',label:el.dataset.e,type:'select',value:'player',options:ROLE_OPTS}],{submit:'Add role',note:'Adds to the roles this account already has.'});
+  if(!v)return;try{await grantRole(el.dataset.e,v.r);notice('Role added','ok');await A.listallusers()}catch(err){notice(err.message,'bad')}},
+ async rmrole(el){
+  if(!isSuperAdmin())return deny('change roles');
+  if(!(await confirmSheet('Remove role?',`Remove "${el.dataset.r}" from ${el.dataset.e}?`,{ok:'Remove',danger:true})))return;
+  try{await revokeRole(el.dataset.e,el.dataset.r);notice('Role removed','ok');await A.listallusers()}catch(err){notice(need005(err).message,'bad')}},
+ async userpw(el){
+  if(!isSuperAdmin())return deny('set passwords');
+  const v=await formSheet('Set password',[
+   {name:'n1',label:`New password for ${el.dataset.e}`,type:'password',required:true,maxlength:72,autocomplete:'new-password'},
+   {name:'n2',label:'Repeat new password',type:'password',required:true,maxlength:72,autocomplete:'new-password'}],
+   {submit:'Set password',note:'8–72 characters. They are signed out on every device and must use the new password.'});
+  if(!v)return;if(v.n1!==v.n2)return notice('The two passwords do not match','bad');
+  try{await adminSetPassword(el.dataset.e,v.n1);notice('Password updated — user signed out everywhere','ok')}catch(err){notice(need005(err).message,'bad')}},
+ async userdel(el){
+  if(!isSuperAdmin())return deny('delete users');
+  if(!(await confirmSheet('Delete user?',`${el.dataset.e} will be deleted for good, with their roles, links and any live scores they published. This cannot be undone.`,{ok:'Delete user',danger:true})))return;
+  try{await adminDeleteUser(el.dataset.e);notice('User deleted','ok');await A.listallusers()}catch(err){notice(need005(err).message,'bad')}},
+ async changemypw(){
+  if(!(ALLOW_SELF_PASSWORD||isSuperAdmin()))return deny('change passwords');
+  const v=await formSheet('Change my password',[
+   {name:'cur',label:'Current password',type:'password',required:true,maxlength:72,autocomplete:'current-password'},
+   {name:'n1',label:'New password (8–72 characters)',type:'password',required:true,maxlength:72,autocomplete:'new-password'},
+   {name:'n2',label:'Repeat new password',type:'password',required:true,maxlength:72,autocomplete:'new-password'}],
+   {submit:'Change password',note:'Your current password is checked first.'});
+  if(!v)return;if(v.n1!==v.n2)return notice('The two new passwords do not match','bad');
+  try{await changeMyPassword(v.cur,v.n1);notice('Password changed','ok');FX.burst()}catch(err){notice(err.message,'bad')}},
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},
  vinn(el){S.pub.inn=+el.dataset.v;render()},

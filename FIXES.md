@@ -1,7 +1,7 @@
 # PHCCL fixes — registration → team, roles, super-admin login
 
 ## RUN ORDER (Supabase → SQL Editor)
-1. `001_complete.sql` (already run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`** (all safe to re-run; always run in this order)
+1. `001_complete.sql` (already run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`** (all safe to re-run; always run in this order)
 Then redeploy the web app. Sign in with the **password** tab: username `vikash` (change that password!).
 
 ## Why registrations / teams never showed
@@ -42,3 +42,9 @@ Fix: `phccl_approve_registration` now approves + creates the team + attaches the
 - **Adding a player who is already in another team** now asks you to confirm it is the same person.
 - **Player e-mail:** Edit profile → "E-mail / login". Validated, lower-cased, unique. Admin saving it links the account (or marks it pending and links automatically at first sign-in). Never published on the scoreboard.
 - 7 new tests (58 total) + SQL tested for existing-account, pending-account, bad e-mail and anon access.
+
+## Round 4 — permissions + Super Admin portal
+- **Team / player edit rights** (`web/perms.js`): Super Admin + Admin = every team & player; Team Admin = only their own team and its players; Scorer / Player = view only. Demo-league and Erase-all are Super Admin only. UI guard only — real enforcement needs shared server tables.
+- **Super Admin portal** (Settings → Super Admin card): Manage users (search, add/remove roles, set password, delete), Create user, Grant role, Change my password. Backed by `005_superadmin_users.sql`: every function re-checks `phccl_is_super_admin()` in the database, passwords are bcrypt-hashed in Postgres (8–72 chars), the user is signed out everywhere after a reset, you cannot delete yourself / the last super admin, every action is written to `phccl_admin_log`.
+- **Only a Super Admin can change passwords** (`ALLOW_SELF_PASSWORD=false` in `cloud.js`). Set it to `true` to let every account change its own password.
+- **Rotate the seeded password now**: sign in as `vikash` → Settings → Super Admin → *Change my password*.

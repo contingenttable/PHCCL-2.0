@@ -255,11 +255,13 @@ export function settings(){
   </div>
   <p class="mini" style="margin-top:10px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>
  </section>`:''}
- ${cloudReady()&&loggedIn()&&isSuperAdmin()?`<section class="card admin-card" style="border-color:rgba(255,159,67,.35)"><h3><span class="pill-admin" style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800">Super Admin</span> All Users</h3>
-  <p class="muted">Manage all accounts and roles across the entire league.</p>
+ ${cloudReady()&&loggedIn()&&isSuperAdmin()?`<section class="card admin-card" style="border-color:rgba(255,159,67,.35)"><h3><span class="pill-admin" style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800">Super Admin</span> Portal — users &amp; passwords</h3>
+  <p class="muted">Create accounts, add or remove roles, reset passwords and delete users. Only a Super Admin sees this; the database enforces it.</p>
   <div class="row" style="flex-wrap:wrap">
-   <button class="btn primary" data-act="grantrole">${icon('plus')}Grant role</button>
-   <button class="btn" data-act="listallusers">${icon('users')}All users</button>
+   <button class="btn primary" data-act="listallusers">${icon('users')}Manage users</button>
+   <button class="btn" data-act="createuser">${icon('plus')}Create user</button>
+   <button class="btn" data-act="grantrole">${icon('plus')}Grant role</button>
+   <button class="btn" data-act="changemypw">${icon('lock')}Change my password</button>
   </div>
  </section>`:''} <section class="card"><h3>Scorer account</h3>
   <p class="muted">Signed in as <b>${esc(who()||'Not signed in')}</b>. ${cloudReady()?'Sign in here to sync your league and go live.':'Supabase not connected — sign in just locks the studio on this device.'}</p>

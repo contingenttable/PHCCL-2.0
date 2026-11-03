@@ -246,3 +246,31 @@ export const myProfile=()=>
 /* Super admin: list all users */
 export const listAllUsers=()=>
  api('/rest/v1/rpc/phccl_list_all_users',{method:'POST',authenticated:true,body:{}});
+
+/* ═══════════════ SUPER ADMIN PORTAL (rev 11) — passwords + user management ═══════════════
+   Everything here is enforced by supabase/migrations/005_superadmin_users.sql (super admin only);
+   these wrappers just call it. Passwords are sent over HTTPS to Supabase and hashed there. */
+/* false = only a Super Admin can change a password (what the league asked for).
+   Set true to let EVERY signed-in account change its own password from "My account". */
+export const ALLOW_SELF_PASSWORD=false;
+export const myEmail=()=>S_.user||'';
+const pwOk=p=>{p=String(p||'');if(p.length<8)throw Error('Password must be at least 8 characters');if(new TextEncoder().encode(p).length>72)throw Error('Password must be at most 72 bytes');return p};
+
+/* Change MY OWN password: re-checks the current one first, then updates it through Supabase Auth. */
+export async function changeMyPassword(current,next){
+ if(!S_.token)throw Error('Sign in first');
+ if(!(ALLOW_SELF_PASSWORD||isSuperAdmin()))throw Error('Only a Super Admin can change passwords — ask your Super Admin to reset yours');
+ pwOk(next);if(next===current)throw Error('The new password must be different from the current one');
+ const email=S_.user;
+ let r;try{r=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password:String(current||'')}})}catch{throw Error('Current password is wrong')}
+ adopt(r,email,S_.remember);
+ await api('/auth/v1/user',{method:'PUT',authenticated:true,body:{password:next}});
+}
+/* Super admin: set/reset anybody's password (signs that user out everywhere). */
+export const adminSetPassword=async(who,password)=>api('/rest/v1/rpc/phccl_admin_set_password',{method:'POST',authenticated:true,body:{p_email:toEmail(who),p_password:pwOk(password)}});
+/* Super admin: create an account (e-mail confirmed) with a temporary password and one or more roles. */
+export const adminCreateUser=async(who,password,roles=['player'])=>api('/rest/v1/rpc/phccl_admin_create_user',{method:'POST',authenticated:true,body:{p_email:toEmail(who),p_password:pwOk(password),p_roles:roles}});
+/* Super admin: delete an account (never yourself, never the last super admin). */
+export const adminDeleteUser=who=>api('/rest/v1/rpc/phccl_admin_delete_user',{method:'POST',authenticated:true,body:{p_email:toEmail(who)}});
+/* Remove ONE role (admins may remove scorer/team_admin/player; only super admins may remove admin/super_admin). */
+export const revokeRole=(who,role)=>api('/rest/v1/rpc/phccl_revoke_role',{method:'POST',authenticated:true,body:{p_email:toEmail(who),p_role:role}});
