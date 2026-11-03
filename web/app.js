@@ -14,6 +14,8 @@ import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData} from './perms.js';
+const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {gateView,submit as gateSubmit,isScorer,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
 /* ---------- theme ---------- */
@@ -441,17 +443,17 @@ const A={
   save();notice('Match postponed','ok')
  },
  /* teams & players */
- async newteam(){const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});
+ async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});
   if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
- async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
+ async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;if(!canEditTeam(t))return deny('change this team\u2019s squad');const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
   const r=await pickPlayer('Add to '+t.name,cands,{hint:'Same name as someone in another team? Type it under "Not listed" to create a separate person.'});if(!r)return;
   if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
   const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();notice('Player added','ok')},
- async renameteam(el){const t=teamById(el.dataset.id);const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save()}catch(err){notice(err.message,'bad')}},
- async delteam(el){const t=teamById(el.dataset.id);if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
+ async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save()}catch(err){notice(err.message,'bad')}},
+ async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
  async renameplayer(el){return A.editplayer(el)},
  async editplayer(el){
-  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;if(!canEditPlayer(p.id))return deny('edit this player');
   const ROLES=[['','— inferred from stats —'],['Batter','Batter'],['Bowler','Bowler'],['All-rounder','All-rounder'],['Wicket-keeper','Wicket-keeper']];
   const HANDS=[['','— not set —'],['Right-hand bat','Right-hand bat'],['Left-hand bat','Left-hand bat']];
   const BOWL=[['','— not set —'],['Right-arm fast','Right-arm fast'],['Right-arm medium','Right-arm medium'],['Right-arm off-spin','Right-arm off-spin'],['Right-arm leg-spin','Right-arm leg-spin'],['Left-arm fast','Left-arm fast'],['Left-arm medium','Left-arm medium'],['Left-arm orthodox','Left-arm orthodox'],['Left-arm wrist-spin','Left-arm wrist-spin'],['N/A','N/A']];
@@ -482,13 +484,13 @@ const A={
  },
  /* one record that is really two different people → split it */
  async splitplayer(el){
-  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;const ts=teamsOf(S.db,p.id);if(ts.length<2)return;
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;if(!canEditPlayer(p.id))return deny('split this player');const ts=teamsOf(S.db,p.id);if(ts.length<2)return;
   const v=await formSheet('Split into separate players',[{name:'keep',label:`Which team is the ORIGINAL ${p.name} (keeps this record and its career stats)?`,type:'select',value:ts[0].id,options:ts.map(t=>[t.id,t.name])}],
    {submit:'Split players',note:'Every other team gets its own new player with the same name. Their past innings in those teams move to the new player. This cannot be merged back automatically — export a backup first if unsure.'});
   if(!v)return;
   try{const made=splitPlayer(S.db,p.id,v.keep);save();notice(`Split done — ${made.length} new player${made.length>1?'s':''} created`,'ok')}catch(err){notice(err.message,'bad')}
  },
- async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');addToRoster(v.t,p.id);S.ui.teamTab='squad';save();notice('Added to team','ok')},
+ async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p||!canEditPlayer(p.id))return deny('edit this player');const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)&&canEditTeam(t)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');if(!canEditTeam(teamById(v.t)))return deny('add players to that team');addToRoster(v.t,p.id);S.ui.teamTab='squad';save();notice('Added to team','ok')},
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
   const v=await formSheet('New tournament',[
@@ -594,9 +596,9 @@ const A={
   S.db.fixtures=S.db.fixtures.filter(x=>x.id!==f.id);
   save();notice('Fixture deleted')},
  /* data */
- async demo(){if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
+ async demo(){if(!canWipeData())return deny('replace league data');if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
   S.db=demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
- async wipe(){if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
+ async wipe(){if(!canWipeData())return deny('erase league data');if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
  export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(route().page==='settings')render()};

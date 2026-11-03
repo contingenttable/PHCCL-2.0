@@ -7,6 +7,7 @@ import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from '.
 import {pointsTable} from './views.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData} from './perms.js';
 
 /* ---------- TEAMS ---------- */
 export function teams(){
@@ -14,8 +15,8 @@ export function teams(){
  const myIds=new Set(S.myTeamIds||[]);
  const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id);return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?' · <span class="chip ok chip-xs">Your team</span>':''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
  const players=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>{const r=by[p.id],tm=db.teams.find(t=>t.roster.includes(p.id));return `<a class="sq" href="#/player/${esc(p.id)}">${av(p.id,'sm')}<span>${esc(p.name)}<small>${esc(tm?.name||'No team')}</small></span><em>${r?`${r.runs} r · ${r.wickets} w`:'—'}</em></a>`}).join('');
- return head('Teams & players',{eyebrow:'Squads',actions:`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`})
-  +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet','Create a team and add players, or load the demo league.',`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button><button class="btn" data-act="demo">${icon('star')}Load demo league</button>`))
+ return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
+  +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button><button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''))
   +`<div class="sect"><h2>Player directory</h2><input class="search" data-input="playerQ" placeholder="Search players" value="${esc(S.ui.playerQ)}" aria-label="Search players" maxlength="60"></div><div class="card flush"><div class="sqgrid">${players||'<p class="muted pad">No players found.</p>'}</div></div>`;
 }
 
@@ -30,9 +31,9 @@ export function team(id){
   const star=(r,k,u)=>r?`<a class="perf card" href="#/player/${esc(r.id)}"><span class="eyebrow">${k}</span><div class="pf-main">${av(r.id,'lg')}<div><b>${esc(name(r.id))}</b><small>${r.matches} matches</small></div><strong>${k.includes('bat')?r.runs:r.wickets}<em>${u}</em></strong></div></a>`:'';
   body=`${tiles}<div class="grid2">${star(p.topBat,'Top batter','runs')}${star(p.topBowl,'Top bowler','wkts')}</div><div class="sect"><h2>Recent results</h2></div><div class="grid3">${p.played.slice().reverse().slice(0,6).map(matchCard).join('')||'<div class="card muted pad">No matches yet.</div>'}</div>`;
  }else if(tab==='squad'){
-  body=`<div class="row between"><h2>Squad</h2><button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div><div class="grid3">${p.roster.sort((a,b)=>b.runs+b.wickets*20-a.runs-a.wickets*20).map(r=>{const raw=db.players.find(x=>x.id===r.id)||{};const dsg=raw.designation?`<span class="chip ${raw.designation==='Captain'?'gold':''} chip-xs">${esc(raw.designation)}</span>`:'';return `<a class="pcard card" href="#/player/${esc(r.id)}">${av(r.id,'xl')}<b>${esc(name(r.id))}${raw.nickName?` <small class="pcard-nick">\u201C${esc(raw.nickName)}\u201D</small>`:''}</b>${dsg||`<small class="muted">${esc(raw.role||r.role||'—')}</small>`}<div class="pc-s"><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span><span><b>${r.catches+r.stumpings+r.runOuts}</b><small>Field</small></span></div></a>`}).join('')||empty('Empty squad','Add players to this team.')}</div>`;
+  body=`<div class="row between"><h2>Squad</h2>${canEditTeam(t)?`<button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>`:''}</div><div class="grid3">${p.roster.sort((a,b)=>b.runs+b.wickets*20-a.runs-a.wickets*20).map(r=>{const raw=db.players.find(x=>x.id===r.id)||{};const dsg=raw.designation?`<span class="chip ${raw.designation==='Captain'?'gold':''} chip-xs">${esc(raw.designation)}</span>`:'';return `<a class="pcard card" href="#/player/${esc(r.id)}">${av(r.id,'xl')}<b>${esc(name(r.id))}${raw.nickName?` <small class="pcard-nick">\u201C${esc(raw.nickName)}\u201D</small>`:''}</b>${dsg||`<small class="muted">${esc(raw.role||r.role||'—')}</small>`}<div class="pc-s"><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span><span><b>${r.catches+r.stumpings+r.runOuts}</b><small>Field</small></span></div></a>`}).join('')||empty('Empty squad','Add players to this team.')}</div>`;
  }else if(tab==='matches')body=`<div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||empty('No matches','This team has not played yet.')}</div>`;
- else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="grid2"><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div><div class="card"><h3>Manage</h3><div class="row"><button class="btn" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button>${p.played.length?'':`<button class="btn danger" data-act="delteam" data-id="${esc(t.id)}">${icon('trash')}Delete team</button>`}</div></div></div>`;
+ else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="grid2"><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div>${canEditTeam(t)?`<div class="card"><h3>Manage</h3><div class="row"><button class="btn" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button>${p.played.length?'':'<button class="btn danger" data-act="delteam" data-id="'+esc(t.id)+'">'+icon('trash')+'Delete team</button>'}</div></div>`:''}</div>`;
  return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['matches','Matches'],['stats','Stats & manage']],tab,'ttab')+`<div class="mt stack">${body}</div>`;
 }
 
@@ -93,14 +94,14 @@ export function player(id){
   body=`<div class="grid3">${ms.slice().reverse().map(matchCard).join('')||empty('No matches','This player has not played a recorded match.')}</div>`;
  }
  const inTeams=db.teams.filter(t=>t.roster.includes(id));
- const dupWarn=inTeams.length>1?`<div class="banner warn" style="margin:0 0 12px">${icon('info')}<div><b>Same record is in ${inTeams.length} teams: ${inTeams.map(t=>esc(t.name)).join(' & ')}</b><small>If these are two different people with the same name, split them so each team has its own stats.</small></div><button class="btn sm primary" data-act="splitplayer" data-id="${esc(id)}">Split players</button></div>`:'';
+ const dupWarn=inTeams.length>1?`<div class="banner warn" style="margin:0 0 12px">${icon('info')}<div><b>Same record is in ${inTeams.length} teams: ${inTeams.map(t=>esc(t.name)).join(' & ')}</b><small>If these are two different people with the same name, split them so each team has its own stats.</small></div>${canEditPlayer(id)?`<button class="btn sm primary" data-act="splitplayer" data-id="${esc(id)}">Split players</button>`:''}</div>`:'';
  const loginLine=(isAdmin()||!cloudReady())&&db.players.find(x=>x.id===id)?.email?`<div class="banner" style="margin:0 0 12px">${icon('lock')}<div><b>Login e-mail: ${esc(db.players.find(x=>x.id===id).email)}</b><small>Private — never shown on the public scoreboard.</small></div></div>`:'';
  return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a>`+banner+dupWarn+loginLine
   +tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab')
   +`<div class="mt stack">${body}</div>
   <div class="row c mt">
-   <button class="btn primary" data-act="editplayer" data-id="${esc(id)}">${icon('edit')}Edit profile</button>
-   <button class="btn" data-act="addtoteam" data-id="${esc(id)}">${icon('users')}Add to team</button>
+   ${canEditPlayer(id)?`<button class="btn primary" data-act="editplayer" data-id="${esc(id)}">${icon('edit')}Edit profile</button>
+   <button class="btn" data-act="addtoteam" data-id="${esc(id)}">${icon('users')}Add to team</button>`:''}
    <a class="btn" href="#/teams">${icon('back')}All players</a>
   </div>`;
 }
@@ -240,7 +241,7 @@ export function settings(){
    ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
    :'Data lives only on this device. Connect Supabase to sync across devices.'}</p>
   <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button><label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label></div>
-  <div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>
+  ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>`:''}
  </section>
  <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
  ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers &amp; Teams</h3>
