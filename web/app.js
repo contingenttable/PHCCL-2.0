@@ -32,6 +32,35 @@ let toastT;export const notice=(msg,kind='')=>{const t=$('#toast');t.textContent
 const PAGES={home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
 const NAVKEY={match:'matches',team:'teams',player:'teams'};
 const TITLE={home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
+
+/* Role-based page access — returns true if the current user can see this page */
+function canAccessPage(page){
+ const role=G._cachedRole||'';
+ // Settings: only admin/super_admin
+ if(page==='settings') return ['admin','super_admin'].includes(role);
+ // Scoring page: admin, super_admin, scorer (not team_admin or player)
+ if(page==='score') return ['admin','super_admin','scorer'].includes(role);
+ // Tournaments: admin/super_admin only (they create tournaments)
+ if(page==='tournaments') return ['admin','super_admin'].includes(role);
+ // Everything else: any signed-in role can see
+ return true;
+}
+
+/* Nav items per role */
+function navItems(){
+ const role=G._cachedRole||'';
+ const all=[
+  {page:'home',label:'Home',ic:'home'},
+  {page:'score',label:'Score',ic:'pulse'},
+  {page:'matches',label:'Matches',ic:'calendar'},
+  {page:'teams',label:'Teams',ic:'users'},
+  {page:'tournaments',label:'Tournaments',ic:'award'},
+  {page:'stats',label:'Stats',ic:'chart'},
+  {page:'settings',label:'Settings',ic:'settings'},
+ ];
+ return all.filter(n=>canAccessPage(n.page));
+}
+
 let lastKey='',lastRoute=null,lastMode='';
 const route=()=>{
  const parts=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');
@@ -77,6 +106,20 @@ export function render(){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
  const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
  view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.classList.toggle('is-gate',r.mode==='gate');
+ 
+ /* Update nav visibility based on role */
+ if(r.mode==='scorer'){
+  const navEl=document.getElementById('nav');
+  if(navEl){
+   const items=navItems();
+   navEl.querySelectorAll('[data-nav]').forEach(a=>{
+    const pg=a.dataset.nav;
+    const visible=items.some(n=>n.page===pg);
+    a.style.display=visible?'':'none';
+   });
+  }
+ }
+
  try{
   if(r.mode==='broadcast'){
    view.innerHTML=BC.broadcastView(arg);
@@ -585,6 +628,7 @@ const A={
    }
    // 4. Save locally then immediately force-push to Supabase so team is visible everywhere
    persist();
+   render(); // Update UI immediately to show the new team
    notice(`Team "${v.teamname}" added — syncing to cloud…`);
    FX.burst();
    // Push league now (not debounced) so the team shows immediately on other devices
@@ -595,6 +639,8 @@ const A={
    } else {
     notice(`Team "${v.teamname}" added to league`,'ok');
    }
+   // Close the registrations panel and show the teams list so admin sees the new team
+   location.hash='#/teams';
    A.viewregs();
   }catch(err){notice(err.message,'bad')}
  },
