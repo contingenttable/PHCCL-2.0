@@ -1,7 +1,7 @@
 # PHCCL fixes — registration → team, roles, super-admin login
 
 ## RUN ORDER (Supabase → SQL Editor)
-1. `001_complete.sql` (first install only — edit the password in section 5 first; it refuses to re-run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`**  6. **`006_security_hardening.sql`**  7. *(optional)* `007_lock_legacy_tables.sql`  8. **`008_owner_player_roles.sql`** (002–008 are safe to re-run; always in this order). Then run **`supabase/diagnostics.sql`**.
+1. `001_complete.sql` (first install only — edit the password in section 5 first; it refuses to re-run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`**  6. **`006_security_hardening.sql`**  7. *(optional)* `007_lock_legacy_tables.sql`  8. **`008_owner_player_roles.sql`**  9. **`009_player_portal_link_safety.sql`** (run in order; 009 is safe to re-run). Then run **`supabase/diagnostics.sql`**.
 Then redeploy the web app. Sign in with the **password** tab: username `vikash` + the password you set in 001 (rotate it if it was ever `Vikash@9`).
 
 ## Why registrations / teams never showed
@@ -89,3 +89,11 @@ The old default super-admin password was printed in the README/SQL (now removed)
 
 **Tests.** `web/tests/owner-player.test.js` (14, total 102 pass) · `supabase/tests/owner-player-suite.sh` (51) · `supabase/tests/attack-suite.sh` (44) · `npm run build` passes (dist rebuilt).
 **How the SQL was tested:** scratch PostgreSQL 16 → `tests/stub-supabase.sql` → 001 (placeholder password replaced) → 002 … 008, then both suites; 008 re-run twice; 008 applied on top of existing data (backfill checked); diagnostics run before and after 008.
+
+## Round 7 — Team Admin editing + linked-player dashboard
+- Team pages surface **Edit team** and **Add player** immediately. Existing profile edit buttons remain limited to Admins or Team Admins of the player's team(s).
+- Team name and squad names synchronize through new database RPCs. Admins can create shared teams; Admins and the assigned Team Admin can update the exact team's name and roster. Migration 009 enforces the server-side scope.
+- A linked Player account sees their published runs, batting average/strike rate, wickets, economy, and recent match performances under **My account**. This uses matches intentionally published with **Go live**; private/offline matches are not exposed.
+- Changing a player's login replaces the previous same-player link in one database transaction. Migration 009 backfills legacy user-id links so Team Admin cross-team checks cover old installations as well.
+- Team Admin edits to a player shared with an unmanaged team are blocked to prevent unintended cross-team profile changes.
+- Run migration 009 and redeploy the web files. The supplied archive was not connected to or deployed against the live Supabase project; updating source files alone does not change the hosted account/database.

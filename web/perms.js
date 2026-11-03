@@ -17,7 +17,7 @@ const owns=(ids,t)=>!!t&&(ids||[]).some(i=>i===t.id||i===t.cloudId);
 const top=roles=>roles.includes('super_admin')||roles.includes('admin');
 export const mayCreateTeam=roles=>top(roles);
 export const mayEditTeam=(roles,ids,team)=>top(roles)||(roles.includes('team_admin')&&owns(ids,team));
-export const mayEditPlayer=(roles,ids,teamsOfPlayer)=>top(roles)||(roles.includes('team_admin')&&(teamsOfPlayer||[]).some(t=>owns(ids,t)));
+export const mayEditPlayer=(roles,ids,teamsOfPlayer)=>top(roles)||(roles.includes('team_admin')&&(teamsOfPlayer||[]).length>0&&(teamsOfPlayer||[]).every(t=>owns(ids,t)));
 export const mayWipeData=roles=>roles.includes('super_admin');   // Load demo league, Erase all data AND Restore backup (it replaces everything)
 /* Splitting a shared player rewrites the records of EVERY team he plays for, so a Team Admin may only do it when all of them are theirs. */
 export const maySplitPlayer=(roles,ids,teamsOfPlayer)=>top(roles)||(roles.includes('team_admin')&&(teamsOfPlayer||[]).length>0&&(teamsOfPlayer||[]).every(t=>owns(ids,t)));

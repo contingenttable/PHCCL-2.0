@@ -8,7 +8,7 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
@@ -17,11 +17,13 @@ import * as TOUCH from './touch.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf} from './perms.js';
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
 import {assignTeamAdmin} from './cloud.js';
+import {playerPortal as buildPlayerPortal} from './player-portal.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
 const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
 const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/008_owner_player_roles.sql in the Supabase SQL Editor first'):err;
+const need009=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/009_player_portal_link_safety.sql in the Supabase SQL Editor first'):err;
 const UM={sheet:null};
 import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
@@ -226,10 +228,25 @@ async function loadIdentity(){
  S.profile=Array.isArray(prof)?(prof[0]||null):null;
  const t=parseTeamRows(rows);S.myTeamRows=t.rows;S.myTeamIds=t.ids;S.myAdminTeamIds=t.adminIds;
 }
+async function refreshPlayerPortal(){
+ if(!S.profile){S.playerPortal=null;return}
+ S.playerPortal={loading:true};
+ try{S.playerPortal=buildPlayerPortal(await listPlayerPublic(),S.profile)}
+ catch(err){S.playerPortal={linked:true,error:err?.message||'Could not load published player stats',stats:null,history:[]}}
+ if(route().page==='me')render();
+}
 async function syncRoles(){G._cachedRole=await loadRole();G._roles=myRoles();G._rolesLoaded=true;return G._cachedRole}
 /* Pending registrations count (admins) → shown on the Settings button + a toast. */
 async function refreshPending(){try{const rows=await listRegistrations('pending');const n=Array.isArray(rows)?rows.length:0;
  if(n!==S.pendingRegs){const first=S.pendingRegs===undefined;S.pendingRegs=n;if(n&&first)notice(`${n} team registration${n>1?'s':''} waiting for approval — Settings → Team registrations`);if(route().page==='settings')render()}}catch{}}
+async function syncTeamRecord(t,{create=false}={}){
+ if(!t||!cloudReady()||!loggedIn()||!isScorerRole())return;
+ const roster=(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean);
+ try{
+  if(create&&!t.cloudId){await createTeamRecord(t.id,t.name,roster);t.cloudId=t.id;save()}
+  else await updateTeamRecord(t.cloudId||t.id,t.name,roster);
+ }catch(err){notice('Saved on this device, but the shared team update failed: '+need009(err).message,'bad')}
+}
 /* Teams created server-side by approvals → local league (shared by every admin / assigned scorer).
    Matching: same cloudId → skip; same name → just link; otherwise create team + players locally. */
 async function mergeServerTeams(){
@@ -238,10 +255,18 @@ async function mergeServerTeams(){
  let changed=false;const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
  for(const r of rows){
   let t=S.db.teams.find(x=>x.cloudId===r.id)||S.db.teams.find(x=>norm(x.name)===norm(r.name));
+  const names=(Array.isArray(r.players)?r.players:[]).map(p=>typeof p==='string'?p:p?.name).filter(Boolean);
   if(!t){
-   const names=(Array.isArray(r.players)?r.players:[]).map(p=>typeof p==='string'?p:p?.name).filter(Boolean);
    try{t=team(S.db,r.name,names)}catch{continue}
    changed=true;
+  }
+  else{
+   if(t.name!==r.name){try{updateTeam(S.db,t.id,{name:r.name});changed=true}catch{}}
+   if(Array.isArray(r.players)){
+    const existing=new Map(t.roster.map(id=>S.db.players.find(p=>p.id===id)).filter(Boolean).map(p=>[norm(p.name),p.id]));
+    const roster=names.map(n=>existing.get(norm(n))||player(S.db,n,t.id));
+    if(roster.length!==t.roster.length||roster.some((id,i)=>id!==t.roster[i])){t.roster=[...new Set(roster)];changed=true}
+   }
   }
   if(t.cloudId!==r.id){t.cloudId=r.id;changed=true}
  }
@@ -249,7 +274,7 @@ async function mergeServerTeams(){
  return changed;
 }
 async function hydrateLeague({announce=false}={}){
- if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];S.myAdminTeamIds=null;S.myTeamRows=[];S.profile=null;return}
+ if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];S.myAdminTeamIds=null;S.myTeamRows=[];S.profile=null;S.playerPortal=null;return}
  clearTimeout(leagueTimer);
  try{
   await ensureAuthUser();
@@ -257,6 +282,7 @@ async function hydrateLeague({announce=false}={}){
   // Load and cache role for UI display
   // roles, team membership and linked player together, in parallel with the league pull
   await loadIdentity();                      // roles first: pullLeague / pushLeague do nothing without a scoring role
+  await refreshPlayerPortal();                // linked players can still see public match history without scorer rights
   if(route().page==='me')render();
   const remote=await pullLeague();
   if(remote&&(leagueEmpty(S.db)||stamp(remote.updatedAt)>stamp(S.db.updatedAt)+2000)){
@@ -460,13 +486,13 @@ const A={
   save();notice('Match postponed','ok')
  },
  /* teams & players */
- async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});
-  if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
+ async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'With Supabase connected, the team name and squad are shared with league accounts. Team logos stay on this device unless published with a match.'});
+  if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();await syncTeamRecord(t,{create:true});location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
  async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;if(!canEditTeam(t))return deny('change this team\u2019s squad');const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
   const r=await pickPlayer('Add to '+t.name,cands,{hint:'Same name as someone in another team? Type it under "Not listed" to create a separate person.'});if(!r)return;
   if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
-  const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();notice('Player added','ok')},
- async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Stored on this device; if you broadcast a match, the team logo is shared with its public score.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save()}catch(err){notice(err.message,'bad')}},
+  const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();await syncTeamRecord(t);notice('Player added','ok')},
+ async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when Supabase is connected.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
  async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
  async renameplayer(el){return A.editplayer(el)},
  async editplayer(el){
@@ -487,22 +513,21 @@ const A={
    {name:'designation',label:'Team designation',  type:'select', value:p.designation||'', options:DESIG},
   ],{submit:'Save profile',note:'Scoring name is what appears on the scorecard. Nick name is optional; if it matches the scoring name it won\u2019t be shown. Nicknames are published when a match goes live \u2014 use a broadcast-safe alias. Pictures are compressed on this device.'});
   if(!v)return;
-  const before=p.email||'';
-  try{updatePlayer(S.db,p.id,v)}catch(err){return notice(err.message,'bad')}
-  save();notice('Profile updated','ok');
-  // E-mail = username: link (or unlink) the login account of this player
-  // E-mail change → (un)link the login. A league admin may do it for anyone; a Team Admin for players of a team they manage (themselves included).
-  if(cloudReady()&&loggedIn()&&(p.email||'')!==before){
-   const lt=linkTeamOf(p.id);
-   if(lt){
-    try{
-     if(before&&before!==p.email)await unlinkPlayer(before).catch(()=>{});
-     if(p.email){const t=lt.id?lt:teamsOf(S.db,p.id)[0];const res=await linkPlayer(p.email,p.name,t?(t.cloudId||t.id):'',t?.name||'');
-      notice(String(res).includes('pending')?`Saved. ${p.email} gets the Player role automatically once that e-mail is confirmed and signs in.`:`${p.email} is linked — they can sign in and see their profile`,'ok');
-      if(normName(p.email)===normName(myEmail()))await loadIdentity().then(()=>render())}
-    }catch(err){notice('Saved on this device, but linking failed: '+err.message,'bad')}
-   }else if(p.email)notice('E-mail saved on this device. Only a league admin or the Team Admin of this player\u2019s team can give it login access.');
-  }
+  const before=p.email||'',requested=String(v.email||'').trim().toLowerCase(),lt=linkTeamOf(p.id);
+  const remoteLink=cloudReady()&&loggedIn()&&!!lt&&requested!==before;
+  try{updatePlayer(S.db,p.id,{...v,email:remoteLink?before:requested})}catch(err){return notice(err.message,'bad')}
+  save();await Promise.all(teamsOf(S.db,p.id).map(t=>syncTeamRecord(t)));notice('Profile updated','ok');
+  // Migration 009 performs relinking in one database transaction; keep the old e-mail locally until it succeeds.
+  if(remoteLink){
+   try{
+    let res='linked';
+    if(requested){const t=lt.id?lt:teamsOf(S.db,p.id)[0];res=await linkPlayer(requested,p.name,t?(t.cloudId||t.id):'',t?.name||'')}
+    else if(before)await unlinkPlayer(before);
+    updatePlayer(S.db,p.id,{email:requested});save();
+    notice(requested?(String(res).includes('pending')?`Saved. ${requested} gets the Player role after confirming this e-mail.`:`${requested} is linked — they can sign in and see their profile`):'Player login unlinked','ok');
+    if(normName(requested)===normName(myEmail())||normName(before)===normName(myEmail())){await loadIdentity();await refreshPlayerPortal()}
+   }catch(err){notice('Profile saved, but the login link was not changed: '+need009(err).message,'bad')}
+  }else if(requested!==before&&requested)notice('E-mail saved on this device only. A league admin or the Team Admin of this player\'s team must link the login.');
  },
  /* one record that is really two different people → split it */
  async splitplayer(el){
@@ -512,7 +537,7 @@ const A={
   if(!v)return;
   try{const made=splitPlayer(S.db,p.id,v.keep);save();notice(`Split done — ${made.length} new player${made.length>1?'s':''} created`,'ok')}catch(err){notice(err.message,'bad')}
  },
- async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p||!canEditPlayer(p.id))return deny('edit this player');const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)&&canEditTeam(t)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');if(!canEditTeam(teamById(v.t)))return deny('add players to that team');addToRoster(v.t,p.id);S.ui.teamTab='squad';save();notice('Added to team','ok')},
+ async addtoteam(el){const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p||!canEditPlayer(p.id))return deny('edit this player');const v=await formSheet('Add to team',[{name:'t',label:'Team',type:'select',options:S.db.teams.filter(t=>!t.roster.includes(p.id)&&canEditTeam(t)).map(t=>[t.id,t.name])}]);if(!v?.t)return notice('No team selected');const t=teamById(v.t);if(!canEditTeam(t))return deny('add players to that team');addToRoster(t.id,p.id);S.ui.teamTab='squad';save();await syncTeamRecord(t);notice('Added to team','ok')},
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
   const v=await formSheet('New tournament',[
@@ -742,13 +767,13 @@ const A={
   if(!v)return;const c=ch[+v.pick];if(!c)return;
   try{await linkPlayer(myEmail(),c.player.name,c.team.cloudId||c.team.id,c.team.name);
    if(!c.player.email){try{updatePlayer(S.db,c.player.id,{email:myEmail().toLowerCase()});save()}catch{}}
-   await loadIdentity();notice(`You are linked as ${c.player.name}`,'ok');FX.burst();render()}
-  catch(err){notice(need008(err).message,'bad')}
+   await loadIdentity();await refreshPlayerPortal();notice(`You are linked as ${c.player.name}`,'ok');FX.burst();render()}
+  catch(err){notice(need009(err).message,'bad')}
  },
  async unlinkme(){
   if(!cloudReady()||!loggedIn())return;
   if(!(await confirmSheet('Unlink my player?','Your account stops being linked to a squad player. Your other roles stay as they are.',{ok:'Unlink'})))return;
-  try{await unlinkPlayer(myEmail());await loadIdentity();notice('Unlinked','ok');render()}catch(err){notice(err.message,'bad')}
+  try{await unlinkPlayer(myEmail());await loadIdentity();await refreshPlayerPortal();notice('Unlinked','ok');render()}catch(err){notice(err.message,'bad')}
  },
  /* from a player profile: a league admin, or the Team Admin of that player's team, links a login */
  async linkthisplayer(el){
@@ -761,8 +786,8 @@ const A={
   try{const res=await linkPlayer(em,p.name,t?(t.cloudId||t.id):'',t?.name||'');
    if(p.email!==em){try{updatePlayer(S.db,p.id,{email:em});save()}catch{}}
    notice(String(res).includes('pending')?`Saved — ${em} gets the Player role once it is confirmed and signs in`:`${em} is linked to ${p.name}`,'ok');
-   if(em===normName(myEmail()))await loadIdentity();render()}
-  catch(err){notice(need008(err).message,'bad')}
+   if(em===normName(myEmail())){await loadIdentity();await refreshPlayerPortal()}render()}
+  catch(err){notice(need009(err).message,'bad')}
  },
  async grantrole(){
   const v=await formSheet('Grant role',[

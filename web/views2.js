@@ -35,7 +35,8 @@ export function team(id){
   body=`<div class="row between"><h2>Squad</h2>${canEditTeam(t)?`<button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>`:''}</div><div class="grid3">${p.roster.sort((a,b)=>b.runs+b.wickets*20-a.runs-a.wickets*20).map(r=>{const raw=db.players.find(x=>x.id===r.id)||{};const dsg=raw.designation?`<span class="chip ${raw.designation==='Captain'?'gold':''} chip-xs">${esc(raw.designation)}</span>`:'';return `<a class="pcard card" href="#/player/${esc(r.id)}">${av(r.id,'xl')}<b>${esc(name(r.id))}${raw.nickName?` <small class="pcard-nick">\u201C${esc(raw.nickName)}\u201D</small>`:''}</b>${dsg||`<small class="muted">${esc(raw.role||r.role||'—')}</small>`}<div class="pc-s"><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span><span><b>${r.catches+r.stumpings+r.runOuts}</b><small>Field</small></span></div></a>`}).join('')||empty('Empty squad','Add players to this team.')}</div>`;
  }else if(tab==='matches')body=`<div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||empty('No matches','This team has not played yet.')}</div>`;
  else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="grid2"><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div>${canEditTeam(t)?`<div class="card"><h3>Manage</h3><div class="row"><button class="btn" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button>${p.played.length?'':'<button class="btn danger" data-act="delteam" data-id="'+esc(t.id)+'">'+icon('trash')+'Delete team</button>'}</div></div>`:''}</div>`;
- return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['matches','Matches'],['stats','Stats & manage']],tab,'ttab')+`<div class="mt stack">${body}</div>`;
+ const manageBar=canEditTeam(t)?`<div class="row mt"><button class="btn primary" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div>`:'';
+ return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+manageBar+tabs([['overview','Overview'],['squad','Squad'],['matches','Matches'],['stats','Stats & manage']],tab,'ttab')+`<div class="mt stack">${body}</div>`;
 }
 
 /* ---------- PLAYER PROFILE ---------- */
@@ -281,10 +282,10 @@ export function settings(){
    <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
   </form>
   <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
-  <p class="mini mt">Required SQL migrations (run once in Supabase → SQL Editor):<br>
-   <code>001_complete.sql</code> → … → <code>008_owner_player_roles.sql</code></p>
+  <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br>
+   <code>001_complete.sql</code> → … → <code>008_owner_player_roles.sql</code> → <code>009_player_portal_link_safety.sql</code></p>
  </section>
- </div><p class="mini c mt">local · rev 8 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
+ </div><p class="mini c mt">local · rev 9 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
 /* ---------- MY ACCOUNT: every hat the signed-in account wears — roles, per-team rights, and which squad player it is ---------- */
@@ -296,6 +297,12 @@ export function me(){
  const choices=manages?selfLinkChoices(S.db,isAdmin()?S.db.teams.map(t=>t.id):(S.myAdminTeamIds||S.myTeamIds||[])):[];
  const career=pl?careerFor(S.db).find(r=>r.id===pl.id):null;
  const both=hasRole('team_admin')&&(hasRole('player')||!!p);
+ const accountTools=isAdmin()?`<section class="card pad"><h3>Account &amp; role tools</h3><p class="muted">${isSuperAdmin()?'Create user accounts, grant or remove roles, and manage team registrations.':'Grant or remove Player, Scorer, and Team Admin roles. Only a Super Admin can create users or grant Admin/Super Admin roles.'}</p><a class="btn primary" href="#/settings">${icon('settings')}Open admin tools</a></section>`:'';
+ const portal=S.playerPortal,ps=portal?.stats;
+ const playerDashboard=p?`<section class="card pad"><h3>My player stats</h3><p class="muted">Your performances from matches that were published with Go live.</p>
+  ${portal?.loading?'<p class="muted">Loading your published matches…</p>':portal?.error?`<p class="muted">Could not load match history: ${esc(portal.error)}</p>`:ps?.matches?`<div class="stat-strip">${tile('Matches',ps.matches)}${tile('Runs',ps.runs)}${tile('Batting average',ps.outs?fx(ps.runs/ps.outs,1):'—')}${tile('Strike rate',ps.ballsFaced?fx(100*ps.runs/ps.ballsFaced,1):'—')}${tile('Wickets',ps.wickets)}${tile('Bowling economy',ps.bowlingBalls?fx(6*ps.bowlingRuns/ps.bowlingBalls,2):'—')}</div>
+   <div class="sect"><h3>Recent performances</h3></div><div class="picklist">${portal.history.slice(0,8).map(m=>`<div class="pick"><span><b>vs ${esc(m.opponent||'—')}</b><small>${esc(dateStr(m.updatedAt))}${m.teamScore?` · ${esc(m.teamScore)}`:''}${m.result?` · ${esc(m.result)}`:''}</small></span><em>${m.bat.balls||m.bat.runs?`Bat ${m.bat.runs}${m.bat.outs?'':'*'} (${m.bat.balls})`:''}${m.bat.balls||m.bat.runs?' · ':''}${m.bowl.balls||m.bowl.wickets?`Bowl ${m.bowl.wickets}/${m.bowl.runs}`:''}</em></div>`).join('')}</div>`:'<p class="muted">No published matches found yet. Your scorer or Team Admin must publish a match with Go live before it appears here.</p>'}
+  <p class="mini mt">Only intentionally published scorecards are available here. Offline or unpublished matches remain private to the scorer.</p></section>`:'';
  const playerCard=p
   ?`<section class="card pad"><h3>Linked player</h3><p>${pl?`<a href="#/player/${esc(pl.id)}"><b>${esc(pl.name)}</b></a>`:`<b>${esc(p.player_name)}</b> <small class="muted">(not found in the squads on this device yet)</small>`}${p.team_name?` · ${esc(p.team_name)}`:''}</p>
      ${career?`<p class="muted">${career.runs||0} runs · ${career.wickets||0} wickets in recorded matches</p>`:''}
@@ -305,7 +312,9 @@ export function me(){
  return head('My account',{eyebrow:loginUser()||'Account'})
  +`<section class="card pad"><h3>Roles</h3><p class="muted">One account can hold several roles at once. You can use everything each role allows${both?' — here you are both a Team Admin and a Player':''}.</p><div class="chips">${rs.length?rs.map(r=>`<span class="chip ok" title="${esc(info[r]?.[1]||'')}">${esc(info[r]?.[0]||r)}</span>`).join(''):'<span class="chip bad">No role yet — ask an admin</span>'}</div>
   <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
+ +accountTools
  +playerCard
+ +playerDashboard
  +(caps.length?`<section class="card pad"><h3>My teams</h3><p class="muted">Rights are per team: you can edit a team only where you are its Team Admin.</p><div class="grid3">${caps.map(({team:t,capacity})=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players · <span class="chip ok chip-xs">${capacity==='team_admin'?'Team Admin':'Scorer'}</span></small></div></div></a>`).join('')}</div></section>`:'')
  +`<section class="card pad"><div class="row"><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a><button class="btn" data-act="signout">${icon('logout')}Sign out</button></div></section>`;
 }

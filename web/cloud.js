@@ -108,6 +108,8 @@ export async function deletePublished(id){
    on other devices can see upcoming matches without any extra DB table.
    Row ID is a fixed UUID that the viewer filters out of the scores list. */
 export const SCHEDULE_ID='00000000-0000-0000-0000-000000000002';
+/* Read-only history for a linked player account; the schedule sentinel is not a match. */
+export const listPlayerPublic=()=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=neq.${SCHEDULE_ID}&order=updated_at.desc&limit=1000`);
 
 export function buildScheduleSnapshot(db){
  const nm=id=>db.teams.find(t=>t.id===id)?.name||'';
@@ -205,7 +207,8 @@ export const approveRegistration=(regId,note='',ownerEmail='',teamName='',ownerP
 
 /* Server-side teams created by approvals (visible to every admin / assigned scorer) */
 export const listTeams=()=>api('/rest/v1/rpc/phccl_list_teams',{method:'POST',authenticated:true,body:{}});
-
+export const createTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_create_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
+export const updateTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_update_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
 /* Admin: reject */
 export const rejectRegistration=(regId,note='')=>
  api('/rest/v1/rpc/phccl_reject_registration',{method:'POST',authenticated:true,
