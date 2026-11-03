@@ -67,4 +67,5 @@ The old default super-admin password was printed in the README/SQL (now removed)
 
 **Not fixable from code — do in Supabase:** turn OFF *Allow new users to sign up*, turn ON *Confirm email*, rotate the old default password, then run `diagnostics.sql`.
 
+
 **Live-database findings (round 5b):** the first diagnostics run showed anon could still EXECUTE 12 phccl_ functions (002 re-created them after 003) → 006 now re-applies the grant loop itself, so order no longer matters. It also found four leftover tables (`phccl_scoring_assignments`, `phccl_profiles`, `phccl_matches`, `phccl_events`) writable by the public → optional `007_lock_legacy_tables.sql`.
