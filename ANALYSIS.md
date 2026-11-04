@@ -42,3 +42,11 @@ The supplied README contains a literal admin username/password. If that password
 - Fonts self-hosted (`fonts.css`, `fonts/`), CSP no longer allows Google Fonts. Service-worker cache bumped to `phccl2-v9-ux`.
 - Toast moved to the top and sized to its text; points-table header alignment fixed; `--dim` text token now meets WCAG AA.
 - All visual changes are in `web/ux.css` (loaded last). New tests: `web/tests/ux.test.js` (137 tests total, all passing).
+
+## Viewer + player card upgrade (rev 2.2)
+
+- **One player card everywhere.** New `web/playercard.js` holds the single player tile (`playerCard`, `cardRow`, `roleOf`, `ROLES`). The Teams-tab *Player directory* and each team's *Squad* tab now render the exact same card (avatar ring, team, role + designation / Top-scorer tags, Mat · Runs · Wkts, Avg · SR · Eco). The legacy `.pcard` tile is no longer used. Squad "Top scorer / Top wickets" tags compare within the squad.
+- **Viewer redesign** (Live, Recent, Stats, Match) in the new `web/viewer-pro.css`, loaded after `ux.css`: ambient aurora backdrop, floating pill navigation (bottom bar on phones), glass cards with accent edges, gradient LIVE chip, active-batting-team highlight, status ribbons, dark and light themes, `prefers-reduced-motion` respected.
+- **New viewer features** (`web/viewer.js`): chase / overs progress bar with required run rate on live cards and the match hero; Live ribbon (Live · Upcoming · Finished); Recent ribbon (matches · runs · top score) and winner crown on result cards; Stats podium (2nd · 1st · 3rd) with the remaining ranks as bars scaled to the leader; icon stat tiles; strike-rate column on the match batting table.
+- Service-worker cache bumped to `phccl2-v10-viewer-pro`. `dist/` rebuilt.
+- Tests: `web/tests/viewer-pro.test.js` added → **148 tests, all passing**. Visual checks were done in headless Chromium (390 px phone and 1280 px desktop, dark and light) against the demo league; not tested on physical devices or against your live Supabase project.
