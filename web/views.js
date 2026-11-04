@@ -3,6 +3,7 @@ import {canWipeData} from './perms.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
 import {project} from './engine.js';
+import {assignedCard} from './assign-ui.js';
 import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,ballChip,ballText,dismissal,matchCard,formChips,inningsLine,av} from './ui.js';
@@ -20,6 +21,7 @@ export function home(){
  const onboarding=!db.matches.length&&!db.teams.length;
  return `<section class="hero"><div class="hero-in"><span class="eyebrow">Match control centre</span><h1>Score every ball.<br><span class="grad">Own every moment.</span></h1><p>Tennis-ball cricket scoring built for gully, club and league cricket — live scorecards, player profiles and tournament tables, all offline.</p><div class="row"><button class="btn primary lg" data-act="quick">${icon('zap')}Quick match</button><a class="btn lg" href="#/stats">${icon('chart')}Leaderboards</a></div></div><div class="hero-art" aria-hidden="true"><svg class="ballart" viewBox="0 0 64 64"><use href="#tball"/></svg></div></section>
  ${onboarding?`<div class="card onb"><h3>Welcome to local</h3><p class="muted">Start a Quick Match, or load a ready-made demo league (4 teams, 7 matches) to explore every screen.</p><div class="row"><button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}</div></div>`:''}
+ ${assignedCard()}
  ${live.length?`<div class="sect"><h2>Live now</h2></div><div class="hscroll">${live.map(matchCard).join('')}</div>`:''}
  <div class="stat-strip">${tile('Matches',db.matches.length)}${tile('Teams',db.teams.length)}${tile('Players',db.players.length)}${tile('Runs scored',tot.r)}${tile('Wickets',tot.w)}</div>
  ${top('runs')||top('wickets')?`<div class="sect"><h2>Top performers</h2><a class="more" href="#/stats">All leaderboards ${icon('next')}</a></div><div class="grid3">${perf('runs','Orange cap · Most runs','runs')}${perf('wickets','Purple cap · Most wickets','wkts')}${perf('mvp','MVP points','pts')}</div>`:''}
@@ -37,7 +39,7 @@ export function pointsTable(tid,compact=false){
 export function score(){
  const c=current();
  const sel=S.db.matches.length?`<select class="sel" data-change="selectMatch" aria-label="Choose match">${S.db.matches.slice().reverse().map(m=>`<option value="${esc(m.id)}"${m.id===S.selected?' selected':''}>${esc(name(m.teamA))} vs ${esc(name(m.teamB))} · ${esc(m.status)}</option>`).join('')}</select>`:'';
- if(!c)return head('Live scoring',{eyebrow:'Scorer console'})+empty('No match yet','Create a match in seconds — team names and overs are all you need.',`<button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`);
+ if(!c)return head('Live scoring',{eyebrow:'Scorer console'})+assignedCard()+empty('No match yet','Create a match in seconds — team names and overs are all you need.',`<button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`);
  const {m,inn}=c,p=project(inn,m.rules),bp=bpOf(m),done=m.status==='completed',postponed=m.status==='postponed',locked=done||postponed||inn.status!=='live',cs=chase(m,inn),thisOver=lastOver(inn,m.rules);
  const need=!p.striker||!p.nonStriker||!p.bowler,bz=p.bowlers[p.bowler];
  const bat=(id,star)=>{const z=p.batters[id]||{runs:0,balls:0,fours:0,sixes:0};return `<button class="oc" data-act="pick" data-role="${star}" ${locked?'disabled':''}><span class="oc-l">${star==='striker'?'Striker':'Non-striker'}</span>${id?`<b>${esc(name(id))}${star==='striker'?' <span class="cap">*</span>':''}</b><small>${z.runs} (${z.balls}) · ${z.fours}×4 ${z.sixes}×6</small>`:'<b class="pending">Select batter</b>'}</button>`};

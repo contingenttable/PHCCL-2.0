@@ -73,33 +73,44 @@ export const sendCode=email=>raw('/auth/v1/otp',{method:'POST',body:{email,creat
 export async function verifyCode(email,token,remember=false){const u=adopt(await raw('/auth/v1/verify',{method:'POST',body:{type:'email',email,token:token.trim()}}),email,remember);await loadRole();return u}
 export function logout(){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[]};persistSession()}
 
+/* ---- this device's id: lets the server allow only ONE phone/tablet to score a match at a time ---- */
+let DEV='';
+export const deviceId=()=>{if(DEV)return DEV;try{DEV=localStorage.getItem('phccl-device')||'';if(DEV.length<8){DEV='dev-'+(globalThis.crypto?.randomUUID?.()||Math.random().toString(36).slice(2)+Date.now().toString(36));localStorage.setItem('phccl-device',DEV)}}catch{DEV=DEV||'dev-'+Math.random().toString(36).slice(2,12)+Date.now().toString(36)}return DEV};
+const missingFn=e=>/Could not find the function|schema cache|PGRST202/i.test(String(e?.message||e));
+
 export async function publish(m,db,project){
  if(!m)throw Error('Match required');
  if(!/^[0-9a-f-]{36}$/i.test(m.id))throw Error('Match identifier incompatible with online publishing');
  if(!await ensureAuthUser())throw Error('Scorer sign-in required');
  if(!isScorerRole())throw Error('Your account is not a scorer — ask an admin to grant the Scorer role');
  // Only the public snapshot is uploaded: no internal ids, tokens or audit data.
+ const snapshot=buildSnapshot(m,db,project);
+ // 010: the server checks this account is THE assigned scorer of THIS match, on ONE device, and that the result is not locked.
+ try{return await api('/rest/v1/rpc/phccl_publish_score',{method:'POST',authenticated:true,body:{p_match_id:m.id,p_snapshot:snapshot,p_session:deviceId()}})}
+ catch(err){if(!missingFn(err))throw err}
+ // database without 010 → the old direct upsert (first publisher owns the row)
  return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
-  body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}});
+  body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:snapshot,updated_at:new Date().toISOString()}});
 }
 export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&order=updated_at.desc&limit=40');
-export const unpublish=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
+const unpublishLegacy=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
+export async function unpublish(id){
+ try{return await api('/rest/v1/rpc/phccl_withdraw_score',{method:'POST',authenticated:true,body:{p_match_id:id,p_delete:false}})}
+ catch(err){if(!missingFn(err))throw err}
+ return unpublishLegacy(id);
+}
 /* Hard-delete a published score row from Supabase so it never reappears.
    Falls back to unpublish() if the scorer doesn't have DELETE permission yet
    (i.e. migrations 001–006 haven't all been run). */
 export async function deletePublished(id){
  if(!cloudReady()||!loggedIn())return;
  if(!await ensureAuthUser()||!isScorerRole())return;
+ try{await api('/rest/v1/rpc/phccl_withdraw_score',{method:'POST',authenticated:true,body:{p_match_id:id,p_delete:true}});return}
+ catch(err){if(!missingFn(err))throw err}
  try{
   await api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',authenticated:true,headers:{Prefer:'return=minimal'}});
  }catch(err){
-  // 403 / permission denied → a delete policy is missing; fall back to soft-delete
-  const msg=String(err?.message||'');
-  if(/42501|permission denied|not allowed|403/i.test(msg)){
-   await unpublish(id);
-  }else{
-   throw err;
-  }
+  if(/42501|permission denied|not allowed|403/i.test(String(err?.message||'')))await unpublishLegacy(id);else throw err;
  }
 }
 
@@ -283,3 +294,20 @@ export const adminCreateUser=async(who,password,roles=['player'])=>api('/rest/v1
 export const adminDeleteUser=who=>api('/rest/v1/rpc/phccl_admin_delete_user',{method:'POST',authenticated:true,body:{p_email:toEmail(who)}});
 /* Remove ONE role (admins may remove scorer/team_admin/player; only super admins may remove admin/super_admin). */
 export const revokeRole=(who,role)=>api('/rest/v1/rpc/phccl_revoke_role',{method:'POST',authenticated:true,body:{p_email:toEmail(who),p_role:role}});
+
+/* ═══════════════ MATCH ASSIGNMENT + SETTINGS + HEALTH (migration 010) ═══════════════
+   One match → ONE assigned scorer → ONE device. Every rule is enforced by the database; these are thin wrappers. */
+const rpc=(fn,body={})=>api('/rest/v1/rpc/'+fn,{method:'POST',authenticated:true,body});
+/* Register a match and name its scorer (default: yourself). Admin / Team Admin of a playing team may name anyone. */
+export const registerMatch=(matchId,scorerEmail,setup,{title='',teamA='',teamB='',overs=null}={})=>rpc('phccl_register_match',{p_match_id:matchId,p_scorer_email:toEmail(scorerEmail),p_setup:setup||{},p_title:title,p_team_a:teamA,p_team_b:teamB,p_overs:overs});
+export const reassignMatch=(matchId,scorerEmail,reason)=>rpc('phccl_reassign_match',{p_match_id:matchId,p_scorer_email:toEmail(scorerEmail),p_reason:reason});
+export const cancelMatch=(matchId,reason)=>rpc('phccl_cancel_match',{p_match_id:matchId,p_reason:reason});
+export const reopenMatch=(matchId,reason)=>rpc('phccl_reopen_match',{p_match_id:matchId,p_reason:reason});
+export const myAssignedMatches=()=>rpc('phccl_my_assigned_matches');
+export const listMatchAssignments=(status='open',limit=100)=>rpc('phccl_list_match_assignments',{p_status:status,p_limit:limit});
+export const claimScoring=(matchId,takeover=false)=>rpc('phccl_claim_scoring',{p_match_id:matchId,p_session:deviceId(),p_takeover:!!takeover});
+export const releaseScoring=matchId=>rpc('phccl_release_scoring',{p_match_id:matchId,p_session:deviceId()});
+export const getSettings=()=>rpc('phccl_get_settings');
+export const setSetting=(key,value)=>rpc('phccl_set_setting',{p_key:key,p_value:value});
+export const systemHealth=()=>rpc('phccl_system_health');
+export const listAdminLog=(limit=60,action='')=>rpc('phccl_list_admin_log',{p_limit:limit,p_action:action||null});

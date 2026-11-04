@@ -77,7 +77,7 @@ expect "manual grant works for confirmed account and is logged" "grant_role" "$(
 echo "=== E. shared schedule row ==="
 SCHED=00000000-0000-0000-0000-000000000002
 expect "plain scorer cannot publish the schedule row" "row-level security" "$(as authenticated $SCR "insert into public.phccl_public_scores(id,owner_id,published,score_snapshot) values('$SCHED','$SCR',true,'{}')")"
-expect "scorer CAN publish their own match" "INSERT 0 1|^$" "$(as authenticated $SCR "insert into public.phccl_public_scores(id,owner_id,published,score_snapshot) values(gen_random_uuid(),'$SCR',true,'{}')")"
+expect "scorer can NO LONGER write scores directly (010: only phccl_publish_score)" "row-level security" "$(as authenticated $SCR "insert into public.phccl_public_scores(id,owner_id,published,score_snapshot) values(gen_random_uuid(),'$SCR',true,'{}')")"
 expect "admin CAN publish the schedule row" "INSERT 0 1|^$" "$(as authenticated $ADM "insert into public.phccl_public_scores(id,owner_id,published,score_snapshot) values('$SCHED','$ADM',true,'{\"type\":\"schedule\"}') on conflict(id) do update set score_snapshot=excluded.score_snapshot")"
 $DB -c "delete from public.phccl_public_scores" >/dev/null
 echo; echo "RESULT: $pass passed, $fail failed"; [ $fail -eq 0 ]

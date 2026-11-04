@@ -18,6 +18,8 @@ import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLi
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
 import {assignTeamAdmin} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';
+import {registerMatch,reassignMatch,cancelMatch,reopenMatch,myAssignedMatches,listMatchAssignments,claimScoring,releaseScoring,getSettings,setSetting,systemHealth,listAdminLog,toEmail,shortName} from './cloud.js';
+import {classify,stopsBroadcast,mayAssignOthers,buildSetup,matchTitle,applyAssignment,scoringBlock} from './assign.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
@@ -208,7 +210,12 @@ async function pushNow(){
  const m=matchById(bcId);if(!m){setBc('');return setSync('off')}
  if(!navigator.onLine)return setSync('syncing','Offline — will sync when back online');
  try{await publish(m,S.db,project);setSync('live');if(m.status==='completed'){setBc('');setTimeout(()=>setSync('off'),2500)}}
- catch(err){setSync('error',err.message);notice('Live sync failed: '+err.message,'bad')}
+ catch(err){const c=classify(err);
+  if(stopsBroadcast(c.kind)){                                      // not ours any more / finished / another device took over → stop publishing, keep scoring locally
+   clearTimeout(bcTimer);setBc('');setSync('off');
+   if(c.kind==='not-assigned'&&!isAdmin()){m.scorerEmail='another scorer';persist({touch:false})}
+   notice(c.text,'bad');if(route().page==='score')render();
+  }else{setSync('error',c.text);notice('Live sync failed: '+c.text,'bad')}}
 }
 function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
 hooks.persist.push(scheduleBroadcast);
@@ -227,6 +234,38 @@ async function loadIdentity(){
  const [prof,rows]=await Promise.all([myProfile().catch(()=>[]),myTeams().catch(()=>[])]);
  S.profile=Array.isArray(prof)?(prof[0]||null):null;
  const t=parseTeamRows(rows);S.myTeamRows=t.rows;S.myTeamIds=t.ids;S.myAdminTeamIds=t.adminIds;
+ refreshAssigned().catch(()=>{});
+}
+/* Matches the server has assigned to THIS account + the league's match rules (migration 010; silently empty on an older database). */
+async function refreshAssigned(){
+ if(!cloudReady()||!loggedIn()||!isScorerRole()){S.assigned={rows:[],at:0};S.settings=null;return}
+ const [rows,settings]=await Promise.all([myAssignedMatches().catch(()=>null),getSettings().catch(()=>null)]);
+ S.assigned={rows:Array.isArray(rows)?rows:[],at:Date.now()};S.settings=settings&&typeof settings==='object'?settings:null;
+ const me=myEmail();let touched=false;
+ for(const r of S.assigned.rows){const m=S.db.matches.find(x=>x.id===r.match_id);if(m&&m.scorerEmail!==me){m.scorerEmail=me;touched=true}}
+ if(touched)persist({touch:false});
+ if(['home','score','me','settings'].includes(route().page))render();
+}
+/* Register a freshly created match with the server and name its ONE scorer.
+   Admin / Team Admin are asked who; a plain Scorer scores their own match. Returns the scorer e-mail, or '' when not registered. */
+async function registerForMatch(m){
+ if(!cloudReady()||!loggedIn()||!isScorerRole())return '';          // device-PIN mode / viewer: nothing to register
+ if(m.scorerEmail)return m.scorerEmail;
+ let who=myEmail();
+ if(mayAssignOthers(myRoles())){
+  const v=await formSheet('Who will score this match?',[{name:'email',label:'Scorer account (username or e-mail)',required:true,value:shortName(who),maxlength:120,autocomplete:'off'}],
+   {submit:'Assign scorer',note:'Only this account can score this match, and only from one device at a time — nobody else can publish it. Keep your own name to score it yourself. You can change the scorer later in Settings → Match assignments.'});
+  if(!v){notice('Saved on this device — assign a scorer before it can go live');return ''}
+  who=v.email;
+ }
+ try{
+  await registerMatch(m.id,who,buildSetup(S.db,m),{title:matchTitle(S.db,m),teamA:name(m.teamA),teamB:name(m.teamB),overs:m.overs});
+  m.scorerEmail=toEmail(who);persist({touch:false});
+  notice(toEmail(who)===toEmail(myEmail())?'You are the scorer for this match':`${shortName(toEmail(who))} is the only scorer for this match — it appears in their app`,'ok');
+  refreshAssigned().catch(()=>{});return m.scorerEmail;
+ }catch(err){const c=classify(err);
+  if(c.kind==='missing-migration')return 'legacy';                   // database without 010: old behaviour, nothing to enforce
+  notice(c.text,'bad');return '';}
 }
 async function refreshPlayerPortal(){
  if(!S.profile){S.playerPortal=null;return}
@@ -329,6 +368,7 @@ function closeInnings(){
 }
 async function addBall(d){
  const c=current();if(!c)return;const{m,inn}=c;if(m.status==='completed'||inn.status!=='live')return notice('Scoring is locked for this match');
+ if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
  let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
  try{record(inn,d,m.rules)}catch(err){return notice(err.message,'bad')}
  const q=project(inn,m.rules),bp=bpOf(m),end=q.balls>=m.overs*bp||q.wickets>=m.rules.maxWickets||(inn.target&&q.runs>=inn.target);
@@ -395,16 +435,16 @@ const A={
   };
 
   // Start now
-  s.el.querySelector('#qmf').onsubmit=e=>{
+  s.el.querySelector('#qmf').onsubmit=async e=>{
    e.preventDefault();const v=parse();const m=build(v);if(!m)return;
-   s.close();S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250);
+   s.close();S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250);
   };
 
   // Schedule for later
-  s.el.querySelector('#qm-sched').onclick=()=>{
+  s.el.querySelector('#qm-sched').onclick=async()=>{
    const v=parse();const m=build(v);if(!m)return;
    if(v.date)m.scheduledAt=v.date;
-   s.close();save();notice(`${m.scheduledAt?'Match scheduled':'Match saved'} — tap Start on the Matches page when ready`,'ok');render();
+   s.close();save();await registerForMatch(m);notice(`${m.scheduledAt?'Match scheduled':'Match saved'} — tap Start on the Matches page when ready`,'ok');render();
   };
  },
  async setup(){await ensurePlayers()},
@@ -579,7 +619,7 @@ const A={
    m.tournamentId=f.tournamentId;
    m.venue=(v.venue||f.venue||'').trim().slice(0,80);
    if(v.toss)m.toss={winner:v.toss==='home'?f.home:f.away,elected:v.elected};
-   f.matchId=m.id;f.status='live';S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)
+   f.matchId=m.id;f.status='live';S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250)
   }catch(err){notice(err.message,'bad')}},
  async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
   const v=await formSheet('Edit fixture',[
@@ -861,14 +901,79 @@ const A={
  vtab(el){S.pub.tab=el.dataset.v;render()},
  toviewer(){location.hash='#/v/live'},
  signout(){lock();S.next='';notice('Signed out');location.hash='#/v/live'},
+ /* ═══ one assigned scorer per match (migration 010) ═══ */
+ async startassigned(el){
+  const row=(S.assigned?.rows||[]).find(r=>r.match_id===el.dataset.id);if(!row)return notice('That match is no longer assigned to you','bad');
+  try{const m=applyAssignment(S.db,row,myEmail());S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
+  catch(err){notice(err.message,'bad')}
+ },
+ async listmatches(){
+  if(!isScorerRole())return deny('see match assignments');
+  let rows;try{rows=await listMatchAssignments('open',100)}catch(err){return notice(classify(err).text,'bad')}
+  const s2=openSheet(`Match assignments (${(rows||[]).length} open)`,'<div class="stack" data-ma></div>');
+  const paint=list=>{const box=s2.body.querySelector('[data-ma]');
+   box.innerHTML=list.map(r=>{const t=r.title||[r.team_a,r.team_b].filter(Boolean).join(' v ')||'Match';
+    return `<div class="pick" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(t)}</b><small style="display:block">Scorer: <b>${esc(r.scorer_email?shortName(r.scorer_email):'— none (account deleted) —')}</b> · ${esc(r.status)}${r.session_active?' · scoring now':''}${r.overs?` · ${r.overs} overs`:''}<br>Set up by ${esc(r.created_by_email?shortName(r.created_by_email):'—')} · updated ${esc(new Date(r.updated_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small></span>
+     ${r.can_manage||r.scorer_email===myEmail()?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="changescorer" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('link')}${r.can_manage?'Change scorer':'Hand over'}</button>${r.can_manage?`<button class="btn danger" data-act="cancelassign" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('trash')}Cancel match</button>`:''}</div>`:''}</div>`}).join('')||'<p class="muted">No open matches. Matches appear here when someone starts one while signed in.</p>'};
+  paint(rows||[]);UM.ma=s2;s2.done.then(()=>{if(UM.ma===s2)UM.ma=null});
+ },
+ async changescorer(el){
+  const v=await formSheet(`Change scorer — ${el.dataset.t}`,[{name:'email',label:'New scorer (username or e-mail)',required:true,maxlength:120,autocomplete:'off'},{name:'reason',label:'Reason (kept in the audit log)',required:true,maxlength:150,placeholder:'e.g. original scorer unwell'}],
+   {submit:'Change scorer',note:'The previous scorer is locked out immediately. The new scorer finds the match under “Matches assigned to you”. Scoring continues from the last published ball.'});
+  if(!v)return;
+  try{await reassignMatch(el.dataset.id,v.email,v.reason);notice('Scorer changed','ok');UM.ma?.close();await A.listmatches()}catch(err){notice(classify(err).text,'bad')}
+ },
+ async cancelassign(el){
+  const v=await formSheet(`Cancel match — ${el.dataset.t}`,[{name:'reason',label:'Reason',required:true,maxlength:150,placeholder:'e.g. rain / walkover'}],{submit:'Cancel match',danger:true,note:'The match is taken off the public live page and nobody can score it any more.'});
+  if(!v)return;
+  try{await cancelMatch(el.dataset.id,v.reason);notice('Match cancelled','ok');UM.ma?.close();await A.listmatches()}catch(err){notice(classify(err).text,'bad')}
+ },
+ async matchrules(){
+  if(!isSuperAdmin())return deny('change match rules');
+  let cur;try{cur=await getSettings()}catch(err){return notice(classify(err).text,'bad')}
+  const KEYS=[['require_scorer_assignment','A match needs an assigned scorer before it can go live'],['scorers_may_self_assign','A Scorer may register a match and score it themselves'],['lock_completed_matches','Lock a finished result (only Admin / Team Admin can re-open it)']];
+  const v=await formSheet('Match rules',[{name:'on',label:'Rules',type:'checks',options:KEYS,value:KEYS.map(k=>k[0]).filter(k=>cur?.[k]===true)},
+   {name:'ttl',label:'Device lock: seconds without a score before another device may take over (30–600)',type:'number',min:30,max:600,value:cur?.session_ttl_seconds??90,required:true}],
+   {submit:'Save rules',note:'Switch “needs an assigned scorer” off only while migrating — it lets the first scorer to publish a match claim it.'});
+  if(!v)return;
+  try{for(const [k] of KEYS){const want=v.on.includes(k);if(cur?.[k]!==want)await setSetting(k,want)}
+   const ttl=Math.round(+v.ttl);if(ttl!==cur?.session_ttl_seconds)await setSetting('session_ttl_seconds',ttl);
+   notice('Match rules saved','ok');await refreshAssigned();render()}catch(err){notice(classify(err).text,'bad')}
+ },
+ async healthcheck(){
+  if(!isSuperAdmin())return deny('run the health check');
+  let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'Run supabase/migrations/010_match_assignments.sql first':err.message,'bad')}
+  const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
+  const bad=(rows||[]).filter(r=>r.status==='FAIL').length,warn=(rows||[]).filter(r=>r.status==='WARN').length;
+  const s2=openSheet(bad?`Health check — ${bad} to fix`:warn?`Health check — ${warn} warning${warn>1?'s':''}`:'Health check — all good',
+   `<div class="stack">${(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('')}</div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in Supabase → Authentication — those two cannot be checked from here.</p>`);
+  UM.hc=s2;
+ },
+ async auditlog(){
+  if(!isSuperAdmin())return deny('read the audit log');
+  let rows;try{rows=await listAdminLog(150)}catch(err){return notice(classify(err).kind==='missing-migration'?'Run supabase/migrations/010_match_assignments.sql first':err.message,'bad')}
+  const s2=openSheet(`Audit log (last ${(rows||[]).length})`,`<input class="search" data-um-q placeholder="Filter by action, person or detail" aria-label="Filter audit log"><div class="stack mt">${(rows||[]).map(r=>{const t=[r.action,r.actor_email,r.target,r.detail].join(' ').toLowerCase();
+   return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(new Date(r.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
+  s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
+ },
  async golive(){
   if(!cloudReady())return notice('Connect Supabase in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
   if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');
   if(bcId===c.m.id){if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
-   clearTimeout(bcTimer);try{await unpublish(c.m.id)}catch(err){return notice('Could not remove it: '+err.message,'bad')}setBc('');setSync('off');return notice('Broadcast stopped')}
+   clearTimeout(bcTimer);try{await unpublish(c.m.id)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(c.m.id).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
+  const blk=scoringBlock(c.m,myEmail(),myRoles());if(blk)return notice(blk,'bad');
   if(!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
+  const reg=await registerForMatch(c.m);if(!reg)return;               // the match must have ONE assigned scorer
+  if(reg!=='legacy'){
+   try{await claimScoring(c.m.id,false)}
+   catch(err){const k=classify(err);
+    if(k.kind==='other-device'){
+     if(!(await confirmSheet('Already being scored on another device','This match is open on another phone or tablet signed in as you. Take over scoring here? The other device stops publishing immediately.',{ok:'Take over here'})))return;
+     try{await claimScoring(c.m.id,true)}catch(e2){return notice(classify(e2).text,'bad')}
+    }else if(k.kind!=='missing-migration')return notice(k.text,'bad')}
+  }
   setBc(c.m.id);setSync('syncing');await pushNow();notice('You are live — viewers see every ball','ok')}
 };
 

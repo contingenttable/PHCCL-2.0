@@ -5,6 +5,7 @@ import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,ou
 import {spark,ring} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
+import {assignedCard} from './assign-ui.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer} from './perms.js';
@@ -213,7 +214,7 @@ export function settings(){
      If you clear your browser data you will lose everything — export a backup first.</small>
     <ol class="setup-steps">
      <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
-     <li>Run <code>001_complete.sql</code> → <code>006_security_hardening.sql</code> in order, then <code>diagnostics.sql</code></li>
+     <li>Run <code>001_complete.sql</code> → <code>010_match_assignments.sql</code> in order, then press <b>Health check</b> (Super Admin)</li>
      <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
      <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
      <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
@@ -246,7 +247,7 @@ export function settings(){
   <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button>${canWipeData()?`<label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label>`:''}</div>
   ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>`:''}
  </section>
- <section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>
+ ${cloudReady()?'':`<section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>`}
  ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers &amp; Teams</h3>
   <p class="muted">Approve scorers, review team registrations, and assign scorers or Team Admins to teams.</p>
   <div class="row" style="flex-wrap:wrap">
@@ -255,16 +256,23 @@ export function settings(){
    <button class="btn${S.pendingRegs?' primary':''}" data-act="viewregs">${icon('check')}Team registrations${S.pendingRegs?` (${S.pendingRegs} pending)`:''}</button>
    <button class="btn" data-act="assignscorer">${icon('link')}Assign scorer / Team Admin</button>
    <button class="btn" data-act="linkplayer">${icon('users')}Link player account</button>
+   <button class="btn" data-act="listmatches">${icon('radio')}Match assignments</button>
   </div>
   <p class="mini" style="margin-top:10px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>
  </section>`:''}
- ${cloudReady()&&loggedIn()&&isSuperAdmin()?`<section class="card admin-card" style="border-color:rgba(255,159,67,.35)"><h3><span class="pill-admin" style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800">Super Admin</span> Portal — users &amp; passwords</h3>
-  <p class="muted">Create accounts, add or remove roles, reset passwords and delete users. Only a Super Admin sees this; the database enforces it.</p>
+ ${cloudReady()&&loggedIn()&&isSuperAdmin()?`<section class="card admin-card" style="border-color:rgba(255,159,67,.35)"><h3><span class="pill-admin" style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800">Super Admin</span> Portal — users, match rules &amp; health</h3>
+  <p class="muted">Create accounts, add or remove roles, reset passwords, set who may score matches, check the system and read the audit log. Only a Super Admin sees this; the database enforces it.</p>
+  ${S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need <code>010_match_assignments.sql</code>.</p>'}
   <div class="row" style="flex-wrap:wrap">
    <button class="btn primary" data-act="listallusers">${icon('users')}Manage users</button>
    <button class="btn" data-act="createuser">${icon('plus')}Create user</button>
    <button class="btn" data-act="grantrole">${icon('plus')}Grant role</button>
    <button class="btn" data-act="changemypw">${icon('lock')}Change my password</button>
+  </div>
+  <div class="row mt" style="flex-wrap:wrap">
+   <button class="btn primary" data-act="matchrules">${icon('sliders')}Match rules</button>
+   <button class="btn" data-act="healthcheck">${icon('check')}Health check</button>
+   <button class="btn" data-act="auditlog">${icon('info')}Audit log</button>
   </div>
  </section>`:''} <section class="card"><h3>Scorer account</h3>
   <p class="muted">Signed in as <b>${esc(who()||'Not signed in')}</b>. ${cloudReady()?'Sign in here to sync your league and go live.':'Supabase not connected — sign in just locks the studio on this device.'}</p>
@@ -274,18 +282,18 @@ export function settings(){
   <h3>Supabase connection</h3>
   <p class="muted">This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.</p>
   <div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
-  <form class="form" data-form="cloud">
+  ${cloudReady()&&loggedIn()&&!isSuperAdmin()?`<p class="mini">The connection is managed by the Super Admin. Only they can change the project URL or key on a connected app.</p>`:`<form class="form" data-form="cloud">
    <label for="sburl">Project URL</label>
    <input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off">
    <label for="sbkey">Publishable / anon key <small>(NOT the service_role key)</small></label>
    <input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off">
    <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
-  </form>
+  </form>`}
   <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
   <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br>
-   <code>001_complete.sql</code> → … → <code>008_owner_player_roles.sql</code> → <code>009_player_portal_link_safety.sql</code></p>
+   <code>001_complete.sql</code> → … → <code>009_player_portal_link_safety.sql</code> → <code>010_match_assignments.sql</code></p>
  </section>
- </div><p class="mini c mt">local · rev 9 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
+ </div><p class="mini c mt">local · rev 15 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
 /* ---------- MY ACCOUNT: every hat the signed-in account wears — roles, per-team rights, and which squad player it is ---------- */
@@ -312,7 +320,7 @@ export function me(){
  return head('My account',{eyebrow:loginUser()||'Account'})
  +`<section class="card pad"><h3>Roles</h3><p class="muted">One account can hold several roles at once. You can use everything each role allows${both?' — here you are both a Team Admin and a Player':''}.</p><div class="chips">${rs.length?rs.map(r=>`<span class="chip ok" title="${esc(info[r]?.[1]||'')}">${esc(info[r]?.[0]||r)}</span>`).join(''):'<span class="chip bad">No role yet — ask an admin</span>'}</div>
   <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
- +accountTools
+ +assignedCard()+(!isAdmin()&&hasRole('team_admin','scorer')&&cloudReady()&&loggedIn()?`<section class="card pad"><h3>Match assignments</h3><p class="muted">${hasRole('team_admin')?'See matches of your team(s), change who scores them, or hand your own match to another scorer.':'Hand a match you are scoring over to another scorer (phone dying, innings break).'}</p><button class="btn" data-act="listmatches">${icon('radio')}Open match assignments</button></section>`:'')+accountTools
  +playerCard
  +playerDashboard
  +(caps.length?`<section class="card pad"><h3>My teams</h3><p class="muted">Rights are per team: you can edit a team only where you are its Team Admin.</p><div class="grid3">${caps.map(({team:t,capacity})=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players · <span class="chip ok chip-xs">${capacity==='team_admin'?'Team Admin':'Scorer'}</span></small></div></div></a>`).join('')}</div></section>`:'')

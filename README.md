@@ -2,6 +2,10 @@
 
 Offline-first tennis-ball cricket scoring with a Cricbuzz / CricHeroes-style interface. Works on phone, tablet and desktop, in dark and light themes. **This is source code — not a compiled APK, not a deployed site and not a certified scoring service.**
 
+## One assigned scorer per match (rev 15)
+
+Whoever creates a match (Admin, Team Admin of a playing team, or a Scorer for their own match) names **one** scorer. The database lets only that account publish that match, from one device at a time, and locks the result once it is finished. Change scorer / hand over / cancel / re-open are audited. Super Admin → Settings has **Match rules**, **Health check** and **Audit log**. Run `010_match_assignments.sql`, then redeploy. Details: `FIXES.md` Round 8.
+
 ## Roles: Team Admin / owner who is also a Player (rev 14)
 
 One account can be Team Admin **and** Player **and** Scorer. Three separate things are tracked: **roles** (what you may do), **team membership** (Team Admin of A, only Scorer for B) and **player identity** (which squad slot you are). A Team Admin may link themselves — or any player of a team they manage — to a login without a league admin (Player page → *Link a login*, or My account → *Link me to a player*). The approval sheet has *Owner also plays as …*. Run migrations `008_owner_player_roles.sql` and `009_player_portal_link_safety.sql` for these controls.
@@ -38,7 +42,7 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 * **Effects (`fx.js` + end of `premium.css`):** touch ripples, route progress line, rotating aurora border + 3D tilt on the sign-in card, magnetic primary buttons, tennis-ball confetti (sign-in, six, match result), springy sheets, live-chip heartbeat, richer page / shared-card / studio-morph transitions. All disabled under `prefers-reduced-motion`.
 
 ### Deploy to Vercel
-1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then `008_owner_player_roles.sql` and `009_player_portal_link_safety.sql` (in that order). Run `supabase/diagnostics.sql` and review any FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up" and turn **on** "Confirm email".
+1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then `008_owner_player_roles.sql`, `009_player_portal_link_safety.sql` and `010_match_assignments.sql` (in that order). Run `supabase/diagnostics.sql` and review any FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up" and turn **on** "Confirm email".
 2. Push this folder to GitHub.
 3. Vercel → Add New Project → import → **Root Directory = `web`**.
 4. Environment Variables: `SUPABASE_URL` = `https://PROJECT.supabase.co`, `SUPABASE_ANON_KEY` = publishable / anon key (never service_role). Optional `PHCCL_USER_DOMAIN` (default `phccl.example`, must match the SQL).
@@ -95,7 +99,7 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 
 ## Tests
 ```bash
-cd web && node --test tests/*.test.js     # 106 tests: engine, permissions, player portal, public snapshots + viewer aggregation
+cd web && node --test tests/*.test.js     # 128 tests: engine, permissions, player portal, public snapshots + viewer aggregation
 ```
 Tests cover the scoring engine and that analytics reconcile with it (over series, partnerships, run breakdown, team W/L/T, leaderboards). They do **not** certify full cricket-law correctness, Supabase RLS, or Android builds. UI was exercised in headless Chromium on phone / tablet / desktop in both themes.
 

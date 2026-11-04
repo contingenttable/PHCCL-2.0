@@ -1,7 +1,7 @@
 # PHCCL fixes — registration → team, roles, super-admin login
 
 ## RUN ORDER (Supabase → SQL Editor)
-1. `001_complete.sql` (first install only — edit the password in section 5 first; it refuses to re-run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`**  6. **`006_security_hardening.sql`**  7. *(optional)* `007_lock_legacy_tables.sql`  8. **`008_owner_player_roles.sql`**  9. **`009_player_portal_link_safety.sql`** (run in order; 009 is safe to re-run). Then run **`supabase/diagnostics.sql`**.
+1. `001_complete.sql` (first install only — edit the password in section 5 first; it refuses to re-run)  2. **`002_roles_teams_fix.sql`**  3. **`003_hardening.sql`**  4. **`004_player_email_link.sql`**  5. **`005_superadmin_users.sql`**  6. **`006_security_hardening.sql`**  7. *(optional)* `007_lock_legacy_tables.sql`  8. **`008_owner_player_roles.sql`**  9. **`009_player_portal_link_safety.sql`** 10. **`010_match_assignments.sql`** (run in order; 009 and 010 are safe to re-run). Then run **`supabase/diagnostics.sql`**.
 Then redeploy the web app. Sign in with the **password** tab: username `vikash` + the password you set in 001 (rotate it if it was ever `Vikash@9`).
 
 ## Why registrations / teams never showed
@@ -97,3 +97,28 @@ The old default super-admin password was printed in the README/SQL (now removed)
 - Changing a player's login replaces the previous same-player link in one database transaction. Migration 009 backfills legacy user-id links so Team Admin cross-team checks cover old installations as well.
 - Team Admin edits to a player shared with an unmanaged team are blocked to prevent unintended cross-team profile changes.
 - Run migration 009 and redeploy the web files. The supplied archive was not connected to or deployed against the live Supabase project; updating source files alone does not change the hosted account/database.
+
+## Round 8 — one assigned scorer per match + Settings upgrade (migration 010, rev 15)
+
+**Problem found.** A match id was only a client-made UUID. The first Scorer to publish it became its owner and *any* Scorer could publish *any* new id, so: two scorers could publish the same fixture, a scorer could invent a match, the creator could not hand a match to a chosen person, a finished result could be overwritten, and one account on two phones could push two different scoreboards.
+
+**How similar apps solve it (researched).** Play-Cricket PCS, MyCricket, PlayHQ and CricHeroes all allow many people to *score* but exactly **one live scorer** whose data reaches the server; others see a "Match locked" prompt or score offline only. Hand-over is explicit (Save & Close / *Transfer Scoring Access*; CricHeroes also lets the same login resume on a new device). CrickPro lets the organiser choose "any match" or "only assigned fixtures" per scorer. The pattern adopted here: organiser/creator **assigns**, the server **enforces**, hand-over is **audited**.
+
+| Rule (enforced in Postgres, not just the page) | Where |
+|---|---|
+| A match is registered with ONE assigned scorer (`phccl_match_assignments`) | `phccl_register_match` |
+| Admin / Team Admin of a playing team may name anyone; a plain Scorer may only name themselves (switchable) | same |
+| Only the assigned scorer can publish THAT match; every other match is refused | `phccl_publish_score` (direct table writes by scorers removed) |
+| One active device per match; the assigned scorer can **take over** from a dead phone; lock expires (default 90 s) | `phccl_claim_scoring`, `p_session` |
+| Change scorer / hand over: Admin, creator, Team Admin or current scorer; reason required; old scorer locked out at once; audited | `phccl_reassign_match` |
+| Finished results are locked; only Admin / creator / Team Admin can re-open; Admin can override (logged) | `phccl_reopen_match` |
+| Cancel a match (taken off the public page) | `phccl_cancel_match` |
+| Existing published matches keep working (backfilled: publisher = scorer) | migration section 5 |
+
+**App.** Starting a Quick Match or a fixture asks *Who will score this match?* (Admin / Team Admin) or auto-registers you (plain Scorer). The assigned scorer sees **Matches assigned to you → Start scoring** (Home, Score, My account); it opens the match with the *same id and squads*. Go live claims the device lock and offers *Take over here*. If scoring rights are lost mid-match the broadcast stops with a plain message and scoring continues offline. A creator who assigned someone else cannot score it locally.
+
+**Settings page — diagnosis.** (1) Setup steps said "001–006" while the footer list said "…009" — now one list to 010. (2) The device-PIN card showed even when Supabase is connected, where the PIN is unused — hidden. (3) Any Admin could re-point the app at a different Supabase project/key — now Super Admin only once connected. (4) No way to see whether the database was safe — **Health check** button (`phccl_system_health`: default password, super-admin count, unconfirmed role holders, anon-callable functions, tables without RLS / public-writable, strict mode, unassigned published scores, matches whose scorer lost the role, stale live matches, migration presence). (5) Audit trail existed but was only readable in SQL — **Audit log** viewer with filter. (6) New **Match rules** (Super Admin): require assignment · scorers may self-assign · lock finished results · device-lock seconds. (7) **Match assignments** list for Admin / Team Admin / Scorer (change scorer, hand over, cancel). (8) Footer said rev 9 → rev 15.
+
+**Tests.** `supabase/tests/match-assignment-suite.sh` (78 checks, real PostgreSQL 16) · `attack-suite.sh` (44; one check updated: scorers can no longer write scores directly) · `owner-player-suite.sh` (51) · `web/tests/assign.test.js` (11) + `match-flow.test.js` (11) → 128 JS tests · `npm run build` passes. 010 was applied twice in a row on top of 001→009 with no errors. Bugs the new suite caught while writing it: output-column name clash inside the health function (fixed with `#variable_conflict use_column`).
+
+**Not changed on purpose / limits.** The device lock is server-side but cooperative: a scorer who clears app data gets a new device id and must *Take over* (allowed, audited). Offline scoring still works locally; publishing needs the connection. Not tested against your live Supabase project or a physical phone. After running 010, **redeploy the web files**: the old front end cannot publish once direct writes are closed. New front end on an old database still works (falls back to the old behaviour).
