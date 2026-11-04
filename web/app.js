@@ -707,7 +707,7 @@ const A={
  more(){const items=[['me','users','My account & roles'],['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[]),['v/live','eye','Viewer mode'],...(canAccessPage('settings')?[['settings','sliders','Settings']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}<button type="button" class="pick" data-act="signout" data-close>${icon('logout')}<span><b>Sign out</b></span></button></div>`,{cls:'sm'})},
  /* tabs & filters */
- mtab:el=>{S.ui.matchTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
+ mtab:el=>{S.ui.matchTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;render()},cfilter:el=>{S.ui.cFilter=el.dataset.v;render()},
  /* admin: approve / revoke scorers (database enforces that only admins can do this) */
  async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});
@@ -911,14 +911,15 @@ const A={
   try{const m=applyAssignment(S.db,row,myEmail());S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
   catch(err){notice(err.message,'bad')}
  },
- async listmatches(){
+ async listmatches(el){
   if(!isScorerRole())return deny('see match assignments');
-  let rows;try{rows=await listMatchAssignments('open',100)}catch(err){return notice(classify(err).text,'bad')}
-  const s2=openSheet(`Match assignments (${(rows||[]).length} open)`,'<div class="stack" data-ma></div>');
+  const filt=el?.dataset?.s==='done'?'completed':'open';
+  let rows;try{rows=await listMatchAssignments(filt,100)}catch(err){return notice(classify(err).text,'bad')}
+  const s2=openSheet(`Match assignments (${(rows||[]).length} ${filt==='open'?'open':'finished'})`,`<div class="row" style="gap:8px;margin-bottom:10px"><button class="btn${filt==='open'?' primary':''}" data-act="listmatches" data-s="open">Open</button><button class="btn${filt==='open'?'':' primary'}" data-act="listmatches" data-s="done">Finished</button></div><div class="stack" data-ma></div>`);
   const paint=list=>{const box=s2.body.querySelector('[data-ma]');
    box.innerHTML=list.map(r=>{const t=r.title||[r.team_a,r.team_b].filter(Boolean).join(' v ')||'Match';
     return `<div class="pick" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(t)}</b><small style="display:block">Scorer: <b>${esc(r.scorer_email?shortName(r.scorer_email):'— none (account deleted) —')}</b> · ${esc(r.status)}${r.session_active?' · scoring now':''}${r.overs?` · ${r.overs} overs`:''}<br>Set up by ${esc(r.created_by_email?shortName(r.created_by_email):'—')} · updated ${esc(new Date(r.updated_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small></span>
-     ${r.can_manage||r.scorer_email===myEmail()?`<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn" data-act="changescorer" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('link')}${r.can_manage?'Change scorer':'Hand over'}</button>${r.can_manage?`<button class="btn danger" data-act="cancelassign" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('trash')}Cancel match</button>`:''}</div>`:''}</div>`}).join('')||'<p class="muted">No open matches. Matches appear here when someone starts one while signed in.</p>'};
+     ${r.can_manage||r.scorer_email===myEmail()?`<div class="row" style="gap:8px;flex-wrap:wrap">${filt==='open'?`<button class="btn" data-act="changescorer" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('link')}${r.can_manage?'Change scorer':'Hand over'}</button>`:''}${r.can_manage&&filt==='completed'?`<button class="btn" data-act="reopenassign" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('undo')}Re-open</button>`:''}${r.can_manage&&filt==='open'?`<button class="btn danger" data-act="cancelassign" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('trash')}Cancel match</button>`:''}</div>`:''}</div>`}).join('')||`<p class="muted">${filt==='open'?'No open matches.':'No finished matches.'} Matches appear here when someone starts one while signed in.</p>`};
   paint(rows||[]);UM.ma=s2;s2.done.then(()=>{if(UM.ma===s2)UM.ma=null});
  },
  async changescorer(el){
@@ -926,6 +927,11 @@ const A={
    {submit:'Change scorer',note:'The previous scorer is locked out immediately. The new scorer finds the match under “Matches assigned to you”. Scoring continues from the last published ball.'});
   if(!v)return;
   try{await reassignMatch(el.dataset.id,v.email,v.reason);notice('Scorer changed','ok');UM.ma?.close();await A.listmatches()}catch(err){notice(classify(err).text,'bad')}
+ },
+ async reopenassign(el){
+  const v=await formSheet(`Re-open match — ${el.dataset.t}`,[{name:'reason',label:'Reason (kept in the audit log)',required:true,maxlength:150,placeholder:'e.g. wrong result entered'}],{submit:'Re-open',note:'The finished result is unlocked so the assigned scorer can correct it. The change is written to the audit log.'});
+  if(!v)return;
+  try{await reopenMatch(el.dataset.id,v.reason);notice('Match re-opened','ok');UM.ma?.close();await A.listmatches()}catch(err){notice(classify(err).text,'bad')}
  },
  async cancelassign(el){
   const v=await formSheet(`Cancel match — ${el.dataset.t}`,[{name:'reason',label:'Reason',required:true,maxlength:150,placeholder:'e.g. rain / walkover'}],{submit:'Cancel match',danger:true,note:'The match is taken off the public live page and nobody can score it any more.'});
