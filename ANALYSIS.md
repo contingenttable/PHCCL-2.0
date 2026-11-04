@@ -34,3 +34,11 @@ The supplied README contains a literal admin username/password. If that password
 - JavaScript syntax checks passed for the changed runtime modules and snapshot tests.
 - `npm run build`: **passed**. Vite printed existing notices that the classic `theme-boot.js` and `public-config.js` scripts are left unbundled; these are non-fatal.
 - Android compilation and visual testing on physical devices were not performed in this environment.
+
+## UX upgrade (rev 2.1)
+
+- Scorer console: scoreboard and keypad share one screen. Phone: keypad docked above the bottom bar (`--navh` is measured in `app.js`); desktop: keypad beside the scoreboard.
+- Home: "Continue scoring" card for a live match; the marketing hero shows only for an empty league.
+- Fonts self-hosted (`fonts.css`, `fonts/`), CSP no longer allows Google Fonts. Service-worker cache bumped to `phccl2-v9-ux`.
+- Toast moved to the top and sized to its text; points-table header alignment fixed; `--dim` text token now meets WCAG AA.
+- All visual changes are in `web/ux.css` (loaded last). New tests: `web/tests/ux.test.js` (137 tests total, all passing).

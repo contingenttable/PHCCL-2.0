@@ -91,6 +91,9 @@ const route=()=>{
  const[page,...rest]=parts;return{mode:'scorer',page:PAGES[page]?page:'home',arg:decodeURIComponent(rest.join('/'))};
 };
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* --navh = real height of the fixed bottom bar (0 when the nav is a rail / tray), so the scoring dock can pin right above it. */
+{const nav=document.getElementById('nav'),set=()=>{const bar=nav&&getComputedStyle(nav).position==='fixed'&&nav.offsetWidth>=innerWidth-1;document.documentElement.style.setProperty('--navh',(bar?nav.offsetHeight:0)+'px')};
+ set();addEventListener('resize',set,{passive:true});addEventListener('orientationchange',set);if(window.ResizeObserver&&nav)new ResizeObserver(set).observe(nav);document.fonts?.ready?.then(set)}
 let origin={x:innerWidth/2,y:innerHeight};
 addEventListener('pointerdown',e=>{origin={x:e.clientX,y:e.clientY}},{capture:true,passive:true});
 
@@ -122,7 +125,7 @@ export function render(){
 }function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
  const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
- view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.classList.toggle('is-gate',r.mode==='gate');
+ view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.dataset.page=r.page;document.body.classList.toggle('is-gate',r.mode==='gate');
  
  /* Update nav visibility based on role */
  if(r.mode==='scorer'){
@@ -480,6 +483,7 @@ const A={
  },
  openscorer(el){S.selected=el.dataset.id},
  openbc(el){location.hash='#/v/broadcast/'+encodeURIComponent(el.dataset.id)},
+ resume(el){S.selected=el.dataset.id;save();location.hash='#/score'},
  startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
  async delmatch(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
