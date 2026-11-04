@@ -2,7 +2,7 @@
 import {esc,icon,oversStr,fx,dateStr,nameplate} from './util.js';
 import {S,name,teamById,matchById} from './state.js';
 import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,outcome,resultText,careerFor} from './insights.js';
-import {spark,ring} from './charts.js';
+import {spark,ring,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
 import {assignedCard} from './assign-ui.js';
@@ -16,10 +16,32 @@ export function teams(){
  const db=S.db,q=S.ui.playerQ.toLowerCase(),cr=careerFor(db),by=Object.fromEntries(cr.map(r=>[r.id,r]));
  const myIds=new Set(S.myTeamIds||[]),capOf=Object.fromEntries(teamCapacities(db,S.myTeamRows||[],myRoles()).map(c=>[c.team.id,c.capacity]));
  const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id)||(!!t.cloudId&&myIds.has(t.cloudId));return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?` · <span class="chip ok chip-xs">${capOf[t.id]==='team_admin'?'You manage this':capOf[t.id]==='scorer'?'You score':'Your team'}</span>`:''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
- const players=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).map(p=>{const r=by[p.id],tm=db.teams.find(t=>t.roster.includes(p.id));return `<a class="sq" href="#/player/${esc(p.id)}">${av(p.id,'sm')}<span>${esc(p.name)}<small>${esc(tm?.name||'No team')}</small></span><em>${r?`${r.runs} r · ${r.wickets} w`:'—'}</em></a>`}).join('');
+ const tf=S.ui.playerTeam||'all',sort=S.ui.playerSort||'name';
+ const roleOf=(p,r)=>p.role||(!r||r.balls+r.bowlingBalls===0?'Player':(r.bowlingBalls>0&&r.balls>0&&r.wickets>0&&r.runs>=20)?'All-rounder':r.bowlingBalls>r.balls?'Bowler':'Batter');
+ const topRuns=Math.max(0,...cr.map(r=>r.runs)),topWk=Math.max(0,...cr.map(r=>r.wickets));
+ const teamOf=p=>db.teams.filter(t=>t.roster.includes(p.id));
+ const matchQ=p=>!q||p.name.toLowerCase().includes(q)||teamOf(p).some(t=>t.name.toLowerCase().includes(q));
+ const matchT=p=>tf==='all'||(tf==='none'?!teamOf(p).length:teamOf(p).some(t=>t.id===tf));
+ const key={name:(a,b)=>a.name.localeCompare(b.name),runs:(a,b)=>(by[b.id]?.runs||0)-(by[a.id]?.runs||0),wkts:(a,b)=>(by[b.id]?.wickets||0)-(by[a.id]?.wickets||0),mvp:(a,b)=>(by[b.id]?.mvp||0)-(by[a.id]?.mvp||0)}[sort]||((a,b)=>a.name.localeCompare(b.name));
+ const shown=db.players.filter(p=>matchQ(p)&&matchT(p)).sort((a,b)=>key(a,b)||a.name.localeCompare(b.name));
+ const noTeam=db.players.filter(p=>!teamOf(p).length).length;
+ const chip=(v,l,n)=>`<button type="button" class="pchip${tf===v?' on':''}" data-act="pfilt" data-v="${esc(v)}" aria-pressed="${tf===v}">${esc(l)}<b>${n}</b></button>`;
+ const chips=chip('all','All players',db.players.length)+db.teams.map(t=>chip(t.id,t.name,t.roster.length)).join('')+(noTeam?chip('none','No team',noTeam):'');
+ const pcard=p=>{const r=by[p.id],ts=teamOf(p),played=r&&r.matches>0,role=roleOf(p,r),h=[...p.name].reduce((x,c)=>(x*31+c.charCodeAt(0))%360,0);
+  const tags=[`<span class="chip chip-xs">${esc(role)}</span>`,p.designation?`<span class="chip chip-xs gold">${esc(p.designation)}</span>`:'',
+   r&&topRuns>0&&r.runs===topRuns?`<span class="chip chip-xs gold">${icon('bat','chip-sm-ic')}Top scorer</span>`:'',
+   r&&topWk>0&&r.wickets===topWk?`<span class="chip chip-xs gold">${icon('ball','chip-sm-ic')}Top wickets</span>`:''].join('');
+  return `<a class="pcd" href="#/player/${esc(p.id)}" style="--h:${h}">
+   <div class="pcd-h">${av(p.id,'lg')}<div class="pcd-id"><b class="pcd-n">${esc(p.name)}</b><span class="pcd-t"><i></i>${esc(ts[0]?.name||'No team')}${ts.length>1?` <em>+${ts.length-1}</em>`:''}</span></div>${icon('next','pcd-go')}</div>
+   <div class="pcd-tags">${tags}</div>
+   ${played?`<div class="pcd-s"><span><b>${r.matches}</b><small>Mat</small></span><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span></div>`:`<div class="pcd-new">${icon('clock','chip-sm-ic')}Yet to play a match</div>`}
+  </a>`};
+ const players=shown.map(pcard).join('');
+ const dirBody=players?`<div class="pdir-grid">${players}</div>`:`<div class="card emptycard"><div class="eic">${icon('search')}</div><h3>No players match</h3><p class="muted">Try a different name or team.</p><div class="row c"><button class="btn" data-act="pclear">Clear filters</button></div></div>`;
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
   +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
-  +`<div class="sect"><h2>Player directory</h2><input class="search" data-input="playerQ" placeholder="Search players" value="${esc(S.ui.playerQ)}" aria-label="Search players" maxlength="60"></div><div class="card flush"><div class="sqgrid">${players||'<p class="muted pad">No players found.</p>'}</div></div>`;
+  +`<section class="pdir"><div class="pdir-top"><div><span class="eyebrow">Everyone in the league</span><h2>Player directory <span class="chip chip-xs">${shown.length}${shown.length!==db.players.length?` / ${db.players.length}`:''}</span></h2></div><label class="pdir-search">${icon('search')}<input class="search" data-input="playerQ" placeholder="Search name or team" value="${esc(S.ui.playerQ)}" aria-label="Search players" maxlength="60"></label></div>
+  <div class="pdir-tools"><div class="pchips" role="group" aria-label="Filter by team">${chips}</div>${tabs([['name','A–Z'],['runs','Runs'],['wkts','Wickets'],['mvp','MVP']],sort,'psort')}</div>${dirBody}</section>`;
 }
 
 /* ---------- TEAM PROFILE ---------- */
@@ -42,11 +64,21 @@ export function team(id){
 
 /* ---------- PLAYER PROFILE ---------- */
 const BADGES=[
- ['century','Centurion','100+ score',p=>p.hundreds>0,'star'],['fifty','Half-century','50+ score',p=>p.fifties>0||p.hundreds>0,'bat'],
- ['sixer','Six machine','10+ sixes',p=>p.sixes>=10,'zap'],['boundary','Boundary hitter','25+ fours',p=>p.fours>=25,'bat'],
- ['wicket','Wicket taker','10+ wickets',p=>p.wickets>=10,'ball'],['three','3-wicket haul','3+ in an innings',p=>p.threeW>0,'ball'],
- ['hands','Safe hands','5+ catches',p=>p.catches>=5,'check'],['pom','Match winner','Player of the match',p=>p.pom>0,'award'],
- ['veteran','Regular','10+ matches',p=>p.matches>=10,'users']];
+ ['Centurion','100+ score',p=>p.hundreds,1,'star'],['Half-century','50+ score',p=>p.fifties+p.hundreds,1,'bat'],
+ ['Six machine','10+ sixes',p=>p.sixes,10,'zap'],['Boundary hitter','25+ fours',p=>p.fours,25,'bat'],
+ ['Wicket taker','10+ wickets',p=>p.wickets,10,'ball'],['3-wicket haul','3+ in an innings',p=>p.threeW,1,'ball'],
+ ['Safe hands','5+ catches',p=>p.catches,5,'check'],['Match winner','Player of the match',p=>p.pom,1,'award'],
+ ['Regular','10+ matches',p=>p.matches,10,'users']];
+const roleIc=r=>/keep/i.test(r)?'check':/all/i.test(r)?'zap':/bowl/i.test(r)?'ball':/bat/i.test(r)?'bat':'users';
+const mini=(l,v)=>`<div><b>${esc(v)}</b><small>${esc(l)}</small></div>`;
+
+/* last-innings bar chart: value on top, balls faced underneath, colour = milestone */
+function formBars(form){
+ if(!form.length)return '<p class="muted">No innings yet.</p>';
+ const max=Math.max(10,...form.map(f=>f.runs)),outs=form.filter(f=>f.out).length,tot=form.reduce((t,f)=>t+f.runs,0);
+ const bars=form.map(f=>`<div class="fb${f.runs>=50?' hi':f.runs>=30?' mid':''}${f.out?'':' no'}${f.out&&!f.runs?' duck':''}" title="${f.runs}${f.out?'':'*'} off ${f.balls} balls"><span class="fb-v">${f.runs}${f.out?'':'*'}</span><i style="height:${Math.max(4,Math.round(84*f.runs/max))}px"></i><small>${f.balls}b</small></div>`).join('');
+ return `<div class="fb-sum"><span><b>${tot}</b> runs in last ${form.length}</span><span>Avg <b>${outs?fx(tot/outs,1):'n/o'}</b></span></div><div class="fb-row">${bars}</div><div class="fb-leg"><span><i class="k"></i>Out</span><span><i class="k no"></i>Not out</span><span><i class="k mid"></i>30+</span><span><i class="k hi"></i>50+</span></div>`;
+}
 
 export function player(id){
  const db=S.db,p=db.players.some(x=>x.id===id)?playerProfile(db,id):null;if(!p)return head('Player',{back:'#/teams'})+empty('Player not found','This player no longer exists.');
@@ -63,27 +95,56 @@ export function player(id){
  // ── Banner ──
  const ph=[...p.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0);
  const designationTag=p.designation?`<span class="chip ${p.designation==='Captain'?'gold':''}">${icon(p.designation==='Captain'?'award':'users','chip-sm-ic')} ${esc(p.designation)}</span>`:'';
- const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${ph}"></div><div class="bp-in">
-  <div class="bp-av-wrap" style="--h:${ph}">${av(id,'xxl')}</div>
-  <div class="bp-t">
-   <span class="eyebrow">${esc(p.role)}${p.hand?` · ${esc(p.hand)}`:''}</span>
-   ${nameplate(p.name,p.nickName,'np-lg')}
-   <div class="chips">
-    ${p.teams.map(t=>`<a class="chip link" href="#/team/${esc(t.id)}">${esc(t.name)}</a>`).join('')||'<span class="chip">No team</span>'}
-    ${designationTag}
-    ${p.pom?`<span class="chip gold">${icon('award')} ${p.pom}× POM</span>`:''}
+ const dismissals=p.catches+p.stumpings+p.runOuts;
+ const banner=`<section class="banner-p pv2 card"><div class="bp-bg" style="--h:${ph}"></div><div class="bp-in">
+  <div class="bp-top">
+   <div class="bp-av-wrap" style="--h:${ph}">${av(id,'xxl')}</div>
+   <div class="bp-t">
+    <span class="eyebrow bp-role">${icon(roleIc(p.role),'chip-sm-ic')} ${esc(p.role)}${p.hand?` · ${esc(p.hand)}`:''}${p.bowling?` · ${esc(p.bowling)}`:''}</span>
+    ${nameplate(p.name,p.nickName,'np-lg')}
+    <div class="chips">
+     ${p.teams.map(t=>`<a class="chip link" href="#/team/${esc(t.id)}">${esc(t.name)}</a>`).join('')||'<span class="chip">No team</span>'}
+     ${designationTag}
+     ${p.pom?`<span class="chip gold">${icon('award')} ${p.pom}× POM</span>`:''}
+    </div>
    </div>
   </div>
-  <div class="bp-r"><div class="mvp"><b>${p.mvp}</b><small>MVP pts</small></div></div>
+  <div class="bp-stats">
+   <div class="bp-stat"><b>${p.matches}</b><small>Matches</small></div>
+   <div class="bp-stat"><b>${p.runs}</b><small>Runs${p.hs?` · HS ${p.hs.runs}${p.hs.out?'':'*'}`:''}</small></div>
+   <div class="bp-stat"><b>${p.wickets}</b><small>Wickets${p.bb?` · BB ${p.bb.wickets}/${p.bb.runs}`:''}</small></div>
+   <div class="bp-stat"><b>${dismissals}</b><small>Field dismissals</small></div>
+   <div class="bp-stat mvp-c"><b>${p.mvp}</b><small>MVP points</small></div>
+  </div>
  </div></section>`;
 
- const tiles=`<div class="stat-strip">${tile('Matches',p.matches)}${tile('Runs',p.runs,p.hs?`HS ${p.hs.runs}${p.hs.out?'':'*'}`:'')}${tile('Average',fx(p.average,1))}${tile('Strike rate',fx(p.strikeRate,1))}${tile('Wickets',p.wickets,p.bb?`Best ${p.bb.wickets}/${p.bb.runs}`:'')}${tile('Economy',p.bowlingBalls?fx(p.economy,2):'—')}</div>`;
+ // ── Discipline cards ──
+ const batCard=`<div class="card disc bat${p.inns?'':' dim'}"><div class="disc-h">${icon('bat')}<h3>Batting</h3><span class="chip chip-xs">${p.inns} inns</span></div>
+  <div class="disc-big"><b>${p.runs}</b><small>career runs${p.hs?` · highest ${p.hs.runs}${p.hs.out?'':'*'}`:''}</small></div>
+  <div class="disc-grid">${mini('Average',fx(p.average,1))}${mini('Strike rate',fx(p.strikeRate,1))}${mini('50s / 100s',`${p.fifties} / ${p.hundreds}`)}${mini('Boundary %',fx(p.boundaryPct,0)+'%')}${mini('Not outs',p.notOuts)}${mini('Ducks',p.ducks)}</div></div>`;
+ const bowlCard=`<div class="card disc bowl${p.bowlingBalls?'':' dim'}"><div class="disc-h">${icon('ball')}<h3>Bowling</h3><span class="chip chip-xs">${oversStr(p.bowlingBalls)} ov</span></div>
+  <div class="disc-big"><b>${p.wickets}</b><small>career wickets${p.bb?` · best ${p.bb.wickets}/${p.bb.runs}`:''}</small></div>
+  <div class="disc-grid">${mini('Economy',p.bowlingBalls?fx(p.economy,2):'—')}${mini('Average',fx(p.bowlAvg,1))}${mini('Strike rate',fx(p.bowlSR,1))}${mini('Dot ball %',p.bowlingBalls?fx(p.dotPct,0)+'%':'—')}${mini('3-fers',p.threeW)}${mini('Runs given',p.bowlingRuns)}</div></div>`;
+
+ // ── Run sources + dismissals ──
+ const bRuns=p.fours*4+p.sixes*6;
+ const runsCard=`<div class="card"><h3>Where the runs come from</h3>${p.runs?donut([{label:'Running',value:Math.max(0,p.runs-bRuns)},{label:'Fours',value:p.fours*4},{label:'Sixes',value:p.sixes*6}],String(p.runs)):'<p class="muted">No runs yet.</p>'}</div>`;
+ const kinds={};p.log.bat.filter(x=>x.out).forEach(x=>{const k=String(x.kind||'out').replace(/_/g,' ');kinds[k]=(kinds[k]||0)+1});
+ const kindRows=Object.entries(kinds).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([k,v])=>({label:k.charAt(0).toUpperCase()+k.slice(1),value:v}));
+ const outCard=`<div class="card"><h3>How they get out</h3>${kindRows.length?donut(kindRows,String(kindRows.reduce((t,r)=>t+r.value,0))):'<p class="muted">No dismissals yet.</p>'}</div>`;
+
+ // ── Achievements with progress ──
+ const bs=BADGES.map(([t,d,cur,target,ic])=>{const c=cur(p),on=c>=target;return {t,d,ic,on,c:Math.min(c,target),target}}).sort((x,y)=>y.on-x.on);
+ const earned=bs.filter(b=>b.on).length;
+ const badgeCard=`<div class="card"><div class="disc-h"><h3>Achievements</h3><span class="chip chip-xs${earned?' gold':''}">${earned} / ${bs.length} unlocked</span></div><div class="badges v2">${bs.map(b=>`<div class="badge${b.on?' on':''}" title="${esc(b.d)}">${icon(b.ic)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small>${b.on?'':`<div class="bprog" role="progressbar" aria-valuemin="0" aria-valuemax="${b.target}" aria-valuenow="${b.c}"><i style="width:${Math.round(100*b.c/b.target)}%"></i></div><small class="bp-n">${b.c} / ${b.target}</small>`}</div>`).join('')}</div></div>`;
+
 
  let body='';
  if(tab==='overview'){
-  body=`${tiles}${infoCard}<div class="grid2"><div class="card"><h3>Recent batting form</h3>${p.form.length?`<div class="formrow">${spark(p.form,{w:260,h:70})}<div class="fl">${p.form.map(f=>`<span>${f.runs}${f.out?'':'*'}</span>`).join('')}</div></div>`:'<p class="muted">No innings yet.</p>'}</div>
-  <div class="card"><h3>Achievements</h3><div class="badges">${BADGES.map(b=>{const on=b[3](p);return `<div class="badge${on?' on':''}" title="${esc(b[2])}">${icon(b[4])}<b>${esc(b[1])}</b><small>${esc(b[2])}</small></div>`}).join('')}</div></div></div>
-  <div class="grid2"><div class="card"><h3>Batting snapshot</h3><div class="tiles2">${tile('Innings',p.inns)}${tile('Not outs',p.notOuts)}${tile('50s / 100s',`${p.fifties} / ${p.hundreds}`)}${tile('Boundary %',fx(p.boundaryPct,0)+'%')}</div></div><div class="card"><h3>Bowling snapshot</h3><div class="tiles2">${tile('Overs',oversStr(p.bowlingBalls))}${tile('Average',fx(p.bowlAvg,1))}${tile('Dot ball %',p.bowlingBalls?fx(p.dotPct,0)+'%':'—')}${tile('3-fers',p.threeW)}</div></div></div>`;
+  body=`<div class="pv-grid">${batCard}${bowlCard}</div>
+  ${p.inns?`<div class="pv-grid"><div class="card"><h3>Recent batting form</h3>${formBars(p.form)}</div>${runsCard}</div>`:''}
+  ${(kindRows.length||infoCard)?`<div class="pv-grid fill">${kindRows.length?outCard:''}${infoCard}</div>`:''}
+  ${badgeCard}`;
  }else if(tab==='batting'){
   body=`<div class="card"><h3>Career batting</h3>${tbl(['Inns','NO','Runs','HS','Avg','SR','30s','50s','100s','4s','6s','Duck'],[[p.inns,p.notOuts,`<b>${p.runs}</b>`,p.hs?`${p.hs.runs}${p.hs.out?'':'*'}`:'—',fx(p.average,1),fx(p.strikeRate,1),p.thirties,p.fifties,p.hundreds,p.fours,p.sixes,p.ducks]])}</div>
   <div class="card"><h3>Innings log</h3>${p.log.bat.length?tbl(['Date','vs','Runs','Balls','4/6','SR','How out'],p.log.bat.slice().reverse().map(x=>[esc(dateStr(x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,`<b>${x.runs}${x.out?'':'*'}</b>`,x.balls,`${x.fours}/${x.sixes}`,x.balls?fx(100*x.runs/x.balls):'—',esc(x.out?x.kind.replace('_',' '):'not out')])):'<p class="muted">No innings yet.</p>'}</div>`;
@@ -91,7 +152,7 @@ export function player(id){
   body=`<div class="card"><h3>Career bowling</h3>${tbl(['Overs','Runs','Wkts','Best','Avg','Eco','SR','3W','Dot %'],[[oversStr(p.bowlingBalls),p.bowlingRuns,`<b>${p.wickets}</b>`,p.bb?`${p.bb.wickets}/${p.bb.runs}`:'—',fx(p.bowlAvg,1),p.bowlingBalls?fx(p.economy,2):'—',fx(p.bowlSR,1),p.threeW,p.bowlingBalls?fx(p.dotPct,0):'—']])}</div>
   <div class="card"><h3>Spell log</h3>${p.log.bowl.length?tbl(['Date','vs','O','R','W','Eco','Dots'],p.log.bowl.slice().reverse().map(x=>[esc(dateStr(x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,oversStr(x.balls),x.runs,`<b>${x.wickets}</b>`,x.balls?fx(6*x.runs/x.balls,2):'—',x.dots])):'<p class="muted">Has not bowled yet.</p>'}</div>`;
  }else if(tab==='fielding'){
-  body=`<div class="stat-strip">${tile('Catches',p.catches)}${tile('Stumpings',p.stumpings)}${tile('Run-outs',p.runOuts)}${tile('Assists',p.assists)}</div>`;
+  body=`<div class="card disc field${dismissals?'':' dim'}"><div class="disc-h">${icon('check')}<h3>Fielding</h3></div><div class="disc-big"><b>${dismissals}</b><small>total dismissals</small></div><div class="disc-grid">${mini('Catches',p.catches)}${mini('Stumpings',p.stumpings)}${mini('Run-outs',p.runOuts)}${mini('Assists',p.assists)}</div></div>`;
  }else{
   const ms=db.matches.filter(m=>p.log.bat.some(x=>x.matchId===m.id)||p.log.bowl.some(x=>x.matchId===m.id));
   body=`<div class="grid3">${ms.slice().reverse().map(matchCard).join('')||empty('No matches','This player has not played a recorded match.')}</div>`;
