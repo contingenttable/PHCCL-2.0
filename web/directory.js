@@ -4,20 +4,16 @@ import {esc,icon,fx} from './util.js';
 import {S} from './state.js';
 import {careerFor} from './insights.js';
 import {tabs,av} from './ui.js';
+import {hue,ROLES,roleIcon,roleOf,cardRow,playerCard} from './playercard.js';
+export {ROLES,roleOf};
 
-const hue=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0);
-export const ROLES=['Batter','Bowler','All-rounder','Wicketkeeper','Player'];
-const roleIcon=r=>/keep/i.test(r)?'check':/all/i.test(r)?'zap':/bowl/i.test(r)?'ball':/bat/i.test(r)?'bat':'users';
-/* Declared role wins; otherwise infer from what the player has actually done. */
-export const roleOf=(p,r)=>p.role||(!r||r.balls+r.bowlingBalls===0?'Player':(r.bowlingBalls>0&&r.balls>0&&r.wickets>0&&r.runs>=20)?'All-rounder':r.bowlingBalls>r.balls?'Bowler':'Batter');
 const SORTS={name:'A–Z',runs:'Runs',wkts:'Wickets',mvp:'MVP',mat:'Matches'};
 
 export function playerDirectory(){
  const db=S.db,q=(S.ui.playerQ||'').trim().toLowerCase(),tf=S.ui.playerTeam||'all',rf=S.ui.playerRole||'all',sort=SORTS[S.ui.playerSort]?S.ui.playerSort:'name',view=S.ui.playerView==='list'?'list':'grid';
  const cr=careerFor(db),by=Object.fromEntries(cr.map(r=>[r.id,r]));
- const teamsOf=p=>db.teams.filter(t=>t.roster.includes(p.id));
  const val={runs:p=>by[p.id]?.runs||0,wkts:p=>by[p.id]?.wickets||0,mvp:p=>by[p.id]?.mvp||0,mat:p=>by[p.id]?.matches||0};
- const rows=db.players.map(p=>({p,r:by[p.id],ts:teamsOf(p),role:roleOf(p,by[p.id])}));
+ const rows=db.players.map(p=>cardRow(db,p,by));
  const mQ=x=>!q||x.p.name.toLowerCase().includes(q)||(x.p.nickName||'').toLowerCase().includes(q)||x.ts.some(t=>t.name.toLowerCase().includes(q))||x.role.toLowerCase().includes(q);
  const mT=x=>tf==='all'||(tf==='none'?!x.ts.length:x.ts.some(t=>t.id===tf));
  const mR=x=>rf==='all'||x.role===rf;
@@ -43,22 +39,10 @@ export function playerDirectory(){
  const filtered=q||tf!=='all'||rf!=='all';
 
  /* cards */
- const medal=i=>sort==='name'||i>2?'':` medal m${i+1}`;
- const metric=x=>{const r=x.r;if(!r||!r.matches)return'';
-  const avg=r.outs?fx(r.runs/r.outs,1):(r.runs?'n/o':'—'),sr=r.balls?fx(r.runs*100/r.balls,0):'—',eco=r.bowlingBalls?fx(r.bowlingRuns*6/r.bowlingBalls,1):'—';
-  return {avg,sr,eco}};
  const bar=(x)=>{if(sort==='name'||!tops[sort==='mat'?'runs':sort])return'';const v=val[sort](x.p),max=sort==='mat'?Math.max(1,...db.players.map(p=>val.mat(p))):tops[sort];return `<i class="pcd-bar" style="--w:${Math.max(3,Math.round(v/max*100))}%"></i>`};
- const tagsOf=x=>[x.p.designation?`<span class="chip chip-xs gold">${esc(x.p.designation)}</span>`:'',
-  x.r&&tops.runs>0&&x.r.runs===tops.runs?`<span class="chip chip-xs gold">${icon('bat','chip-sm-ic')}Top scorer</span>`:'',
-  x.r&&tops.wkts>0&&x.r.wickets===tops.wkts?`<span class="chip chip-xs gold">${icon('ball','chip-sm-ic')}Top wickets</span>`:''].join('');
- const card=(x,i)=>{const {p,r,ts,role}=x,played=r&&r.matches>0,m=metric(x),h=hue(p.name);
-  const team=`<span class="pcd-t"><i></i>${esc(ts[0]?.name||'No team')}${ts.length>1?` <em>+${ts.length-1}</em>`:''}</span>`;
-  const stats=played?`<div class="pcd-s"><span><b>${r.matches}</b><small>Mat</small></span><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span></div><div class="pcd-m"><span>Avg <b>${m.avg}</b></span><span>SR <b>${m.sr}</b></span><span>Eco <b>${m.eco}</b></span></div>`:`<div class="pcd-new">${icon('clock','chip-sm-ic')}Yet to play a match</div>`;
-  return `<a class="pcd${medal(i)}" href="#/player/${esc(p.id)}" style="--h:${h}" aria-label="${esc(p.name)}, ${esc(role)}, ${esc(ts[0]?.name||'no team')}">
-   ${sort!=='name'?`<em class="pcd-rank">${i+1}</em>`:''}
-   <div class="pcd-h">${av(p.id,'lg')}<div class="pcd-id"><b class="pcd-n">${esc(p.name)}${p.nickName?` <small class="pcd-nick">“${esc(p.nickName)}”</small>`:''}</b>${team}</div>${icon('next','pcd-go')}</div>
-   <div class="pcd-tags"><span class="chip chip-xs role">${icon(roleIcon(role),'chip-sm-ic')}${esc(role)}</span>${tagsOf(x)}</div>
-   ${stats}${bar(x)}</a>`};
+
+ const medal=i=>sort==='name'||i>2?'':` medal m${i+1}`;
+ const card=(x,i)=>playerCard(x,{i,rank:sort!=='name',bar:bar(x),tops});
  const li=(x,i)=>{const {p,r,ts,role}=x,played=r&&r.matches>0;
   return `<a class="pli${medal(i)}" href="#/player/${esc(p.id)}" style="--h:${hue(p.name)}"><span class="pli-n">${sort==='name'?'':i+1}</span>${av(p.id,'md')}<span class="pli-id"><b>${esc(p.name)}</b><small><i></i>${esc(ts[0]?.name||'No team')}${ts.length>1?` +${ts.length-1}`:''} · ${esc(role)}</small></span>
    <span class="pli-s pli-x${sort==='mat'?' on':''}"><b>${played?r.matches:'—'}</b><small>Mat</small></span><span class="pli-s${sort==='runs'?' on':''}"><b>${played?r.runs:'—'}</b><small>Runs</small></span><span class="pli-s${sort==='wkts'?' on':''}"><b>${played?r.wickets:'—'}</b><small>Wkts</small></span><span class="pli-s pli-x${sort==='mvp'?' on':''}"><b>${played?fx(r.mvp,0):'—'}</b><small>MVP</small></span>${icon('next','pcd-go')}</a>`};
