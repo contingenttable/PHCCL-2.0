@@ -55,6 +55,20 @@ function teamRow(s,id,team,idx){
   <span class="lc-score">${i&&i.balls>0?`${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}<small>(${esc(i.overs)})</small>`:`<small>${i?'Yet to bat':'Yet to bat'}</small>`}</span></div>`;
 }
 
+/* ---------- pro helpers ---------- */
+const nf=n=>Number(n||0).toLocaleString();
+const pulseHtml=(items)=>`<div class="vpulse" data-k="pulse" data-sig="${esc(items.map(x=>x[1]).join('|'))}">${items.map(([l,v,ic])=>`<div class="vp-k"><span>${icon(ic)}</span><b>${esc(nf(v))}</b><small>${esc(l)}</small></div>`).join('')}</div>`;
+const prog=(i,s)=>{const tot=Math.max(1,s.overs*bpOf(s)),p=Math.min(100,Math.round(i.balls/tot*100));return `<span class="lc-prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${p}" aria-label="Innings progress"><i style="width:${p}%"></i></span>`};
+const metaChips=(s,i)=>{const bp=bpOf(s),tot=s.overs*bp,left=Math.max(0,tot-i.balls),chips=[`<span>CRR <b>${i.runRate.toFixed(2)}</b></span>`];
+ if(i.target){const need=i.target-i.runs;if(need>0&&left>0)chips.push(`<span class="hot">RRR <b>${(need*bp/left).toFixed(2)}</b></span>`);chips.push(`<span>Target <b>${i.target}</b></span>`)}
+ else if(i.balls>=bp&&tot)chips.push(`<span>Proj <b>${Math.round(i.runs/i.balls*tot)}</b></span>`);
+ return `<span class="lc-chips">${chips.join('')}</span>`};
+function records(list){let hi=null,hs=null,bb=null;
+ for(const {snap:s} of list){if(!started(s))continue;for(const i of s.innings){if(!hi||i.runs>hi.runs)hi={runs:i.runs,wickets:i.wickets,team:i.batting};
+  for(const b of i.batters)if(!hs||b.runs>hs.runs)hs={name:b.name,runs:b.runs,balls:b.balls};
+  for(const b of i.bowlers)if(b.wickets>0&&(!bb||b.wickets>bb.wickets||(b.wickets===bb.wickets&&b.runs<bb.runs)))bb={name:b.name,wickets:b.wickets,runs:b.runs}}}
+ return {hi,hs,bb}}
+
 /* ---------- UPCOMING — reads directly from S.db, works in both cloud and local modes ----------
    Sources:
    A) S.db.fixtures with status='scheduled'|'postponed' (tournament fixtures without a match yet)
@@ -189,7 +203,7 @@ function liveCard({id,snap:s}){
  return `<a class="lcard vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}" data-live="${esc(id)}">
   <div class="lc-top"><span class="chip live">LIVE</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov${s.venue?` · ${esc(s.venue)}`:''}</small></div>
   ${teamRow(s,id,s.teamA)}${teamRow(s,id,s.teamB)}
-  <p class="lc-meta" data-k="${esc(id)}:meta" data-sig="${esc(sig+(i?.target||''))}">${i?(chaseText(s,i)||`CRR <b>${i.runRate.toFixed(2)}</b>`):''}</p>
+  <div class="lc-meta" data-k="${esc(id)}:meta" data-sig="${esc(sig+(i?.target||''))}">${i?`${chaseText(s,i)?`<p>${chaseText(s,i)}</p>`:''}${metaChips(s,i)}${prog(i,s)}`:''}</div>
   <div class="lc-over" data-k="${esc(id)}:over" data-sig="${esc(over.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${over.map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
   ${i&&(i.striker||i.bowler)?`<p class="lc-crease" data-k="${esc(id)}:crease" data-sig="${esc(i.striker+i.nonStriker+i.bowler)}">${i.striker?`<span>${esc(i.striker)} <em>*</em></span>`:''}${i.nonStriker?`<span>${esc(i.nonStriker)}</span>`:''}${i.bowler?`<span class="bw">${icon('ball')}${esc(i.bowler)}</span>`:''}</p>`:''}
   <div class="lc-foot">
@@ -236,10 +250,11 @@ export function live(){
   ?liveSection+upcomingSection+resultsSection
   :upcomingSection+liveSection+resultsSection;
 
+ const t=aggregate(all).totals,pulse=all.length?pulseHtml([['Live now',lv.length,'radio'],['Played',t.matches,'check'],['Runs',t.runs,'bat'],['Wickets',t.wickets,'ball'],['Sixes',t.sixes,'zap']]):'';
  return vhead('Live scores',hasLive?'Happening now':'Live scores',
   hasLive?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`
   :upcoming.length?`${upcoming.length} match${upcoming.length>1?'es':''} coming up`:'Follow every ball as it happens')
-  +banner()+body;
+  +banner()+pulse+body;
 }
 
 /* ---------- RECENT gallery ---------- */
@@ -254,10 +269,14 @@ function ccard({id,snap:s},k){
 }
 export function recent(){
  const all=snaps().filter(x=>started(x.snap)),done=all.filter(x=>isDone(x.snap));
- const list=done.length?done:all;
+ const base=done.length?done:all,q=(S.pub.q||'').trim().toLowerCase();
+ const list=q?base.filter(({snap:s})=>[s.teamA,s.teamB,s.tournament,s.venue,s.result].some(v=>String(v||'').toLowerCase().includes(q))):base;
  if(loading())return vhead('Recent matches','Match gallery')+`<div class="car">${skel(3)}</div>`;
- return vhead('Recent matches','Match gallery','Swipe through the latest results · tap a card to open it')+banner()
-  +(list.length?`<div class="car" id="car" tabindex="0" aria-label="Recent matches">${list.map(ccard).join('')}</div><div class="car-dots" id="cdots">${list.map(()=>'<i></i>').join('')}</div>
+ const a=aggregate(base),rc=records(base);
+ const rec=base.length?`<div class="vrec" data-k="rec" data-sig="${esc(base.length+':'+a.totals.runs)}">${[['Highest total',rc.hi?`${rc.hi.runs}/${rc.hi.wickets}`:'—',rc.hi?.team||'','trophy'],['Top score',rc.hs?rc.hs.runs:'—',rc.hs?`${rc.hs.name} · ${rc.hs.balls} balls`:'','bat'],['Best bowling',rc.bb?`${rc.bb.wickets}/${rc.bb.runs}`:'—',rc.bb?.name||'','ball']].map(([l,v,sub,ic])=>`<div class="vcard vr-k"><span>${icon(ic)}${esc(l)}</span><b>${esc(String(v))}</b><small>${esc(sub)}</small></div>`).join('')}</div>`:'';
+ const search=base.length?`<label class="vsearch">${icon('search')}<input class="search" type="search" data-input="resultQ" placeholder="Search team, tournament or venue" value="${esc(S.pub.q||'')}" maxlength="60" aria-label="Search matches" autocomplete="off"></label>`:'';
+ return vhead('Recent matches','Match gallery','Swipe through the latest results · tap a card to open it')+banner()+rec+search
+  +(q&&!list.length?`<div class="vcard idle"><h3>No match found</h3><p class="muted">Nothing matches “${esc(S.pub.q)}”.</p><button class="btn" data-act="vclearq">Clear search</button></div>`:list.length?`<div class="car" id="car" tabindex="0" aria-label="Recent matches">${list.map(ccard).join('')}</div><div class="car-dots" id="cdots">${list.map(()=>'<i></i>').join('')}</div>
    <div class="vsect"><h2>All results</h2></div><div class="vlist stg">${list.map(miniResult).join('')}</div>`
   :`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No matches yet</h3><p class="muted">Finished matches will be collected here.</p></div>`);
 }
@@ -295,6 +314,8 @@ export function match(id){
 /* ---------- STATISTICS hub ---------- */
 const bars=(rows,get,fmt,unit)=>{const max=Math.max(1,...rows.map(get));
  return `<div class="vbars">${rows.map((r,k)=>`<div class="vb" style="--i:${k};--w:${(get(r)/max*100).toFixed(1)}%"><span class="vb-n"><em>${k+1}</em>${avatar(r.name,'sm')}<b>${esc(r.name)}</b><small>${esc(r.team||'')}</small></span><span class="vb-v">${fmt(r)}<small>${unit}</small></span><span class="vb-bar"><i></i></span></div>`).join('')||'<p class="muted pad">Not enough data yet.</p>'}</div>`};
+const podium=(rows,get,unit)=>{if(rows.length<3)return '';const o=[1,0,2];
+ return `<div class="vpod">${o.map(k=>{const r=rows[k];return `<a class="vpod-c p${k+1}"><span class="vpod-m">${k+1}</span>${avatar(r.name,'lg')}<b>${esc(r.name)}</b><small>${esc(r.team||'')}</small><strong>${get(r)}<em>${unit}</em></strong></a>`}).join('')}</div>`};
 export function stats(){
  if(loading())return vhead('Tournament','Statistics')+skel(2);
  const a=aggregate(snaps()),t=a.totals,tab=S.pub.tab||'bat';
@@ -304,9 +325,12 @@ export function stats(){
   :tab==='bowl'?bars(a.bowlers,r=>r.wickets,r=>`<b>${r.wickets}</b>`,'wkts')
   :tab==='six'?bars(a.sixers,r=>r.sixes,r=>`<b>${r.sixes}</b>`,'sixes')
   :bars(a.teams.map(x=>({...x,team:`${x.won}W ${x.lost}L · RR ${x.rr}`})),r=>r.runs,r=>`<b>${r.runs}</b>`,'runs');
+ const pod=tab==='bat'?podium(a.batters,r=>r.runs,'runs'):tab==='bowl'?podium(a.bowlers,r=>r.wickets,'wkts'):tab==='six'?podium(a.sixers,r=>r.sixes,'sixes'):'';
+ const rc=records(snaps()),sr=a.batters.filter(b=>b.balls>=12).sort((x,y)=>y.runs/y.balls-x.runs/x.balls)[0];
+ const recs=`<div class="vrec" data-k="srec" data-sig="${esc(JSON.stringify([rc.hi,rc.hs,rc.bb,sr&&sr.name]))}">${[['Highest total',rc.hi?`${rc.hi.runs}/${rc.hi.wickets}`:'—',rc.hi?.team||'','trophy'],['Highest score',rc.hs?rc.hs.runs:'—',rc.hs?.name||'','bat'],['Best bowling',rc.bb?`${rc.bb.wickets}/${rc.bb.runs}`:'—',rc.bb?.name||'','ball'],['Best strike rate',sr?(sr.runs*100/sr.balls).toFixed(0):'—',sr?.name||'','zap']].map(([l,v,sub,ic])=>`<div class="vcard vr-k"><span>${icon(ic)}${esc(l)}</span><b>${esc(String(v))}</b><small>${esc(sub)}</small></div>`).join('')}</div>`;
  return vhead('Tournament','Statistics Hub','Built live from every published match')+banner()
-  +`<div class="vtiles stg">${tiles}</div><div class="vseg" role="tablist">${T.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-act="vtab" data-v="${k}">${l}</button>`).join('')}</div>
-  <div class="vcard vstat" key="${tab}">${content}</div>`;
+  +`<div class="vtiles stg">${tiles}</div>${a.totals.matches?recs:''}<div class="vseg" role="tablist">${T.map(([k,l])=>`<button role="tab" aria-selected="${k===tab}" class="${k===tab?'on':''}" data-act="vtab" data-v="${k}">${l}</button>`).join('')}</div>
+  ${pod}<div class="vcard vstat" key="${tab}">${content}</div>`;
 }
 
 export const PAGES={live,recent,stats,match};

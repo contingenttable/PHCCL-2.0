@@ -5,6 +5,7 @@ import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,ou
 import {spark,ring,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
+import {playerDirectory} from './directory.js';
 import {assignedCard} from './assign-ui.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
@@ -13,35 +14,12 @@ import {resolveLinkedPlayer,teamCapacities,selfLinkChoices} from './identity.js'
 
 /* ---------- TEAMS ---------- */
 export function teams(){
- const db=S.db,q=S.ui.playerQ.toLowerCase(),cr=careerFor(db),by=Object.fromEntries(cr.map(r=>[r.id,r]));
+ const db=S.db;
  const myIds=new Set(S.myTeamIds||[]),capOf=Object.fromEntries(teamCapacities(db,S.myTeamRows||[],myRoles()).map(c=>[c.team.id,c.capacity]));
  const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id)||(!!t.cloudId&&myIds.has(t.cloudId));return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?` · <span class="chip ok chip-xs">${capOf[t.id]==='team_admin'?'You manage this':capOf[t.id]==='scorer'?'You score':'Your team'}</span>`:''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
- const tf=S.ui.playerTeam||'all',sort=S.ui.playerSort||'name';
- const roleOf=(p,r)=>p.role||(!r||r.balls+r.bowlingBalls===0?'Player':(r.bowlingBalls>0&&r.balls>0&&r.wickets>0&&r.runs>=20)?'All-rounder':r.bowlingBalls>r.balls?'Bowler':'Batter');
- const topRuns=Math.max(0,...cr.map(r=>r.runs)),topWk=Math.max(0,...cr.map(r=>r.wickets));
- const teamOf=p=>db.teams.filter(t=>t.roster.includes(p.id));
- const matchQ=p=>!q||p.name.toLowerCase().includes(q)||teamOf(p).some(t=>t.name.toLowerCase().includes(q));
- const matchT=p=>tf==='all'||(tf==='none'?!teamOf(p).length:teamOf(p).some(t=>t.id===tf));
- const key={name:(a,b)=>a.name.localeCompare(b.name),runs:(a,b)=>(by[b.id]?.runs||0)-(by[a.id]?.runs||0),wkts:(a,b)=>(by[b.id]?.wickets||0)-(by[a.id]?.wickets||0),mvp:(a,b)=>(by[b.id]?.mvp||0)-(by[a.id]?.mvp||0)}[sort]||((a,b)=>a.name.localeCompare(b.name));
- const shown=db.players.filter(p=>matchQ(p)&&matchT(p)).sort((a,b)=>key(a,b)||a.name.localeCompare(b.name));
- const noTeam=db.players.filter(p=>!teamOf(p).length).length;
- const chip=(v,l,n)=>`<button type="button" class="pchip${tf===v?' on':''}" data-act="pfilt" data-v="${esc(v)}" aria-pressed="${tf===v}">${esc(l)}<b>${n}</b></button>`;
- const chips=chip('all','All players',db.players.length)+db.teams.map(t=>chip(t.id,t.name,t.roster.length)).join('')+(noTeam?chip('none','No team',noTeam):'');
- const pcard=p=>{const r=by[p.id],ts=teamOf(p),played=r&&r.matches>0,role=roleOf(p,r),h=[...p.name].reduce((x,c)=>(x*31+c.charCodeAt(0))%360,0);
-  const tags=[`<span class="chip chip-xs">${esc(role)}</span>`,p.designation?`<span class="chip chip-xs gold">${esc(p.designation)}</span>`:'',
-   r&&topRuns>0&&r.runs===topRuns?`<span class="chip chip-xs gold">${icon('bat','chip-sm-ic')}Top scorer</span>`:'',
-   r&&topWk>0&&r.wickets===topWk?`<span class="chip chip-xs gold">${icon('ball','chip-sm-ic')}Top wickets</span>`:''].join('');
-  return `<a class="pcd" href="#/player/${esc(p.id)}" style="--h:${h}">
-   <div class="pcd-h">${av(p.id,'lg')}<div class="pcd-id"><b class="pcd-n">${esc(p.name)}</b><span class="pcd-t"><i></i>${esc(ts[0]?.name||'No team')}${ts.length>1?` <em>+${ts.length-1}</em>`:''}</span></div>${icon('next','pcd-go')}</div>
-   <div class="pcd-tags">${tags}</div>
-   ${played?`<div class="pcd-s"><span><b>${r.matches}</b><small>Mat</small></span><span><b>${r.runs}</b><small>Runs</small></span><span><b>${r.wickets}</b><small>Wkts</small></span></div>`:`<div class="pcd-new">${icon('clock','chip-sm-ic')}Yet to play a match</div>`}
-  </a>`};
- const players=shown.map(pcard).join('');
- const dirBody=players?`<div class="pdir-grid">${players}</div>`:`<div class="card emptycard"><div class="eic">${icon('search')}</div><h3>No players match</h3><p class="muted">Try a different name or team.</p><div class="row c"><button class="btn" data-act="pclear">Clear filters</button></div></div>`;
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
-  +(db.teams.length?`<div class="grid3">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
-  +`<section class="pdir"><div class="pdir-top"><div><span class="eyebrow">Everyone in the league</span><h2>Player directory <span class="chip chip-xs">${shown.length}${shown.length!==db.players.length?` / ${db.players.length}`:''}</span></h2></div><label class="pdir-search">${icon('search')}<input class="search" data-input="playerQ" placeholder="Search name or team" value="${esc(S.ui.playerQ)}" aria-label="Search players" maxlength="60"></label></div>
-  <div class="pdir-tools"><div class="pchips" role="group" aria-label="Filter by team">${chips}</div>${tabs([['name','A–Z'],['runs','Runs'],['wkts','Wickets'],['mvp','MVP']],sort,'psort')}</div>${dirBody}</section>`;
+  +(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
+  +playerDirectory();
 }
 
 /* ---------- TEAM PROFILE ---------- */
