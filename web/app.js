@@ -902,7 +902,7 @@ const A={
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},
  vinn(el){S.pub.inn=+el.dataset.v;render()},
- vtab(el){S.pub.tab=el.dataset.v;render()},
+ vtab(el){S.pub.tab=el.dataset.v;render()},vclearq(){S.pub.q='';render()},
  toviewer(){location.hash='#/v/live'},
  signout(){lock();S.next='';notice('Signed out');location.hash='#/v/live'},
  /* ═══ one assigned scorer per match (migration 010) ═══ */
@@ -991,7 +991,7 @@ const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=A[el.dataset.act];if(!fn)return;Promise.resolve(fn(el)).catch(err=>{console.error(err);notice(err.message||'Something went wrong','bad')})});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='selectMatch'){S.selected=t.value;render()}else if(t.dataset.change==='statsT'){S.ui.statsT=t.value;render()}else if(t.id==='restore')restore(t)});
-document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}});
+document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}else if(e.target.dataset.input==='resultQ'){S.pub.q=e.target.value;render()}});
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const d=Object.fromEntries(new FormData(f)),kind=f.dataset.form;
  try{
   if(kind==='cloud'){putCloud({url:d.url,key:d.key});S.pub.rows=null;notice('Cloud connection saved','ok');render();hydrateLeague({announce:true})}

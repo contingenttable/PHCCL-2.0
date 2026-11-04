@@ -1,0 +1,70 @@
+/* Viewer arena v3 — public Live / Recent / Stats pages. Loaded last. Tokens come from styles.css / premium.css. */
+
+/* ---- arena pulse (Live) ---- */
+.vpulse{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:0 0 22px}
+.vp-k{position:relative;display:flex;flex-direction:column;gap:2px;padding:13px 14px 11px;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:inset 0 1px 0 var(--card-hi);overflow:hidden;min-width:0}
+.vp-k>span{position:absolute;right:10px;top:10px;opacity:.5;color:var(--dim)}
+.vp-k>span .ic{width:17px;height:17px}
+.vp-k b{font:800 23px/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.03em}
+.vp-k small{font:800 10px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.vp-k:first-child b{color:#ff5c7a}
+@media(max-width:700px){
+ .vpulse{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -14px 18px;padding:2px 14px 6px;scrollbar-width:none}
+ .vpulse::-webkit-scrollbar{display:none}
+ .vp-k{flex:0 0 112px;scroll-snap-align:start}
+}
+
+/* ---- live card: chips + innings progress ---- */
+.lc-meta{display:grid;gap:8px;margin:6px 0 2px}
+.lc-meta p{margin:0;color:var(--muted);font-size:13.5px}
+.lc-chips{display:flex;flex-wrap:wrap;gap:6px}
+.lc-chips span{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:99px;background:var(--tray);box-shadow:inset 0 1px 3px var(--tray-lo);font:700 11px 'DM Sans',system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.lc-chips b{font:800 12.5px Manrope,'DM Sans',system-ui,sans-serif;color:var(--text);letter-spacing:0}
+.lc-chips .hot{background:color-mix(in srgb,#ff5c7a 16%,var(--tray))}
+.lc-chips .hot b{color:#ff7b93}
+.lc-prog{display:block;height:5px;border-radius:5px;background:var(--tray);overflow:hidden}
+.lc-prog i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--v-sapphire,#4f7cff),var(--v-mint,#2fe3a1));box-shadow:0 0 10px -1px rgba(47,227,161,.7);transition:width .8s var(--ease-out,ease-out)}
+
+/* a lone live match uses the full width on large screens */
+@media(min-width:900px){
+ .lgrid:has(>.lcard:only-child){grid-template-columns:1fr}
+ .lgrid>.lcard:only-child{display:grid;grid-template-columns:1.1fr 1fr;column-gap:36px;row-gap:8px;padding:22px 26px;align-content:start}
+ .lgrid>.lcard:only-child>*{min-width:0}
+ .lgrid>.lcard:only-child>.lc-top{grid-column:1/-1}
+ .lgrid>.lcard:only-child>.lc-team{grid-column:1}
+ .lgrid>.lcard:only-child>.lc-meta{grid-column:2;grid-row:2}
+ .lgrid>.lcard:only-child>.lc-over{grid-column:2;grid-row:3}
+ .lgrid>.lcard:only-child>.lc-crease{grid-column:1/-1}
+ .lgrid>.lcard:only-child>.lc-foot{grid-column:1/-1}
+ .lgrid>.lcard:only-child .lc-score{font-size:1.18em}
+}
+
+/* ---- recent: records + search ---- */
+.vrec{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 16px}
+.vr-k{display:flex;flex-direction:column;gap:3px;padding:14px 16px;min-width:0}
+.vr-k>span{display:flex;align-items:center;gap:6px;font:800 10px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.vr-k>span .ic{width:15px;height:15px;color:var(--gold,var(--acc))}
+.vr-k b{font:800 26px/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.04em}
+.vr-k small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vsearch{position:relative;display:block;margin:0 0 6px;max-width:420px}
+.vsearch>.ic{position:absolute;left:15px;top:50%;transform:translateY(-50%);width:18px;height:18px;color:var(--dim);pointer-events:none}
+.vsearch input.search{width:100%;padding-left:44px;border-radius:99px}
+
+/* ---- stats: podium ---- */
+.vpod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end;margin:14px 0 14px}
+.vpod-c{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;padding:34px 10px 16px;border-radius:22px;text-align:center;min-width:0;overflow:hidden;
+ background:linear-gradient(180deg,color-mix(in srgb,var(--pc) 22%,var(--surface)),var(--surface) 80%);border:1px solid color-mix(in srgb,var(--pc) 45%,var(--line));box-shadow:inset 0 1px 0 var(--card-hi),0 16px 30px -22px var(--pc)}
+.vpod-c.p1{--pc:#f1bd3a;order:2;padding-top:44px;min-height:200px}.vpod-c.p2{--pc:#aeb7c4;order:1;min-height:176px}.vpod-c.p3{--pc:#cf8a52;order:3;min-height:160px}
+.vpod-m{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:800 13px Manrope,sans-serif;color:#1a1300;background:var(--pc);box-shadow:0 4px 12px -4px rgba(0,0,0,.5)}
+.vpod-c .av{--s:52px;outline:2px solid var(--pc);outline-offset:3px}
+.vpod-c.p1 .av{--s:62px}
+.vpod-c b{font:800 14px/1.2 Manrope,'DM Sans',system-ui,sans-serif;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:6px}
+.vpod-c small{color:var(--muted);font-size:11.5px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vpod-c strong{font:800 24px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.04em;margin-top:6px}
+.vpod-c strong em{display:block;font:800 9.5px Manrope,sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.vpod+.vstat{margin-top:0}
+.vtiles+.vrec{margin-top:14px}
+.vrec+.vseg{margin-top:0}
+@media(max-width:520px){.vpod{gap:7px}.vpod-c{padding:32px 6px 12px}.vpod-c b{font-size:12.5px}.vpod-c strong{font-size:20px}.vpod-c .av{--s:42px}.vpod-c.p1 .av{--s:50px}.vpod-c.p1{min-height:176px}.vpod-c.p2{min-height:156px}.vpod-c.p3{min-height:144px}}
+@media(prefers-reduced-motion:reduce){.lc-prog i{transition:none}}
+.vrec>:last-child:nth-child(odd){grid-column:1/-1}@media(min-width:760px){.vrec>:last-child:nth-child(odd){grid-column:auto}}
