@@ -1028,6 +1028,6 @@ async function pinTry(){
 document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-FX.init();TOUCH.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+FX.init();TOUCH.init();restoreSession();load();applyTheme();render();window.__phcclBooted=true;if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
