@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const mem=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
+globalThis.localStorage=mem();globalThis.sessionStorage=mem();
+globalThis.PHCCL_PUBLIC_CLOUD={url:'https://abc.supabase.co',key:'x'.repeat(40),userDomain:'phccl.example'};
+let roles=[];globalThis.fetch=async(url)=>{const p=new URL(url).pathname;
+ const ans={'/auth/v1/token':{access_token:'t',refresh_token:'r',expires_in:3600,user:{id:'u1',email:'a@phccl.example'}},'/rest/v1/rpc/phccl_claim_my_teams':0,'/rest/v1/rpc/phccl_my_roles':roles}[p];
+ return ans===undefined?{ok:false,status:404,text:async()=>'{}'}:{ok:true,status:200,text:async()=>JSON.stringify(ans)}};
+const C=await import('../cloud.js');const {S}=await import('../state.js');const P=await import('../perms.js');
+const A={id:'ta',cloudId:'srv-a',roster:['p1']},B={id:'tb',cloudId:'srv-b',roster:['p2']};
+const as=async(r,ids=[])=>{roles=r;await C.login('a','pw');S.myTeamIds=ids;S.myAdminTeamIds=ids;S.db.teams=[A,B]};
+
+test('Super Admin can create/edit every team and player',async()=>{await as(['super_admin']);
+ assert.ok(P.canCreateTeam());assert.ok(P.canEditTeam(A)&&P.canEditTeam(B));assert.ok(P.canEditPlayer('p1')&&P.canEditPlayer('p2'));assert.ok(P.canWipeData())});
+test('Admin can create/edit/delete any team and edit any player, but not wipe data',async()=>{await as(['admin']);
+ assert.ok(P.canCreateTeam());assert.ok(P.canEditTeam(A)&&P.canEditTeam(B));assert.ok(P.canEditPlayer('p1')&&P.canEditPlayer('p2'));assert.ok(!P.canWipeData())});
+test('Team Admin edits only own team + its players',async()=>{await as(['team_admin','scorer'],['srv-a']);
+ assert.ok(P.canEditTeam(A));assert.ok(!P.canEditTeam(B));assert.ok(P.canEditPlayer('p1'));assert.ok(!P.canEditPlayer('p2'));assert.ok(!P.canCreateTeam())});
+test('Team Admin cannot edit a player shared with an unmanaged team',async()=>{await as(['team_admin','scorer'],['srv-a']);
+ S.db.teams=[{...A,roster:['shared']},{...B,roster:['shared']}];
+ assert.ok(!P.canEditPlayer('shared'));
+ await as(['team_admin','scorer'],['srv-a','srv-b']);
+ S.db.teams=[{...A,roster:['shared']},{...B,roster:['shared']}];
+ assert.ok(P.canEditPlayer('shared'))});
+test('Team Admin ownership matches local id too',async()=>{await as(['team_admin'],['tb']);assert.ok(P.canEditTeam(B)&&!P.canEditTeam(A))});
+test('Team Admin with no assigned team edits nothing',async()=>{await as(['team_admin'],[]);assert.ok(!P.canEditTeam(A)&&!P.canEditPlayer('p1'))});
+test('Scorer and Player are view-only',async()=>{for(const r of[['scorer'],['player'],[]]){await as(r,['srv-a']);assert.ok(!P.canEditTeam(A)&&!P.canEditPlayer('p1')&&!P.canCreateTeam())}});
+test('free player (no team) is editable by Admin/Super Admin, not Team Admin',async()=>{await as(['team_admin'],['srv-a']);S.db.teams=[A,B];assert.ok(!P.canEditPlayer('nobody'));await as(['admin']);assert.ok(P.canEditPlayer('nobody'));await as(['super_admin']);assert.ok(P.canEditPlayer('nobody'))});
