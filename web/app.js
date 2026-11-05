@@ -20,6 +20,14 @@ import {assignTeamAdmin} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';
 import {registerMatch,reassignMatch,cancelMatch,reopenMatch,myAssignedMatches,listMatchAssignments,claimScoring,releaseScoring,getSettings,setSetting,systemHealth,listAdminLog,toEmail,shortName} from './cloud.js';
 import {classify,stopsBroadcast,mayAssignOthers,buildSetup,matchTitle,applyAssignment,scoringBlock} from './assign.js';
+import * as C2 from './cloud.js';
+import {openWizard} from './qm-wizard.js';
+import {makeActions} from './qm-actions.js';
+import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
+import {normalizeRules,toEngineRules} from './qm-config.js';
+import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl} from './qm-toss.js';
+import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
+import {qrSvg} from './qm-ui.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
@@ -80,6 +88,8 @@ const route=()=>{
  if(parts[0]==='v'){
   if(parts[1]==='broadcast'){const mid=decodeURIComponent(parts.slice(2).join('/'));return{mode:'broadcast',page:'broadcast',arg:mid}}
   if(parts[1]==='register'){return{mode:'register',page:'register',arg:decodeURIComponent(parts.slice(2).join('/'))}}
+  if(parts[1]==='toss'){return{mode:'qm-toss',page:'toss',arg:tokenFromHash(location.hash,'toss')}}
+  if(parts[1]==='score-invite'){return{mode:'qm-invite',page:'invite',arg:tokenFromHash(location.hash,'score-invite')}}
   const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}
  }
  if(parts[0]==='live')return{mode:'viewer',page:'live',arg:''};
@@ -148,6 +158,12 @@ export function render(){
   }else if(r.mode==='register'){
    view.innerHTML=registerPage(arg);
    mountRegister();
+  }else if(r.mode==='qm-toss'){
+   view.innerHTML=tossPage();
+   mountToss(arg);
+  }else if(r.mode==='qm-invite'){
+   view.innerHTML=invitePage();
+   mountInvite(arg,{onDone:()=>render(),goLogin:()=>location.hash='#/login'});
   }else{
    view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg);
   }
@@ -155,7 +171,7 @@ export function render(){
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.title=r.mode==='broadcast'?`Live · local`:r.mode==='register'?`Register team · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
+ document.title=r.mode==='qm-toss'?'Match toss · local':r.mode==='qm-invite'?'Scoring invite · local':r.mode==='broadcast'?`Live · local`:r.mode==='register'?`Register team · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
@@ -384,54 +400,82 @@ async function addBall(d){
 }
 
 /* ---------- actions ---------- */
+
+/* ---------- Qwick Match 2.0: build a match from the wizard spec, register it, set up toss + scorers ---------- */
+async function createFromSpec(v){
+ const db=S.db,find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||(canCreateTeam()?team(db,n,[]):null);
+ const ta=find(v.a),tb=find(v.b);
+ if(!ta||!tb){deny('create new teams here — pick existing teams');return null}
+ let m;
+ try{
+  const rules=toEngineRules(normalizeRules({overs:v.overs,maxWickets:v.players-1,wideRuns:v.wide,noBallRuns:v.noBall,freeHit:v.freeHit,maxOversPerBowler:v.maxb||null}));
+  m=match(db,ta.id,tb.id,v.overs,rules);
+ }catch(err){notice(err.message,'bad');return null}
+ m.sides={a:ta.id,b:tb.id};                       // home / visitor never change, even when the toss swaps who bats
+ if(v.venue)m.venue=v.venue;
+ if(v.at&&v.when!=='now')m.scheduledAt=v.at;
+ persist();
+ if(!(v.connected&&cloudReady()&&loggedIn()&&isScorerRole())){save();return m}           // device-PIN mode: in-person toss at the ground
+ const me=myEmail(),setup={...buildSetup(S.db,m),sides:{a:ta.id,b:tb.id}};
+ let scorer=me,open=false;
+ try{
+  if(v.scorer==='email')scorer=toEmail(v.scorerEmail);
+  else if(v.scorer==='open'||v.scorer==='invite'){scorer='';open=true}
+  else if(v.scorer==='nominee'){
+   const rows=await C2.teamNominees([ta.cloudId||ta.id,tb.cloudId||tb.id]).catch(()=>[]);
+   const n=(rows||[]).find(r=>r.slot==='primary'&&(r.team_id===(ta.cloudId||ta.id)))||(rows||[]).find(r=>r.slot==='primary');
+   if(n?.email)scorer=n.email;else{scorer='';open=true;notice('No team scorer is nominated yet — the match is open to claim')}
+  }
+  await C2.registerMatchV2(m.id,scorer,setup,{title:matchTitle(S.db,m),teamA:ta.name,teamB:tb.name,overs:m.overs,scheduledAt:m.scheduledAt?new Date(m.scheduledAt).toISOString():null,open});
+  if(!open)m.scorerEmail=toEmail(scorer);
+  if(v.toss!=='manual')await C2.setTossRules(m.id,{openMin:v.tossWindow,caller:v.toss==='remote'?v.tossCaller:null,policy:v.tossPolicy,inPerson:false}).catch(err=>notice('Toss rules not saved: '+err.message,'bad'));
+  if(v.backupEmail&&!open)await C2.setBackupScorer(m.id,v.backupEmail).catch(err=>notice('Backup scorer not saved: '+err.message,'bad'));
+  if(v.scorer==='invite'){
+   const r=await C2.createInvite(m.id,'primary',48),url=inviteLinkUrl(location.origin+location.pathname,r.token);
+   const sh=openSheet('Send this to your scorer',`<p class="muted">The link works once and expires in 48 hours.</p><div class="qm-link"><input readonly value="${esc(url)}"><button class="btn" id="cpy">Copy</button></div>${qrSvg(url)}`);
+   sh.body.querySelector('#cpy').onclick=async()=>{try{await navigator.clipboard.writeText(url);notice('Link copied','ok')}catch{notice('Select the link and copy it','bad')}};
+  }
+  if(open){db.matches=db.matches.filter(x=>x.id!==m.id);S.selected=db.matches.at(-1)?.id||''}   // it comes back to whoever claims it
+  persist({touch:false});refreshAssigned().catch(()=>{});
+  if(open)notice('Match created — it is waiting for a scorer','ok');
+ }catch(err){
+  const c=classify(err);
+  db.matches=db.matches.filter(x=>x.id!==m.id);S.selected=db.matches.at(-1)?.id||'';persist({touch:false});
+  notice(/Could not find the function|schema cache/i.test(String(err?.message))?'Run supabase/migrations/011_qwick_match.sql in the Supabase SQL Editor first':c.text,'bad');return null;
+ }
+ return m;
+}
+
+/* ---------- lossless failover: push every ball to the server log in small idempotent batches ---------- */
+let evTimer=0,evBusy=false;
+function queueEventSync(){
+ if(!cloudReady()||!loggedIn()||!isScorerRole())return;
+ clearTimeout(evTimer);evTimer=setTimeout(syncEvents,2500);
+}
+async function syncEvents(){
+ if(evBusy)return;evBusy=true;
+ try{
+  for(const m of S.db.matches){
+   if(!m.scorerEmail||m.status==='completed'&&m.qmSynced)continue;
+   const ack=m.qmAck||{};let seq=m.qmSeq||0;
+   const ops=diffOps(m,ack,seq);if(!ops.length)continue;
+   let acked=ack;
+   for(const b of batches(ops)){await C2.pushEvents(m.id,toWire(b));acked=ackOps(acked,b);seq=b.at(-1).seq}
+   m.qmAck=acked;m.qmSeq=seq;if(m.status==='completed')m.qmSynced=true;persist({touch:false});
+  }
+ }catch(err){if(!/Could not find the function|schema cache|not the assigned|Another device|final and locked/i.test(String(err?.message)))console.warn('event sync',err.message)}
+ finally{evBusy=false}
+}
+hooks.persist.push(queueEventSync);
+
 const A={
  async quick(){
-  // Build the form HTML manually so we can offer two submit buttons (Start now vs Schedule)
-  const teamOpts=S.db.teams.length?S.db.teams.map(t=>`<option value="${esc(t.name)}">${esc(t.name)}</option>`).join(''):'';
-  const s=openSheet('Quick match',`<form class="form" id="qmf" autocomplete="off">
-   <label for="qma">Team A</label><input id="qma" name="a" placeholder="e.g. Khaata Warriors" required maxlength="60" list="qm-teams" autocomplete="off">
-   <label for="qmb">Team B</label><input id="qmb" name="b" placeholder="e.g. Panthers XI" required maxlength="60" list="qm-teams" autocomplete="off">
-   <datalist id="qm-teams">${teamOpts}</datalist>
-   <div class="row2">
-    <span><label for="qmov">Overs</label><input id="qmov" name="overs" type="number" value="10" min="1" max="50" required></span>
-    <span><label for="qmpp">Players/side</label><input id="qmpp" name="players" type="number" value="11" min="2" max="15" required></span>
-   </div>
-   <label for="qmtoss">Toss won by</label>
-   <select id="qmtoss" name="toss"><option value="">Skip toss (Team A bats first)</option><option value="a">Team A</option><option value="b">Team B</option></select>
-   <label for="qmel">Elected to</label>
-   <select id="qmel" name="elected"><option value="bat">Bat first</option><option value="bowl">Bowl first</option></select>
-   <label for="qmvn">Venue <small>(optional)</small></label>
-   <input id="qmvn" name="venue" type="text" maxlength="80" placeholder="e.g. Sector 21 Ground">
-   <label for="qmmx">Max overs per bowler <small>(optional)</small></label>
-   <input id="qmmx" name="maxb" type="number" min="1" max="50" placeholder="No limit">
-   <label for="qmdt">Schedule date &amp; time <small>(optional — leave blank to start now)</small></label>
-   <input id="qmdt" name="date" type="datetime-local">
-   <p class="mini">Type an existing team name to reuse its squad. New teams are saved automatically.</p>
-   <div class="sheet-actions">
-    <button type="button" class="btn" data-close>Cancel</button>
-    <button type="button" class="btn" id="qm-sched">${icon('cal')} Schedule</button>
-    <button type="submit" class="btn primary">${icon('zap')} Start now</button>
-   </div>
-  </form>`);
-
-  const parse=()=>{
-   const f=s.el.querySelector('#qmf');
-   return Object.fromEntries(new FormData(f));
-  };
-  const build=v=>{
-   const db=S.db;
-   const norm=str=>str.trim().replace(/\s+/g,' '),find=n=>db.teams.find(t=>t.name.toLowerCase()===n.toLowerCase())||(canCreateTeam()?team(db,n,[]):null);
-   const na=norm(v.a||''),nb=norm(v.b||'');
-   if(!na||!nb||na.toLowerCase()===nb.toLowerCase()){notice('Enter two different team names','bad');return null}
-   const ov=+v.overs,pp=+v.players;
-   if(!Number.isInteger(ov)||ov<1||ov>50){notice('Overs must be 1–50','bad');return null}
-   if(!Number.isInteger(pp)||pp<2||pp>15){notice('Players per side must be 2–15','bad');return null}
-   const ta=find(na),tb=find(nb);if(!ta||!tb){deny('create new teams here — pick existing teams');return null}
-   let first=ta,second=tb;
-   if(v.toss){const w=v.toss==='a'?ta:tb,l=w===ta?tb:ta;[first,second]=v.elected==='bat'?[w,l]:[l,w]}
-   const rules={maxWickets:pp-1};if(v.maxb)rules.maxOversPerBowler=+v.maxb;
-   try{const m=match(db,first.id,second.id,ov,rules);
-    if(v.toss)m.toss={winner:(v.toss==='a'?ta:tb).id,elected:v.elected};
+  const spec=await openWizard({teams:S.db.teams.map(t=>t.name),connected:cloudReady()&&loggedIn()&&isScorerRole(),mayAssign:mayAssignOthers(myRoles()),mayOpen:isScorerRole(),settings:S.settings||{}});
+  if(!spec)return;
+  const m=await createFromSpec(spec);if(!m)return;
+  if(spec.at&&spec.when!=='now'){notice(spec.scorer==='open'?'Match posted — scorers can claim it':'Match scheduled — it is under Matches and in the scorer\u2019s list','ok');render();return}
+  if(S.db.matches.some(x=>x.id===m.id)){S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
+ },
     if(v.venue)m.venue=v.venue.trim().slice(0,80);
     return m;
    }catch(err){notice(err.message,'bad');return null}
