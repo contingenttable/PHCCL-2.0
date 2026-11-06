@@ -286,7 +286,7 @@ export function settings(){
    ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
    :'Data lives only on this device. Connect Supabase to sync across devices.'}</p>
   <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button>${canWipeData()?`<label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label>`:''}</div>
-  ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button></div>`:''}
+  ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button><button class="btn danger" data-act="deleteunassigned">${icon('users')}Delete unassigned players</button></div>`:''}
  </section>
  ${cloudReady()?'':`<section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>`}
  ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers &amp; Teams</h3>

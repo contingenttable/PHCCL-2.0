@@ -7,6 +7,11 @@ export const normalized=s=>(s||'').trim().replace(/\s+/g,' ').toLowerCase();
    Given a team, we reuse a same-name player only if he is (a) already in THAT team, or (b) free (in no team);
    otherwise a new person is created. Without a team (legacy callers) we keep the old name match. */
 export const teamsOf=(db,id)=>db.teams.filter(t=>(t.roster||[]).includes(id));
+export function deletePlayer(db,id){
+ if(!db.players.some(x=>x.id===id))throw Error('Player not found');
+ if(teamsOf(db,id).length>0)throw Error('Cannot delete a player who is still in a team — remove them from the squad first');
+ db.players=db.players.filter(x=>x.id!==id);
+}
 export function player(db,name,teamId=''){let n=(name||'').trim().replace(/\s+/g,' ');if(!n)throw Error('Player name required');
  const same=db.players.filter(x=>normalized(x.name)===normalized(n));let p;
  if(!teamId)p=same[0];

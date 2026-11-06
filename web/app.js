@@ -1,5 +1,5 @@
 /* local app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam} from './engine.js';
+import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer} from './engine.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
@@ -717,6 +717,20 @@ const A={
  async demo(){if(!canWipeData())return deny('replace league data');if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
   S.db=demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
  async wipe(){if(!canWipeData())return deny('erase league data');if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
+ async deleteunassigned(){
+  if(!canWipeData())return deny('delete players');
+  const unassigned=S.db.players.filter(p=>teamsOf(S.db,p.id).length===0);
+  if(!unassigned.length)return notice('No unassigned players — every player is in a team','ok');
+  // Warn if any unassigned player has match history (their events remain in match data)
+  const hasHistory=unassigned.some(p=>S.db.matches.some(m=>m.innings.some(i=>i.events.some(e=>e.strikerId===p.id||e.nonStrikerId===p.id||e.bowlerId===p.id||(e.wicket?.playerId===p.id)||(e.wicket?.fielderId===p.id)))));
+  const msg=hasHistory
+   ?`${unassigned.length} player${unassigned.length>1?'s':''} with no team will be removed. Some have match history — their past ball events stay in the scorecard but names will show as "—".`
+   :`${unassigned.length} player${unassigned.length>1?'s':''} with no team will be permanently removed from the directory.`;
+  if(!(await confirmSheet(`Delete ${unassigned.length} unassigned player${unassigned.length>1?'s':''}?`,msg,{ok:'Delete',danger:true})))return;
+  const ids=new Set(unassigned.map(p=>p.id));
+  unassigned.forEach(p=>{try{deletePlayer(S.db,p.id)}catch{}});
+  save();notice(`${ids.size} player${ids.size>1?'s':''} deleted`,'ok');render()
+ },
  export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(route().page==='settings')render()};
