@@ -104,3 +104,15 @@
  .stat-strip>*{grid-column:span 2;padding:12px}
  .stat-strip>*:nth-child(n+4){grid-column:span 3}
 }
+
+/* ---- 11. Player picker — profile-card style rows (matches player directory look) --------------- */
+.pp-list{display:grid;gap:6px;margin:4px 0}
+.pp-pick{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--card);border:1.5px solid color-mix(in srgb,hsl(var(--h,220),70%,55%) 18%,var(--border));text-align:left;width:100%;cursor:pointer;transition:background .15s,border-color .15s}
+.pp-pick:hover:not(:disabled){background:color-mix(in srgb,hsl(var(--h,220),70%,55%) 9%,var(--card));border-color:color-mix(in srgb,hsl(var(--h,220),70%,55%) 36%,var(--border))}
+.pp-pick:disabled{opacity:.45;cursor:not-allowed}
+.pp-pick .pp-av{flex:0 0 auto}
+.pp-pick .pp-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pp-pick .pp-info b{font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pp-pick .pp-role{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pp-pick .pp-stats{font-size:11px;color:var(--dim);margin-top:1px}
+.pp-pick .chev{flex:0 0 auto;opacity:.4}

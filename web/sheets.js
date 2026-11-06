@@ -1,8 +1,10 @@
 /* Bottom sheets / dialogs: player picker, wicket, extras, forms, confirm, search. All promise-based. */
-import {esc,icon,avatar,compressImage} from './util.js';
+import {esc,icon,avatar,compressImage,fx} from './util.js';
 import {S,name} from './state.js';
 import {av} from './ui.js';
 import {wideEvent,noBallEvent} from './qm-config.js';
+import {hue,roleOf} from './playercard.js';
+import {careerFor} from './insights.js';
 
 export function openSheet(title,html,{cls=''}={}){
  const root=document.getElementById('sheetRoot'),prev=document.activeElement,wrap=document.createElement('div');
@@ -45,8 +47,29 @@ export function formSheet(title,fields,{submit='Save',danger=false,note=''}={}){
 
 /* Choose an existing player or type a brand-new one. candidates: [{id,sub,disabled,note}] */
 export function pickPlayer(title,candidates,{allowNew=true,hint=''}={}){
- const list=candidates.map(c=>`<button class="pick" data-id="${esc(c.id)}"${c.disabled?' disabled':''}>${av(c.id,'sm')}<span><b>${esc(name(c.id))}</b><small>${esc(c.disabled?(c.note||'Unavailable'):(c.sub||''))}</small></span>${icon('next','chev')}</button>`).join('')||'<p class="muted empty">No players left in this squad — add a new one below.</p>';
- const s=openSheet(title,`${hint?`<p class="mini">${esc(hint)}</p>`:''}<div class="picklist">${list}</div>${allowNew?`<form class="newp"><label for="np">Not listed? Add a new player</label><div class="inline"><input id="np" placeholder="Full name" maxlength="80" autocomplete="off"><button class="btn primary" type="submit">${icon('plus')}Add</button></div></form>`:''}`);
+ // Build career lookup for stats sub-line
+ const by=Object.fromEntries(careerFor(S.db).map(r=>[r.id,r]));
+ const list=candidates.map(c=>{
+  const p=S.db.players.find(x=>x.id===c.id);
+  if(!p)return '';
+  const h=hue(p.name);
+  const r=by[p.id];
+  const role=roleOf(p,r);
+  const m=r&&r.matches?(()=>{const avg=r.outs?fx(r.runs/r.outs,1):(r.runs?'n/o':'—');const sr=r.balls?fx(r.runs*100/r.balls,0):'—';return `${r.runs} runs · Avg ${avg} · SR ${sr}`})():null;
+  const sub=c.disabled?(c.note||'Unavailable'):c.sub||'';
+  // Role badge colour via hue
+  const roleIc=/keep/i.test(role)?'check':/all/i.test(role)?'zap':/bowl/i.test(role)?'ball':/bat/i.test(role)?'bat':'users';
+  return `<button class="pick pp-pick" data-id="${esc(c.id)}"${c.disabled?' disabled':''} style="--h:${h}">
+   <div class="pp-av">${av(c.id,'md')}</div>
+   <div class="pp-info">
+    <b>${esc(p.name)}${p.nickName?` <small class="pcd-nick">"${esc(p.nickName)}"</small>`:''}</b>
+    <span class="pp-role"><span class="chip chip-xs role" style="font-size:10px">${icon(roleIc,'chip-sm-ic')}${esc(role)}</span>${sub?` <small class="muted">${esc(sub)}</small>`:''}</span>
+    ${m&&!c.disabled?`<small class="pp-stats">${esc(m)}</small>`:''}
+   </div>
+   ${icon('next','chev')}
+  </button>`;
+ }).join('')||'<p class="muted empty">No players left in this squad — add a new one below.</p>';
+ const s=openSheet(title,`${hint?`<p class="mini">${esc(hint)}</p>`:''}<div class="picklist pp-list">${list}</div>${allowNew?`<form class="newp"><label for="np">Not listed? Add a new player</label><div class="inline"><input id="np" placeholder="Full name" maxlength="80" autocomplete="off"><button class="btn primary" type="submit">${icon('plus')}Add</button></div></form>`:''}`);
  s.body.addEventListener('click',e=>{const b=e.target.closest('.pick');if(b&&!b.disabled)s.close({id:b.dataset.id})});
  const f=s.body.querySelector('.newp');if(f)f.onsubmit=e=>{e.preventDefault();const v=f.querySelector('input').value.trim();if(v)s.close({newName:v})};
  return s.done;
