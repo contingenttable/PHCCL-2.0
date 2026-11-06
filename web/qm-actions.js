@@ -16,6 +16,7 @@ const msg=e=>{const c=classify(e);return /Could not find the function|schema cac
 
 export function makeActions(ctx){
  const {S,notice,refresh,save}=ctx;
+ const isAdmin=()=>ctx.isAdmin?.()??false;
  const rowOf=id=>(S.assigned?.rows||[]).find(r=>r.match_id===id);
  const localOf=id=>S.db.matches.find(m=>m.id===id);
  const namesOf=row=>({a:row?.team_a||row?.setup?.battingFirst?.name||'Team A',b:row?.team_b||row?.setup?.bowlingFirst?.name||'Team B'});
@@ -115,7 +116,7 @@ export function makeActions(ctx){
     ${row.my_slot==='primary'?`<form class="form" id="fb"><label>Backup scorer (username or e-mail)</label><input name="email" maxlength="120" value="${esc(row.other_scorer_email||'')}" placeholder="Leave empty to remove"><button class="btn" type="submit">Save backup</button></form>
       ${row.control_requested?`<div class="banner warn">${icon('info')}<div><b>Your backup asked for control</b><small>Hand over if your phone is dying or the innings break is a good time.</small></div></div><button class="btn primary" data-hand>${icon('swap')}Hand control to backup</button>`:''}`
      :`<div class="qm-actions"><button class="btn" data-reqctl>${icon('swap')}Ask for control</button><button class="btn" data-take>${icon('zap')}Take over (primary is offline)</button></div><p class="mini">Takeover only works when the primary scorer has not scored for a while.</p>`}
-    <div class="qm-actions"><button class="btn" data-invite>${icon('share')}Invite a scorer</button><button class="btn danger" data-release>Give this match up</button></div><div id="iv"></div></div>`;
+    <div class="qm-actions"><button class="btn" data-invite>${icon('share')}Invite a scorer</button><button class="btn danger" data-release>Give this match up</button>${isAdmin()?`<button class="btn danger" data-cancel>${icon('trash')}Cancel match</button>`:''}</div><div id="iv"></div></div>`;
    b.innerHTML=tabs+inner;
    b.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{tab=x.dataset.tab;draw()});
    const fail=e=>{const er=b.querySelector('#er');if(er){er.textContent=e;er.hidden=false}else notice(e,'bad')};
@@ -134,6 +135,7 @@ export function makeActions(ctx){
    hook('[data-reqctl]',()=>C.requestControl(id),'Request sent to the primary scorer');
    hook('[data-take]',()=>C.backupTakeover(id),'You are now the scorer');
    const rl=b.querySelector('[data-release]');if(rl)rl.onclick=async()=>{const r=await formSheet('Give this match up',[{name:'reason',label:'Reason',required:true,maxlength:150}],{submit:'Release',danger:true,note:'It goes back into the Needs a scorer queue. Giving up a match that has started may lower your trust tier.'});if(r)try{await C.releaseMatch(id,r.reason);s.close();notice('Match released','ok');await refresh()}catch(x){notice(msg(x),'bad')}};
+   const cm=b.querySelector('[data-cancel]');if(cm)cm.onclick=async()=>{const r=await formSheet('Cancel this match',[{name:'reason',label:'Reason (kept in audit log)',required:true,maxlength:150,placeholder:'e.g. match never played / duplicate entry'}],{submit:'Cancel match',danger:true,note:'The match is removed from the scoring queue and the public live page. This cannot be undone.'});if(r)try{await C.cancelMatch(id,r.reason);s.close();notice('Match cancelled','ok');await refresh()}catch(x){notice(msg(x),'bad')}};
    const iv=b.querySelector('[data-invite]');if(iv)iv.onclick=async()=>{try{const r=await C.createInvite(id,'primary',48);b.querySelector('#iv').innerHTML=linkBlock('Invite link (works once, 48 hours)',inviteLinkUrl(origin(),r.token));wireCopy(b)}catch(x){notice(msg(x),'bad')}};
   };
   draw();

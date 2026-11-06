@@ -1059,6 +1059,7 @@ Object.assign(A,makeActions({
  save,
  refresh:()=>refreshAssigned().catch(()=>{}),
  name:id=>name(id),
+ isAdmin:()=>isSuperAdmin(),
  findTeam:n=>S.db.teams.find(t=>t.name.toLowerCase()===n.trim().toLowerCase()),
  rosterNames:tid=>{const t=S.db.teams.find(x=>x.id===tid);return(t?.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean)},
 }));
