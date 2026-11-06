@@ -1,1 +1,17 @@
-{"name":"local Cricket","short_name":"local","start_url":"./","display":"standalone","background_color":"#070f1c","theme_color":"#08121f","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}],"description":"Offline-first tennis ball cricket scoring and match statistics"}
+{
+  "name": "PHCCL Live · Premier Hindi Cricket Club League",
+  "short_name": "PHCCL Live",
+  "description": "Live ball-by-ball cricket scores, player stats, team profiles and tournament tables for the Premier Hindi Cricket Club League.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#070f1c",
+  "theme_color": "#08121f",
+  "lang": "en-IN",
+  "categories": ["sports", "utilities"],
+  "icons": [
+    {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ],
+  "screenshots": [],
+  "related_applications": [],
+  "prefer_related_applications": false
+}

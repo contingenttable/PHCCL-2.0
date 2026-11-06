@@ -1,0 +1,39 @@
+# PHCCL Live — Premier Hindi Cricket Club League
+
+> Live ball-by-ball cricket scoring, player profiles, team statistics, tournament tables and fixtures for the Premier Hindi Cricket Club League (PHCCL).
+
+## What is PHCCL?
+
+The **Premier Hindi Cricket Club League (PHCCL)** is a tennis-ball cricket league. This web application is the official live scoring and statistics platform for the league.
+
+## What this app provides
+
+- **Live scores**: Ball-by-ball updates broadcast publicly as matches are scored
+- **Player profiles**: Career batting, bowling and fielding statistics for every registered player
+- **Team profiles**: Squad lists, win/loss records, head-to-head stats
+- **Tournament tables**: Points tables, fixtures, and results for round-robin tournaments
+- **Scorecards**: Full ball-by-ball scorecards for all completed matches
+
+## App URL
+
+https://kw-2-0.vercel.app/
+
+## Live scores viewer
+
+https://kw-2-0.vercel.app/#/v/live
+
+## Recent matches
+
+https://kw-2-0.vercel.app/#/v/recent
+
+## Team registration
+
+https://kw-2-0.vercel.app/#/v/register
+
+## Technology
+
+Offline-first Progressive Web App (PWA). Works without internet. Syncs to Supabase when connected. Built for mobile and desktop.
+
+## Contact / Access
+
+This is a private league platform. Live scores are public. Scoring requires a scorer account issued by the league admin.
