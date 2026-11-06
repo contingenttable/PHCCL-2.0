@@ -147,6 +147,7 @@ export function player(id){
    ${canEditPlayer(id)?`<button class="btn primary" data-act="editplayer" data-id="${esc(id)}">${icon('edit')}Edit profile</button>
    <button class="btn" data-act="addtoteam" data-id="${esc(id)}">${icon('users')}Add to team</button>`:''}
    ${canLinkPlayer(id)?`<button class="btn" data-act="linkthisplayer" data-id="${esc(id)}">${icon('link')}Link a login</button>`:''}
+   ${canWipeData()&&!db.teams.some(t=>t.roster.includes(id))?`<button class="btn danger" data-act="deleteplayer" data-id="${esc(id)}">${icon('trash')}Delete player</button>`:''}
    <a class="btn" href="#/teams">${icon('back')}All players</a>
   </div>`;
 }

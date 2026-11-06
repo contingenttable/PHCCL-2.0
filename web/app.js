@@ -731,6 +731,17 @@ const A={
   unassigned.forEach(p=>{try{deletePlayer(S.db,p.id)}catch{}});
   save();notice(`${ids.size} player${ids.size>1?'s':''} deleted`,'ok');render()
  },
+ async deleteplayer(el){
+  if(!canWipeData())return deny('delete players');
+  const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;
+  if(teamsOf(S.db,p.id).length>0)return notice(`${p.name} is still in a team — remove them from the squad first`,'bad');
+  const hasHistory=S.db.matches.some(m=>m.innings.some(i=>i.events.some(e=>e.strikerId===p.id||e.nonStrikerId===p.id||e.bowlerId===p.id||(e.wicket?.playerId===p.id)||(e.wicket?.fielderId===p.id))));
+  const msg=hasHistory
+   ?`${p.name} has match history — their past ball events stay in existing scorecards but the name will show as "—".`
+   :`${p.name} will be permanently removed from the directory.`;
+  if(!(await confirmSheet(`Delete ${p.name}?`,msg,{ok:'Delete player',danger:true})))return;
+  try{deletePlayer(S.db,p.id);save();location.hash='#/teams';notice(`${p.name} deleted`,'ok')}catch(err){notice(err.message,'bad')}
+ },
  export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(route().page==='settings')render()};
