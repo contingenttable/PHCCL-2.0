@@ -14,6 +14,7 @@ Team Admins now have visible **Edit team** and **Add player** actions on their t
 ## Security notes (rev 12)
 
 * **Signed in ≠ Scorer.** A signed-in account only gets a role when an admin grants one (or a confirmed team owner / linked player signs in). Accounts with no role see only *My account*; the studio, *Go live* and league sync need a real Scorer / Team Admin / Admin / Super Admin role, and the database enforces it with RLS regardless of what the page shows.
+* **Email/Mobile Privacy (rev 15.1).** Only super admins and users themselves can see email addresses and mobile numbers (migration 012). All admin functions show `***@***.***` for other users' emails unless you're a super admin. Registration contact info (which may contain phone numbers) is also redacted. See `PRIVACY.md` for details.
 * Turn **off** *Allow new users to sign up* and turn **on** *Confirm email* in Supabase → Authentication → Providers → Email. People who need access are created by a Super Admin (Settings → Super Admin → Create user).
 * Run `supabase/diagnostics.sql` after every deploy: it lists who holds which role and flags any leftover default password, auto-grant trigger or over-open table.
 * Never commit a password. The old default password was published in earlier copies of this repo — treat it as compromised and rotate it.
@@ -42,7 +43,7 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 * **Effects (`fx.js` + end of `premium.css`):** touch ripples, route progress line, rotating aurora border + 3D tilt on the sign-in card, magnetic primary buttons, tennis-ball confetti (sign-in, six, match result), springy sheets, live-chip heartbeat, richer page / shared-card / studio-morph transitions. All disabled under `prefers-reduced-motion`.
 
 ### Deploy to Vercel
-1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then `008_owner_player_roles.sql`, `009_player_portal_link_safety.sql` and `010_match_assignments.sql` (in that order). Run `supabase/diagnostics.sql` and review any FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up" and turn **on** "Confirm email".
+1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then `008_owner_player_roles.sql`, `009_player_portal_link_safety.sql`, `010_match_assignments.sql`, `011_qwick_match.sql` and `012_email_mobile_privacy.sql` (in that order). Run `supabase/diagnostics.sql` and review any FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up" and turn **on** "Confirm email".
 2. Push this folder to GitHub.
 3. Vercel → Add New Project → import → **Root Directory = `web`**.
 4. Environment Variables: `SUPABASE_URL` = `https://PROJECT.supabase.co`, `SUPABASE_ANON_KEY` = publishable / anon key (never service_role). Optional `PHCCL_USER_DOMAIN` (default `phccl.example`, must match the SQL).
