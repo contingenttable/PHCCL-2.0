@@ -1041,6 +1041,17 @@ const A={
   setBc(c.m.id);setSync('syncing');await pushNow();notice('You are live — viewers see every ball','ok')}
 };
 
+/* ── Wire Qwick Match 2.0 actions (toss, repair, settings, queue, invites) into A ── */
+Object.assign(A,makeActions({
+ S,
+ notice,
+ save,
+ refresh:()=>refreshAssigned().catch(()=>{}),
+ name:id=>name(id),
+ findTeam:n=>S.db.teams.find(t=>t.name.toLowerCase()===n.trim().toLowerCase()),
+ rosterNames:tid=>{const t=S.db.teams.find(x=>x.id===tid);return(t?.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean)},
+}));
+
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=A[el.dataset.act];if(!fn)return;Promise.resolve(fn(el)).catch(err=>{console.error(err);notice(err.message||'Something went wrong','bad')})});
