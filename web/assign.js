@@ -64,6 +64,7 @@ export function applyAssignment(db,row,me=''){
  const overs=Number(su.overs||row.overs||10);
  const m=match(db,a.id,b.id,overs,su.rules&&typeof su.rules==='object'?su.rules:{});
  m.id=id;                                   // the server's id — NOT a fresh one
+ if(su.sides&&su.sides.a){const homeFirst=su.sides.a===su.battingFirst.id;m.sides=homeFirst?{a:a.id,b:b.id}:{a:b.id,b:a.id}}else m.sides={a:a.id,b:b.id};
  if(su.venue)m.venue=clip(su.venue,80);
  if(su.toss)m.toss={winner:su.toss.winner==='first'?a.id:b.id,elected:su.toss.elected==='bowl'?'bowl':'bat'};
  if(su.scheduledAt)m.scheduledAt=su.scheduledAt;

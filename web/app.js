@@ -159,11 +159,11 @@ export function render(){
    view.innerHTML=registerPage(arg);
    mountRegister();
   }else if(r.mode==='qm-toss'){
-   view.innerHTML=tossPage();
-   mountToss(arg);
+   view.innerHTML=arg?tossPage():`<div class="card"><h3>This toss link is not valid</h3><p class="muted">Ask the Coordinator for a new link.</p></div>`;
+   if(arg)mountToss(arg);
   }else if(r.mode==='qm-invite'){
-   view.innerHTML=invitePage();
-   mountInvite(arg,{onDone:()=>render(),goLogin:()=>location.hash='#/login'});
+   view.innerHTML=arg?invitePage():`<div class="card"><h3>This invite link is not valid</h3><p class="muted">Ask for a new invite.</p></div>`;
+   if(arg)mountInvite(arg,{onDone:()=>refreshAssigned().catch(()=>{}),goLogin:()=>{S.next=location.hash;location.hash='#/login'}});
   }else{
    view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg);
   }
@@ -213,6 +213,7 @@ async function refreshPub(){
 }
 setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickCountdowns()},1000);
 setInterval(()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()},5000);
+setInterval(()=>{if(document.hidden||route().mode!=='scorer'||document.querySelector('#sheetRoot .sheet-wrap'))return;if(['home','score'].includes(route().page)&&cloudReady()&&loggedIn()&&isScorerRole())refreshAssigned().catch(()=>{})},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
 
 /* ---------- live broadcast (scorer → public) ---------- */
@@ -952,7 +953,20 @@ const A={
  /* ═══ one assigned scorer per match (migration 010) ═══ */
  async startassigned(el){
   const row=(S.assigned?.rows||[]).find(r=>r.match_id===el.dataset.id);if(!row)return notice('That match is no longer assigned to you','bad');
-  try{const m=applyAssignment(S.db,row,myEmail());S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
+  if(row.setup_ok===false)return A.repairsetup(el);
+  try{
+   const had=S.db.matches.some(x=>x.id===row.match_id);
+   const m=applyAssignment(S.db,row,myEmail());
+   if(row.rules&&Object.keys(row.rules).length&&!m.innings.some(i=>i.events.length)){try{m.rules={...m.rules,...toEngineRules({overs:m.overs,...row.rules})}}catch{}}
+   if(row.permissions&&Object.keys(row.permissions).length)m.permissions=row.permissions;
+   const tt=row.toss&&tossFromServer(row.toss,m);if(tt){try{applyToss(m,tt)}catch{}}
+   // a match another device was scoring: pull its balls so nothing is lost
+   if(!had||!m.innings.some(i=>i.events.length)){
+    const rows=await C2.pullEvents(m.id,0).catch(()=>null);
+    if(rows?.length){const rb=applyOps(fromWire(rows));restoreInto(m,rb);m.qmSeq=rb.lastSeq;m.qmAck=Object.fromEntries(m.innings.flatMap(i=>i.events).filter(x=>x.id).map(x=>[x.id,fp(x)]));
+     notice(`Restored ${rb.innings.flat().length} events from the server`,'ok')}
+   }
+   S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
   catch(err){notice(err.message,'bad')}
  },
  async listmatches(el){

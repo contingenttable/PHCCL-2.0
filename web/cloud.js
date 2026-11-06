@@ -311,3 +311,42 @@ export const getSettings=()=>rpc('phccl_get_settings');
 export const setSetting=(key,value)=>rpc('phccl_set_setting',{p_key:key,p_value:value});
 export const systemHealth=()=>rpc('phccl_system_health');
 export const listAdminLog=(limit=60,action='')=>rpc('phccl_list_admin_log',{p_limit:limit,p_action:action||null});
+
+/* ═══════════════ QWICK MATCH 2.0 (migration 011) ═══════════════
+   Smart Toss, open-scorer queue, invites, per-match rules, backup scorer, event log. Thin wrappers: the database decides. */
+const pub=(fn,body={})=>api('/rest/v1/rpc/'+fn,{method:'POST',body});          // anon: only the two public toss-link functions
+export const registerMatchV2=(matchId,scorerEmail,setup,o={})=>rpc('phccl_register_match',{p_match_id:matchId,p_scorer_email:scorerEmail?toEmail(scorerEmail):'',p_setup:setup||{},p_title:o.title||'',p_team_a:o.teamA||'',p_team_b:o.teamB||'',p_overs:o.overs??null,p_scheduled_at:o.scheduledAt||null,p_tournament_id:o.tournamentId||'',p_tournament_name:o.tournamentName||'',p_open:!!o.open});
+export const repairMatchSetup=(matchId,setup)=>rpc('phccl_repair_match_setup',{p_match_id:matchId,p_setup:setup});
+export const listOpenMatches=(limit=60)=>rpc('phccl_list_open_matches',{p_limit:limit});
+export const claimMatch=matchId=>rpc('phccl_claim_match',{p_match_id:matchId});
+export const listClaimRequests=()=>rpc('phccl_list_claim_requests');
+export const approveClaim=(matchId,approve,reason='')=>rpc('phccl_approve_claim',{p_match_id:matchId,p_approve:!!approve,p_reason:reason});
+export const releaseMatch=(matchId,reason='')=>rpc('phccl_release_match',{p_match_id:matchId,p_reason:reason});
+export const myTrust=()=>rpc('phccl_my_trust');
+export const setScorerTier=(email,senior)=>rpc('phccl_set_scorer_tier',{p_email:toEmail(email),p_senior:!!senior});
+export const createInvite=(matchId,slot='primary',hours=48)=>rpc('phccl_create_invite',{p_match_id:matchId,p_slot:slot,p_hours:hours});
+export const revokeInvites=matchId=>rpc('phccl_revoke_invites',{p_match_id:matchId});
+export const acceptInvite=token=>rpc('phccl_accept_invite',{p_token:token});
+export const nominateScorer=(teamId,email,slot='primary')=>rpc('phccl_nominate_scorer',{p_team_id:teamId,p_email:toEmail(email),p_slot:slot});
+export const teamNominees=teamIds=>rpc('phccl_team_nominees_get',{p_team_ids:teamIds});
+export const setTournamentStaff=(id,name,email,role=null)=>rpc('phccl_set_tournament_staff',{p_tournament_id:id,p_tournament_name:name,p_email:toEmail(email),p_role:role});
+export const myTournamentRoles=()=>rpc('phccl_my_tournament_roles');
+/* toss */
+export const setTossRules=(matchId,o={})=>rpc('phccl_set_toss_rules',{p_match_id:matchId,p_open_min:o.openMin??null,p_grace_min:o.graceMin??null,p_caller:o.caller??null,p_policy:o.policy??null,p_elect_min:o.electMin??null,p_in_person:o.inPerson??null});
+export const getToss=matchId=>rpc('phccl_match_toss_get',{p_match_id:matchId});
+export const recordToss=(matchId,winnerSide,elected)=>rpc('phccl_record_toss',{p_match_id:matchId,p_winner_side:winnerSide,p_elected:elected});
+export const doToss=(matchId,side,call)=>rpc('phccl_do_toss',{p_match_id:matchId,p_side:side,p_call:call});
+export const tossChoose=(matchId,side,elect)=>rpc('phccl_toss_choose',{p_match_id:matchId,p_side:side,p_elect:elect});
+export const voidToss=(matchId,redo,reason)=>rpc('phccl_void_toss',{p_match_id:matchId,p_redo:!!redo,p_reason:reason});
+export const tossLink=(matchId,side)=>rpc('phccl_toss_link',{p_match_id:matchId,p_side:side});
+export const tossStatusByToken=token=>pub('phccl_toss_status_by_token',{p_token:token});
+export const tossByToken=(token,action,value=null)=>pub('phccl_toss_by_token',{p_token:token,p_action:action,p_value:value});
+/* rules, permissions, backup scorer, event log */
+export const setMatchConfig=(matchId,rules=null,permissions=null)=>rpc('phccl_set_match_config',{p_match_id:matchId,p_rules:rules,p_permissions:permissions});
+export const setBackupScorer=(matchId,email)=>rpc('phccl_set_backup_scorer',{p_match_id:matchId,p_email:email?toEmail(email):''});
+export const requestControl=matchId=>rpc('phccl_request_control',{p_match_id:matchId});
+export const handControl=matchId=>rpc('phccl_hand_control',{p_match_id:matchId,p_session:deviceId()});
+export const backupTakeover=matchId=>rpc('phccl_backup_takeover',{p_match_id:matchId,p_session:deviceId()});
+export const pushEvents=(matchId,ops)=>rpc('phccl_push_events',{p_match_id:matchId,p_ops:ops,p_session:deviceId()});
+export const pullEvents=(matchId,since=0)=>rpc('phccl_pull_events',{p_match_id:matchId,p_since:since});
+export const resolveDueTosses=()=>rpc('phccl_resolve_due_tosses');

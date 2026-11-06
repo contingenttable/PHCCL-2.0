@@ -2,6 +2,7 @@
 import {esc,icon,avatar,compressImage} from './util.js';
 import {S,name} from './state.js';
 import {av} from './ui.js';
+import {wideEvent,noBallEvent} from './qm-config.js';
 
 export function openSheet(title,html,{cls=''}={}){
  const root=document.getElementById('sheetRoot'),prev=document.activeElement,wrap=document.createElement('div');
@@ -77,7 +78,7 @@ export function wicketSheet({striker,nonStriker,fielders,freeHit,bowler}){
  return s.done;
 }
 
-export function extrasSheet(type='wide'){
+export function extrasSheet(type='wide',rules={}){
  const st={type,n:0,src:'bat'};
  const s=openSheet('Extras',`<div id="ex"></div>`,{cls:'sm'});
  const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
@@ -86,15 +87,15 @@ export function extrasSheet(type='wide'){
   s.body.querySelector('#ex').innerHTML=`<div class="opts">${[['wide','Wide'],['noBall','No ball'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-t',v,l,t===v)).join('')}</div>
   <h3 class="sh">${t==='wide'?'Additional runs':t==='noBall'?'Runs scored on the no-ball':'Runs'}</h3><div class="opts">${nums.map(([n,l])=>chip('data-n',n,l,st.n===n)).join('')}</div>
   ${t==='noBall'&&st.n>0?`<h3 class="sh">Runs came from</h3><div class="opts">${[['bat','Bat'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-s',v,l,st.src===v)).join('')}</div>`:''}
-  <p class="mini">${t==='wide'||t==='noBall'?'The wide / no-ball penalty run is added automatically. The ball is not counted.':'Counted as a legal ball; no runs charged to the bowler.'}</p>
+  <p class="mini">${t==='wide'||t==='noBall'?`The wide / no-ball penalty (${t==='wide'?(rules?.wideRuns||1):(rules?.noBallRuns||1)} run${(t==='wide'?(rules?.wideRuns||1):(rules?.noBallRuns||1))>1?'s':''}) is added automatically. The ball is not counted.`:'Counted as a legal ball; no runs charged to the bowler.'}</p>
   <p class="mini" style="margin-top:6px;color:var(--acc-text)">For overthrows, tap the <b>OT</b> button on the scoring pad.</p>
   <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="xgo">Add to score</button></div>`};
  draw();
  s.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.t){st.type=b.dataset.t;st.n=0;draw()}else if(b.dataset.n!=null){st.n=+b.dataset.n;draw()}else if(b.dataset.s){st.src=b.dataset.s;draw()}
   else if(b.id==='xgo'){const{type:t,n}=st;let d;
-   if(t==='wide')d=n===4?{wide:5,completed:0}:{wide:1+n,completed:n};
-   else if(t==='noBall')d=n&&st.src!=='bat'?{noBall:1,[st.src]:n}:{noBall:1,bat:n};
+   if(t==='wide')d=wideEvent(rules,n);
+   else if(t==='noBall')d=noBallEvent(rules,n,st.src);
    else d={[t]:n};
    s.close(d)}});
  return s.done;
