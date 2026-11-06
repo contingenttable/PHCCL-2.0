@@ -477,24 +477,6 @@ const A={
   if(spec.at&&spec.when!=='now'){notice(spec.scorer==='open'?'Match posted — scorers can claim it':'Match scheduled — it is under Matches and in the scorer\u2019s list','ok');render();return}
   if(S.db.matches.some(x=>x.id===m.id)){S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
  },
-    if(v.venue)m.venue=v.venue.trim().slice(0,80);
-    return m;
-   }catch(err){notice(err.message,'bad');return null}
-  };
-
-  // Start now
-  s.el.querySelector('#qmf').onsubmit=async e=>{
-   e.preventDefault();const v=parse();const m=build(v);if(!m)return;
-   s.close();S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250);
-  };
-
-  // Schedule for later
-  s.el.querySelector('#qm-sched').onclick=async()=>{
-   const v=parse();const m=build(v);if(!m)return;
-   if(v.date)m.scheduledAt=v.date;
-   s.close();save();await registerForMatch(m);notice(`${m.scheduledAt?'Match scheduled':'Match saved'} — tap Start on the Matches page when ready`,'ok');render();
-  };
- },
  async setup(){await ensurePlayers()},
  pick(el){return pickRole(el.dataset.role)},
  run(el){if(+el.dataset.v===6&&el.getBoundingClientRect){FX.burstAt(el);FX.floatAt(el,'+6');FX.flash('six')}else if(+el.dataset.v===4&&el.getBoundingClientRect){FX.floatAt(el,'+4');FX.flash('four')}else if(+el.dataset.v>0){FX.floatAt(el,'+'+el.dataset.v)}return addBall({bat:+el.dataset.v})},
