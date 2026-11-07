@@ -36,6 +36,12 @@ expect "anon cannot see owner_id of public scores" "permission denied" "$(as ano
 expect "anon can read published score columns" "^$|^[0-9a-f-]" "$(as anon '' "select id,score_snapshot,updated_at from public.phccl_public_scores limit 1")"
 expect "anon cannot publish a score" "permission denied" "$(as anon '' "insert into public.phccl_public_scores(id,owner_id,published) values(gen_random_uuid(),gen_random_uuid(),true)")"
 
+expect "anon cannot read the presence table (no session ids leak)" "permission denied" "$(as anon '' "select * from public.phccl_presence")"
+expect "anon cannot write the presence table directly" "permission denied" "$(as anon '' "insert into public.phccl_presence(session_id) values ('abcdefgh12345')")"
+expect "anon CAN heartbeat and gets counts back" "online" "$(asc anon '' "select public.phccl_presence_ping('attacksuite0001','live')")"
+expect "presence rejects a malformed session id" "invalid session" "$(as anon '' "select public.phccl_presence_ping('x','live')")"
+expect "presence rejects an injection-style session id" "invalid session" "$(as anon '' "select public.phccl_presence_ping('a''; drop table x;--','live')")"
+expect "anon can read the read-only snapshot" "online" "$(as anon '' "select public.phccl_online_stats()")"
 echo "=== B. signed-in account with NO role (the 'everyone is a scorer' scenario) ==="
 expect "no-role account has zero roles" "^\{\}$" "$(as authenticated $NOB "select public.phccl_my_roles()")"
 expect "no-role account: my_role = none" "none" "$(as authenticated $NOB "select public.phccl_my_role()")"

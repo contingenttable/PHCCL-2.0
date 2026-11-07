@@ -166,3 +166,8 @@ This privacy implementation ensures:
 - ✅ All access is logged for audit purposes
 
 Last Updated: Migration 012
+
+
+## Live audience counter (migration 013)
+
+The "watching now" pill counts open viewer tabs. Each tab sends a random id (kept in `sessionStorage`, never linked to an account) and the page it is on (`live`, `recent`, `stats` or a match id) every ~25 seconds. **No IP address, user agent, name or e-mail is stored.** A tab counts as online for 45 seconds after its last heartbeat; rows are deleted after 10 minutes. Only the totals are ever returned. Staff see the same totals without counting as a watcher. The tables are closed to `anon`/`authenticated`; only two `SECURITY DEFINER` functions are exposed.

@@ -16,6 +16,7 @@ import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
 import {releaseDesk,doRestore} from './release-ui.js';
+import {presenceRoute} from './presence-ui.js';
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
 import {assignTeamAdmin} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';
@@ -181,7 +182,7 @@ export function render(){
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  }
- updateGoLive();
+ updateGoLive();presenceRoute(r.mode);
 }
 const badge=()=>{const n=VW.liveCount(),b=$('#liveBadge');if(b){b.hidden=!n;b.textContent=n||''}};
 const save=()=>{if(!persist())notice('Storage full — export a backup now','bad');render()};

@@ -322,6 +322,9 @@ export const listAdminLog=(limit=60,action='')=>rpc('phccl_list_admin_log',{p_li
 /* ═══════════════ QWICK MATCH 2.0 (migration 011) ═══════════════
    Smart Toss, open-scorer queue, invites, per-match rules, backup scorer, event log. Thin wrappers: the database decides. */
 const pub=(fn,body={})=>api('/rest/v1/rpc/'+fn,{method:'POST',body});          // anon: only the two public toss-link functions
+/* Live audience (migration 013) — anonymous: a heartbeat that also returns the counts, and a read-only snapshot for staff. */
+export const presencePing=(sid,page)=>pub('phccl_presence_ping',{p_session:sid,p_page:page});
+export const onlineStats=()=>pub('phccl_online_stats');
 export const registerMatchV2=(matchId,scorerEmail,setup,o={})=>rpc('phccl_register_match',{p_match_id:matchId,p_scorer_email:scorerEmail?toEmail(scorerEmail):'',p_setup:setup||{},p_title:o.title||'',p_team_a:o.teamA||'',p_team_b:o.teamB||'',p_overs:o.overs??null,p_scheduled_at:o.scheduledAt||null,p_tournament_id:o.tournamentId||'',p_tournament_name:o.tournamentName||'',p_open:!!o.open});
 export const repairMatchSetup=(matchId,setup)=>rpc('phccl_repair_match_setup',{p_match_id:matchId,p_setup:setup});
 export const listOpenMatches=(limit=60)=>rpc('phccl_list_open_matches',{p_limit:limit});

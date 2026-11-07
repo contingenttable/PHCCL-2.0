@@ -59,3 +59,11 @@ The supplied README contains a literal admin username/password. If that password
 - **Safety:** live-match lock (Team Admin blocked, Super Admin override is flagged), all-or-nothing bulk release, Captain/Vice-Captain tag removed for team-less players and restored on undo, history in `db.releases` + `db.audit`.
 - **Also fixed:** duplicate `export const myEmail` in `cloud.js` (a SyntaxError that stopped the whole app from loading); stale `phccl2-v10` assertion in `viewer-pro.test.js`.
 - Tests: `web/tests/release.test.js` → 158 tests total, all passing. `npm run build` passes. SW cache → `phccl2-v13-release`.
+
+## Live audience (rev 2.4)
+
+- **Run `supabase/migrations/013_presence.sql` in the SQL editor first** — without it the pill simply stays hidden.
+- `web/presence.js` (engine), `web/presence-ui.js` (pill + popover), `web/presence.css`. Viewer tabs heartbeat every 25 s (paused while the tab is hidden); signed-in staff get the same pill read-only every 30 s. No Supabase → no pill (it never fakes a number).
+- Popover: rolling big number with trend, sparkline, per-page bars (Live / Recent / Stats / Match pages / Other), "watching this match", today's peak (IST), freshness and a privacy line.
+- Limit: with an anonymous public key anyone can send fake heartbeats; a 20 000-session flood guard protects the DB but the number is a social-proof indicator, not an audited analytics figure.
+- Tests: `web/tests/presence.test.js`; `attack-suite.sh` has 6 new presence checks (needs a Postgres with the migration to run).
