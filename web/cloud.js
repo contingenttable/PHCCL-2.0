@@ -281,7 +281,6 @@ export const listAllUsers=()=>
 /* false = only a Super Admin can change a password (what the league asked for).
    Set true to let EVERY signed-in account change its own password from "My account". */
 export const ALLOW_SELF_PASSWORD=false;
-export const myEmail=()=>S_.user||'';
 const pwOk=p=>{p=String(p||'');if(p.length<8)throw Error('Password must be at least 8 characters');if(new TextEncoder().encode(p).length>72)throw Error('Password must be at most 72 bytes');return p};
 
 /* Change MY OWN password: re-checks the current one first, then updates it through Supabase Auth. */

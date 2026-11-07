@@ -10,7 +10,9 @@ import {cardRow,playerCard} from './playercard.js';
 import {assignedCard} from './assign-ui.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
-import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer} from './perms.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer,canReleasePlayer} from './perms.js';
+import {releaseLogHtml} from './release-ui.js';
+import {releaseHistory} from './release.js';
 import {resolveLinkedPlayer,teamCapacities,selfLinkChoices} from './identity.js';
 
 /* ---------- TEAMS ---------- */
@@ -35,7 +37,7 @@ export function team(id){
   body=`${tiles}<div class="grid2">${star(p.topBat,'Top batter','runs')}${star(p.topBowl,'Top bowler','wkts')}</div><div class="sect"><h2>Recent results</h2></div><div class="grid3">${p.played.slice().reverse().slice(0,6).map(matchCard).join('')||'<div class="card muted pad">No matches yet.</div>'}</div>`;
  }else if(tab==='squad'){
   const by=Object.fromEntries(careerFor(db).map(r=>[r.id,r])),sq=p.roster.slice().sort((x,y)=>y.runs+y.wickets*20-x.runs-x.wickets*20).map(r=>db.players.find(x=>x.id===r.id)).filter(Boolean).map(pl=>cardRow(db,pl,by)),tops={runs:Math.max(0,...sq.map(x=>x.r?.runs||0)),wkts:Math.max(0,...sq.map(x=>x.r?.wickets||0))};
-  body=`<div class="row between"><h2>Squad <span class="chip chip-xs">${sq.length}</span></h2>${canEditTeam(t)?`<button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>`:''}</div>${sq.length?`<div class="pdir-grid sq-grid">${sq.map((x,i)=>playerCard(x,{i,tops})).join('')}</div>`:empty('Empty squad','Add players to this team.')}`;
+  body=`<div class="row between"><h2>Squad <span class="chip chip-xs">${sq.length}</span></h2>${canEditTeam(t)?`<div class="row">${canReleasePlayer(t)&&sq.length?`<button class="btn" data-act="releaseplayer" data-t="${esc(t.id)}">${icon('swap')}Release desk</button>`:''}<button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div>`:''}</div>${sq.length?`<div class="pdir-grid sq-grid">${sq.map((x,i)=>`<div class="sq-item">${playerCard(x,{i,tops})}${canReleasePlayer(t)?`<button class="sq-rel" data-act="releaseplayer" data-t="${esc(t.id)}" data-p="${esc(x.p.id)}" aria-label="Release ${esc(x.p.name)} from ${esc(t.name)}" title="Release from team">${icon('logout')}</button>`:''}</div>`).join('')}</div>`:empty('Empty squad','Add players to this team.')}${canReleasePlayer(t)&&releaseHistory(db,t.id,1).length?`<section class="card pad rl-card"><h3>Recently released</h3>${releaseLogHtml(t.id,{limit:5})}</section>`:''}`;
  }else if(tab==='matches')body=`<div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||empty('No matches','This team has not played yet.')}</div>`;
  else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="grid2"><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div>${canEditTeam(t)?`<div class="card"><h3>Manage</h3><div class="row"><button class="btn" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button>${p.played.length?'':'<button class="btn danger" data-act="delteam" data-id="'+esc(t.id)+'">'+icon('trash')+'Delete team</button>'}</div></div>`:''}</div>`;
  const manageBar=canEditTeam(t)?`<div class="row mt"><button class="btn primary" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button></div>`:'';
@@ -146,6 +148,7 @@ export function player(id){
   <div class="row c mt">
    ${canEditPlayer(id)?`<button class="btn primary" data-act="editplayer" data-id="${esc(id)}">${icon('edit')}Edit profile</button>
    <button class="btn" data-act="addtoteam" data-id="${esc(id)}">${icon('users')}Add to team</button>`:''}
+   ${db.teams.filter(t=>t.roster.includes(id)&&canReleasePlayer(t)).map(t=>`<button class="btn danger" data-act="releaseplayer" data-t="${esc(t.id)}" data-p="${esc(id)}">${icon('logout')}Release from ${esc(t.name)}</button>`).join('')}
    ${canLinkPlayer(id)?`<button class="btn" data-act="linkthisplayer" data-id="${esc(id)}">${icon('link')}Link a login</button>`:''}
    ${canWipeData()&&!db.teams.some(t=>t.roster.includes(id))?`<button class="btn danger" data-act="deleteplayer" data-id="${esc(id)}">${icon('trash')}Delete player</button>`:''}
    <a class="btn" href="#/teams">${icon('back')}All players</a>
@@ -289,6 +292,7 @@ export function settings(){
   <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button>${canWipeData()?`<label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label>`:''}</div>
   ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button><button class="btn danger" data-act="deleteunassigned">${icon('users')}Delete unassigned players</button></div>`:''}
  </section>
+ ${(isAdmin()||!cloudReady())&&releaseHistory(S.db,'',1).length?`<section class="card pad rl-card"><h3>Release log</h3><p class="muted">Every player released from a team, newest first. Restore puts the player back into the same team.</p>${releaseLogHtml('',{limit:12,showTeam:true})}</section>`:''}
  ${cloudReady()?'':`<section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>`}
  ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin">Admin</span> Scorers &amp; Teams</h3>
   <p class="muted">Approve scorers, review team registrations, and assign scorers or Team Admins to teams.</p>

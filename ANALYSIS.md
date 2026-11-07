@@ -50,3 +50,12 @@ The supplied README contains a literal admin username/password. If that password
 - **New viewer features** (`web/viewer.js`): chase / overs progress bar with required run rate on live cards and the match hero; Live ribbon (Live · Upcoming · Finished); Recent ribbon (matches · runs · top score) and winner crown on result cards; Stats podium (2nd · 1st · 3rd) with the remaining ranks as bars scaled to the leader; icon stat tiles; strike-rate column on the match batting table.
 - Service-worker cache bumped to `phccl2-v10-viewer-pro`. `dist/` rebuilt.
 - Tests: `web/tests/viewer-pro.test.js` added → **148 tests, all passing**. Visual checks were done in headless Chromium (390 px phone and 1280 px desktop, dark and light) against the demo league; not tested on physical devices or against your live Supabase project.
+
+## Release Desk (rev 2.3) — release / de-assign players
+
+- **Who:** Team Admin releases players from the team(s) they manage; Admin and Super Admin from any team. Only Super Admin can override the live-match lock.
+- **What:** `web/release.js` (engine), `web/release-ui.js` (sheet, log, restore), `web/release.css`. Releasing removes the player from ONE team's squad only — profile and career stats stay and the player becomes a free player.
+- **UI:** release icon on every squad card, "Release desk" button (multi-select / bulk), live impact check, reason chips + note, "Recently released" strip with Restore on the team page, global "Release log" in Settings for admins, "Release from <team>" on the player page.
+- **Safety:** live-match lock (Team Admin blocked, Super Admin override is flagged), all-or-nothing bulk release, Captain/Vice-Captain tag removed for team-less players and restored on undo, history in `db.releases` + `db.audit`.
+- **Also fixed:** duplicate `export const myEmail` in `cloud.js` (a SyntaxError that stopped the whole app from loading); stale `phccl2-v10` assertion in `viewer-pro.test.js`.
+- Tests: `web/tests/release.test.js` → 158 tests total, all passing. `npm run build` passes. SW cache → `phccl2-v13-release`.

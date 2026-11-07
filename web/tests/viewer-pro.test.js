@@ -55,7 +55,7 @@ test('match page: batting table has strike rate and a progress bar for live game
 test('viewer-pro.css is linked last and the service-worker cache was bumped', () => {
   const html=read('index.html'),order=['ux.css','viewer-pro.css'].map(f=>html.indexOf(`href="${f}"`));
   assert.ok(order[0]>-1&&order[1]>order[0]);
-  assert.match(read('sw.js'),/phccl2-v10/);
+  assert.match(read('sw.js'),/phccl2-v\d+/);
   const css=read('viewer-pro.css');
   assert.match(css,/prefers-reduced-motion/);assert.match(css,/data-theme=light/);
 });

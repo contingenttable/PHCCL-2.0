@@ -20,6 +20,10 @@ export const mayEditTeam=(roles,ids,team)=>top(roles)||(roles.includes('team_adm
 export const mayEditPlayer=(roles,ids,teamsOfPlayer)=>top(roles)||(roles.includes('team_admin')&&(teamsOfPlayer||[]).length>0&&(teamsOfPlayer||[]).every(t=>owns(ids,t)));
 export const mayWipeData=roles=>roles.includes('super_admin');   // Load demo league, Erase all data AND Restore backup (it replaces everything)
 /* Splitting a shared player rewrites the records of EVERY team he plays for, so a Team Admin may only do it when all of them are theirs. */
+/* Release / de-assign a player from a team: Super Admin + Admin any team, Team Admin only the team(s) they manage.
+   Overriding a live-match lock (force) is Super Admin only. */
+export const mayReleasePlayer=(roles,ids,team)=>top(roles)||(roles.includes('team_admin')&&owns(ids,team));
+export const mayForceRelease=roles=>roles.includes('super_admin');
 export const maySplitPlayer=(roles,ids,teamsOfPlayer)=>top(roles)||(roles.includes('team_admin')&&(teamsOfPlayer||[]).length>0&&(teamsOfPlayer||[]).every(t=>owns(ids,t)));
 
 const open=()=>!cloudReady();                       // PIN mode
@@ -34,3 +38,5 @@ export const linkTeamFor=(roles,ids,teamsOfPlayer)=>{const ts=teamsOfPlayer||[];
 export const canLinkPlayer=pid=>cloudReady()&&loggedIn()&&!!linkTeamFor(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const linkTeamOf=pid=>linkTeamFor(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const canSplitPlayer=pid=>open()||maySplitPlayer(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
+export const canReleasePlayer=t=>open()||mayReleasePlayer(ctx().roles,ctx().ids,t);
+export const canForceRelease=()=>open()||mayForceRelease(ctx().roles);

@@ -14,7 +14,8 @@ import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
-import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf} from './perms.js';
+import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
+import {releaseDesk,doRestore} from './release-ui.js';
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
 import {assignTeamAdmin} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';
@@ -346,7 +347,7 @@ async function hydrateLeague({announce=false}={}){
   const remote=await pullLeague();
   if(remote&&(leagueEmpty(S.db)||stamp(remote.updatedAt)>stamp(S.db.updatedAt)+2000)){
    skipCloud=true;
-   S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
+   S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
    S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
    await mergeServerTeams().catch(()=>{});if(isAdmin())refreshPending();
    S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from Supabase','ok');render();return;
@@ -470,6 +471,9 @@ async function syncEvents(){
 hooks.persist.push(queueEventSync);
 
 const A={
+ async releaseplayer(el){const t=teamById(el.dataset.t||el.dataset.id);if(!t)return;if(!canReleasePlayer(t))return deny('release players from this team');
+  S.ui.teamTab='squad';await releaseDesk(t,el.dataset.p||'',{save,sync:syncTeamRecord,notice,by:(typeof myEmail==='function'?myEmail():'')})},
+ async restorerelease(el){try{const t=doRestore(el.dataset.id,{save});await syncTeamRecord(t);notice('Player restored to the squad','ok')}catch(err){notice(err.message,'bad')}},
  async quick(){
   const spec=await openWizard({teams:S.db.teams.map(t=>t.name),connected:cloudReady()&&loggedIn()&&isScorerRole(),mayAssign:mayAssignOthers(myRoles()),mayOpen:isScorerRole(),settings:S.settings||{}});
   if(!spec)return;

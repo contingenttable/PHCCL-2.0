@@ -1,6 +1,6 @@
 /* local: deterministic cricket scoring projections. No network or DOM dependencies. */
 export const uid=()=>globalThis.crypto?.randomUUID?.() || 'id-'+Date.now()+'-'+Math.random().toString(36).slice(2);
-export const blank=()=>({version:2,updatedAt:'',players:[],teams:[],tournaments:[],fixtures:[],matches:[],audit:[]});
+export const blank=()=>({version:2,updatedAt:'',players:[],teams:[],tournaments:[],fixtures:[],matches:[],audit:[],releases:[]});
 export const emptyInnings=(batting,bowling)=>({id:uid(),batting,bowling,events:[],striker:'',nonStriker:'',bowler:'',status:'live',target:null});
 export const normalized=s=>(s||'').trim().replace(/\s+/g,' ').toLowerCase();
 /* A player is a PERSON, not a name. Two people may share a name ("Vikash" in two teams).

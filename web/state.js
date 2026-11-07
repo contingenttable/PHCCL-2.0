@@ -13,7 +13,7 @@ export function migrateDb(db){
  return db;
 }
 export function load(){try{S.db=migrateDb(JSON.parse(localStorage.getItem(KEY)||'null')||blank())}catch{S.db=blank()}
- S.db.audit??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=S.db.matches.at(-1)?.id||''}
+ S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=S.db.matches.at(-1)?.id||''}
 export const hooks={persist:[]}; // listeners run after every successful save (used for live broadcasting)
 export const leagueEmpty=db=>!(db?.teams?.length||db?.matches?.length||db?.players?.length||db?.tournaments?.length);
 export function persist({touch=true}={}){
