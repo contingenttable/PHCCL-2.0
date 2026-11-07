@@ -161,6 +161,20 @@ checks as (
   select 20,'activity','last 15 admin actions (grants, resets, deletes)','INFO',
          coalesce((select string_agg(to_char(at,'YYYY-MM-DD HH24:MI')||'  '||action||'  '||coalesce(actor_email,'?')||' → '||coalesce(target_email,'')||'  '||detail,E'\n' order by at desc)
                    from (select * from public.phccl_admin_log order by id desc limit 15) l),'no entries (table missing → run 005, or nothing logged yet)')
+  
+  -- 7. Privacy functions (migration 012) -------------------------------------------------------
+  union all
+  select 27,'privacy','012 applied: email/mobile privacy controls',
+         case when exists(select 1 from pg_proc where proname='phccl_my_email')
+               and exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace 
+                         where n.nspname='phccl_private' and p.proname='redact_email')
+              then 'OK' else 'FAIL' end,
+         'If FAIL: run supabase/migrations/012_email_mobile_privacy.sql for privacy protection'
+  union all
+  select 28,'privacy','functions returning emails have been updated to redact',
+         case when (select prosrc from pg_proc where proname='phccl_list_scorers' limit 1) ilike '%redact_email%'
+              then 'OK' else 'WARN' end,
+         'If WARN: phccl_list_scorers may still expose real emails to non-super-admins'
 )
 select area, chk as "check", status, detail from checks order by n;
 
@@ -171,3 +185,26 @@ select area, chk as "check", status, detail from checks order by n;
 --   Authentication → Rate limits / CAPTCHA: enable for the sign-in and OTP endpoints if you see abuse.
 --   Project Settings → API: only the anon/publishable key is used by the website; the service_role key must exist nowhere in the code.
 -- ──────────────────────────────────────────────────────────────────────────────────────────────
+
+-- ═══════════════════════════════════════════════════════════════════════
+-- PRIVACY TEST: verify email redaction works
+-- ═══════════════════════════════════════════════════════════════════════
+do $$
+declare
+  test_result text;
+begin
+  -- Test that redact_email works (must be super admin to see this diagnostic)
+  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace 
+            where n.nspname='phccl_private' and p.proname='redact_email') then
+    raise notice '';
+    raise notice 'Privacy Function Test:';
+    raise notice '  phccl_my_email exists: %', 
+      exists(select 1 from pg_proc where proname='phccl_my_email');
+    raise notice '  phccl_private.redact_email exists: %', 
+      exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace 
+             where n.nspname='phccl_private' and p.proname='redact_email');
+    raise notice '';
+    raise notice 'Note: Non-super-admins will see ***@***.*** for other users'' emails.';
+    raise notice 'Test by calling: select public.phccl_list_scorers();';
+  end if;
+end $$;

@@ -29,6 +29,14 @@ export const myRoleCached=()=>S_.role||'';
 export const myRoles=()=>Array.isArray(S_.roles)&&S_.roles.length?S_.roles:(S_.role&&S_.role!=='none'?[S_.role]:[]);
 export const hasRole=(...r)=>myRoles().some(x=>r.includes(x));
 export const isAdmin=()=>hasRole('admin','super_admin');
+
+/* ═══ PRIVACY HELPERS (migration 012) ═══ */
+/** Check if an email is redacted (appears as ***@***.***) */
+export const isRedacted=email=>String(email||'').trim()==='***@***.***';
+/** Get the current user's own email address */
+export const myEmail=()=>S_.user||'';
+/** Check if email belongs to current user (case-insensitive) */
+export const isMyEmail=email=>String(email||'').toLowerCase().trim()===String(S_.user||'').toLowerCase().trim();
 const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||email)?{role:S_.role,roles:S_.roles}:{role:'',roles:[]};
 S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,...keep};persistSession();return S_.user};
 
