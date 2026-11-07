@@ -1,0 +1,112 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   luxe.css (rev 2.5) — one brand, less repetition. Loaded LAST.
+   Direction: the tennis-ball lime is the single accent across scorer AND viewer;
+   the live score numerals are the one memorable element; everything else is quiet.
+   Dark + light aware. Honors prefers-reduced-motion.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root{
+ --lx-r-s:10px;--lx-r-m:16px;--lx-r-l:24px;
+ --lx-hair:color-mix(in srgb,var(--text) 10%,transparent);
+ --lx-fade:44px;
+}
+
+/* ── 0 · Numerals: tabular everywhere a score is read ── */
+.tv,.big,.mh-t strong,.lc-score,.pf-main strong,.tbl td,.tbl th,.pulse b,.brow strong,.tc-rec strong{font-variant-numeric:tabular-nums lining-nums}
+
+/* ── 1 · One brand: viewer arena adopts the ball-lime accent (was indigo) ── */
+body[data-mode=viewer]{--acc:#c8f169;--acc-text:#c8f169;--acc-ink:#0d1b06;--acc-top:#dcfb86;--acc-bot:#a8d940;--acc-edge:#6f9a22;--acc-soft:rgba(200,241,105,.12)}
+:root[data-theme=light] body[data-mode=viewer]{--acc:#8fd02a;--acc-text:#2a7a17;--acc-ink:#0d1b06;--acc-top:#c4ee6a;--acc-bot:#8ccd28;--acc-edge:#5f9418;--acc-soft:rgba(110,190,40,.16)}
+body[data-mode=viewer]{
+ --vp-a:var(--acc);--vp-b:#5fe0c0;--vp-c:#6cb6ff;
+ --vp-ring:color-mix(in srgb,var(--acc) 55%,transparent);
+}
+body[data-mode=viewer]:before{
+ background:radial-gradient(40% 60% at 20% 30%,rgba(200,241,105,.16),transparent 70%),radial-gradient(38% 55% at 80% 20%,rgba(95,224,192,.12),transparent 70%),radial-gradient(30% 50% at 55% 70%,rgba(108,182,255,.10),transparent 70%)}
+.vn.on,:root[data-theme=light] .vn.on,.vseg button.on{
+ color:var(--acc-ink);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));
+ box-shadow:0 8px 20px -10px color-mix(in srgb,var(--acc) 80%,transparent),inset 0 1px 0 rgba(255,255,255,.5)}
+.vn.on .ic{color:var(--acc-ink)}
+.vup-vs-badge,.vtile .vt-ic{color:var(--acc-ink);background:linear-gradient(135deg,var(--acc-top),var(--acc-bot));box-shadow:0 8px 18px -8px color-mix(in srgb,var(--acc) 70%,transparent)}
+.vup-hero{border-color:color-mix(in srgb,var(--acc) 38%,transparent);box-shadow:0 40px 80px -40px color-mix(in srgb,var(--acc) 35%,transparent),inset 0 1px 0 rgba(255,255,255,.12)}
+.lc-team.cur{background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 14%,transparent),transparent 80%)}
+.lc-score{text-shadow:0 6px 26px color-mix(in srgb,var(--acc) 30%,transparent)}
+.lc-meta{background:color-mix(in srgb,var(--acc) 12%,transparent);border-color:color-mix(in srgb,var(--acc) 28%,transparent)}
+.lp-bar i{background:linear-gradient(90deg,var(--acc-bot),var(--acc-top));box-shadow:0 0 14px color-mix(in srgb,var(--acc) 55%,transparent)}
+.vmh{background:radial-gradient(120% 90% at 50% -20%,color-mix(in srgb,var(--acc) 16%,transparent),transparent 60%),var(--vp-glass)}
+a.vcard:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 30px 60px -28px color-mix(in srgb,var(--acc) 40%,transparent)}
+.tbl tbody tr:hover td,.vcm:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+
+/* ── 2 · Tab strips & wide tables: visible "there is more" edge fades ── */
+.seg,.vseg,.tscroll,.hscroll{--lx-l:0;--lx-r:0}
+.seg[data-lx-r="1"],.vseg[data-lx-r="1"],.tscroll[data-lx-r="1"],.hscroll[data-lx-r="1"]{
+ -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--lx-fade)),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - var(--lx-fade)),transparent)}
+.seg[data-lx-l="1"],.vseg[data-lx-l="1"],.tscroll[data-lx-l="1"],.hscroll[data-lx-l="1"]{
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade));mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade))}
+.seg[data-lx-l="1"][data-lx-r="1"],.vseg[data-lx-l="1"][data-lx-r="1"],.tscroll[data-lx-l="1"][data-lx-r="1"],.hscroll[data-lx-l="1"][data-lx-r="1"]{
+ -webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade),#000 calc(100% - var(--lx-fade)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade),#000 calc(100% - var(--lx-fade)),transparent)}
+.seg,.vseg{scroll-snap-type:x proximity;overscroll-behavior-x:contain}
+.seg button,.vseg button{scroll-snap-align:center}
+@media(max-width:699px){.seg{display:flex;width:100%}}
+
+/* ── 3 · Page heads: quieter eyebrow, no duplicated match title ── */
+.phead .eyebrow{text-transform:none;letter-spacing:.02em;font-weight:700;font-size:12.5px}
+body[data-mode=scorer][data-page=match] .phead .pt h1{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+body[data-mode=scorer][data-page=match] .phead{margin-bottom:10px}
+
+/* ── 4 · Home: one "pulse" strip + one leaders card (replaces 5 tiles + 3 cards) ── */
+.pulse{display:grid;grid-template-columns:repeat(5,1fr);margin:18px 0 6px;border-block:1px solid var(--lx-hair)}
+.pulse>div{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 4px;position:relative}
+.pulse>div+div:before{content:"";position:absolute;left:0;top:22%;bottom:22%;width:1px;background:var(--lx-hair)}
+.pulse b{font:800 clamp(20px,5.4vw,28px)/1.1 Manrope,sans-serif;letter-spacing:-.03em}
+.pulse small{font-size:11.5px;color:var(--muted)}
+.leaders.card{padding:0;overflow:hidden}
+.brow{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:14px 16px;transition:background .2s}
+.brow+.brow{border-top:1px solid var(--lx-hair)}
+.brow:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+.brow .bname{min-width:0}.brow .bname b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brow .bn{text-align:right}
+.brow strong{display:block;font-size:26px;letter-spacing:-.04em;color:var(--acc-text);line-height:1}
+.brow strong em{font:700 11px Manrope,sans-serif;font-style:normal;color:var(--muted);margin-left:4px}
+.brow .bn small{display:block;margin-top:4px;font-size:11px}
+.brow:first-child .bn strong{color:#ffb454}.brow:nth-child(2) .bn strong{color:#b58cff}
+:root[data-theme=light] .brow:first-child .bn strong{color:#b76a00}:root[data-theme=light] .brow:nth-child(2) .bn strong{color:#6d3fd1}
+@media(min-width:900px){.leaders.card{display:grid;grid-template-columns:repeat(3,1fr)}.brow+.brow{border-top:0;border-left:1px solid var(--lx-hair)}}
+
+/* ── 5 · Teams: slim card (record + form) instead of the repeated 4-box grid ── */
+a.tcard.card,.tcard{display:grid;grid-template-columns:1fr auto;grid-template-areas:"h r" "f f";align-items:center;gap:12px 14px}
+.tcard .tc-h{grid-area:h;margin:0}.tcard .tc-rec{grid-area:r;text-align:right}
+.tcard>:last-child:not(.tc-rec):not(.tc-h){grid-area:f}
+.tc-rec strong{display:block;font:800 26px/1 Manrope,sans-serif;letter-spacing:-.03em}
+.tc-rec strong i{font-style:normal;color:var(--dim);margin:0 1px}
+.tc-rec small{display:block;margin-top:4px;font-size:11.5px}
+
+/* ── 6 · Match hero: calmer, destructive action demoted, POM fixed ── */
+.mhero .btn.danger{background:none;border-color:transparent;box-shadow:none;color:var(--danger);font-weight:600}
+.mhero .btn.danger:hover{background:var(--danger-soft)}
+.mhero .mh-res{font-size:clamp(16px,4.4vw,19px)}
+.pom .pf-main>div{display:flex;flex-direction:column;gap:2px}
+.pom .pf-main>div .pl{display:block;font:800 18px Manrope,sans-serif}
+
+/* ── 7 · Player overview: a role the player doesn't play collapses to one quiet line ── */
+.card.disc.dim .disc-grid{display:none}
+.card.disc.dim:after{content:"No data yet";display:block;margin-top:8px;font-size:12.5px;color:var(--dim)}
+
+/* ── 8 · Settings: setup guide is a disclosure, not a wall ── */
+.setup-guide{margin-top:8px}
+.setup-guide summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--warn);list-style:none;display:inline-flex;gap:6px;align-items:center;padding:6px 0}
+.setup-guide summary::-webkit-details-marker{display:none}
+.setup-guide summary:after{content:"▾";transition:transform .2s}
+.setup-guide[open] summary:after{transform:rotate(180deg)}
+
+/* ── 9 · Cards that use the .pad padding utility are plain blocks again ── */
+.card.pad{display:block}
+
+/* ── 10 · Phone chrome: content never hides under the floating Score button ── */
+@media(max-width:699px){
+ body[data-mode=scorer]:not([data-page=score]) #view{padding-bottom:calc(var(--navh,0px) + 72px)}
+ body[data-mode=viewer] #view{padding-bottom:96px}
+}
+
+/* ── 11 · Focus & press polish ── */
+:focus-visible{outline:2px solid var(--acc-text);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.brow,.tcard,.setup-guide summary:after{transition:none}.seg,.vseg{scroll-behavior:auto}}

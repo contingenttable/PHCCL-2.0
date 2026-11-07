@@ -23,7 +23,7 @@ body[data-mode=viewer]{overscroll-behavior-y:contain}   /* pull-to-refresh is ou
  .icon-btn{min-width:44px;min-height:44px}
  .seg button,.vseg button{min-height:44px}
  .opt{min-height:46px}.pick{min-height:54px}
- .pad{gap:10px}
+ .keypad{gap:10px}
 }
 
 /* ---- big moments ---- */

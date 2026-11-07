@@ -67,3 +67,6 @@ The supplied README contains a literal admin username/password. If that password
 - Popover: rolling big number with trend, sparkline, per-page bars (Live / Recent / Stats / Match pages / Other), "watching this match", today's peak (IST), freshness and a privacy line.
 - Limit: with an anonymous public key anyone can send fake heartbeats; a 20 000-session flood guard protects the DB but the number is a social-proof indicator, not an audited analytics figure.
 - Tests: `web/tests/presence.test.js`; `attack-suite.sh` has 6 new presence checks (needs a Postgres with the migration to run).
+
+## UI/UX upgrade (rev 2.5)
+See `UIUX-AUDIT.md`. New: `web/luxe.css`, `web/luxe.js`, `web/tests/luxe.test.js`. Tests: 171 passing. SW cache → `phccl2-v15-luxe`.

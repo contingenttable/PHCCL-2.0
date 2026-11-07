@@ -163,15 +163,15 @@ a.card,.card[href]{display:block;transition:transform .2s,border-color .2s,box-s
 .ball{min-width:34px;height:34px;padding:0 6px;border-radius:50%;display:inline-grid;place-items:center;font:800 12.5px Manrope,'DM Sans',system-ui,sans-serif;color:var(--text);background:linear-gradient(180deg,var(--btn-top),var(--btn-bot));border:1px solid var(--btn-edge);box-shadow:inset 0 1px 0 var(--hi),0 2px 0 var(--btn-edge)}
 .ball.four{color:#fff;background:linear-gradient(180deg,#4aa3ff,#1f6fd1);border-color:#154f96}.ball.six{color:var(--acc-ink);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));border-color:var(--acc-edge)}.ball.w{color:#fff;background:linear-gradient(180deg,#ee5b72,#c4263f);border-color:#8c1329}.ball.x{color:#2b1800;background:linear-gradient(180deg,#ffd089,#f0a032);border-color:#b97510}.ball.dot{color:var(--dim)}
 .scoregrid{display:grid;gap:14px}@media(min-width:900px){.scoregrid{grid-template-columns:1.05fr 1fr;align-items:start}.scoregrid .col{display:grid;gap:14px}}
-@media(max-width:899px){.scoregrid{display:flex;flex-direction:column}.scoregrid .col{display:contents}.scoregrid .oncrease{order:1}.scoregrid .pad{order:2}.scoregrid .pad2{order:3}.scoregrid .pad3{order:4}.scoregrid .card{order:5}}
+@media(max-width:899px){.scoregrid{display:flex;flex-direction:column}.scoregrid .col{display:contents}.scoregrid .oncrease{order:1}.scoregrid .keypad{order:2}.scoregrid .pad2{order:3}.scoregrid .pad3{order:4}.scoregrid .card{order:5}}
 .oncrease{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}@media(max-width:560px){.oncrease{grid-template-columns:1fr}}
 .oc{text-align:left;display:flex;flex-direction:column;gap:2px;padding:12px 14px;border-radius:16px;border:1px solid var(--btn-edge);background:linear-gradient(180deg,var(--btn-top),var(--btn-bot));color:var(--text);cursor:pointer;min-width:0;box-shadow:inset 0 1px 0 var(--hi),0 3px 0 var(--btn-edge),0 12px 18px -12px var(--shadow);font-family:inherit;transition:transform .08s,box-shadow .08s}
 .oc:active{transform:translateY(3px);box-shadow:inset 0 2px 5px var(--lo)}.oc[disabled]{opacity:.6;pointer-events:none}.oc-l{font:800 10px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--acc-text)}.oc b{font:800 15px Manrope,'DM Sans',system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.oc .pending{color:var(--warn)}
-.pad{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.pad2,.pad3{display:grid;gap:10px}.pad2{grid-template-columns:repeat(5,1fr)}.pad3{grid-template-columns:repeat(3,1fr)}.pad2 .btn,.pad3 .btn{padding:0 8px;min-width:0}
+.keypad{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.pad2,.pad3{display:grid;gap:10px}.pad2{grid-template-columns:repeat(5,1fr)}.pad3{grid-template-columns:repeat(3,1fr)}.pad2 .btn,.pad3 .btn{padding:0 8px;min-width:0}
 .padb{--lift:5px;min-height:76px;border-radius:20px;border:1px solid var(--btn-edge);background:linear-gradient(180deg,var(--btn-top),var(--btn-bot));color:var(--text);font:800 30px Manrope,sans-serif;cursor:pointer;box-shadow:inset 0 2px 0 var(--hi),inset 0 -3px 0 var(--lo),0 var(--lift) 0 var(--btn-edge),0 18px 26px -14px var(--shadow);transition:transform .07s,box-shadow .07s}
 .padb:active{transform:translateY(var(--lift));box-shadow:inset 0 3px 8px var(--lo),0 0 0 var(--btn-edge)}
 .padb.four{color:#fff;background:linear-gradient(180deg,#52a9ff,#1f6fd1);border-color:#154f96;--btn-edge:#154f96}.padb.six{color:var(--acc-ink);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));border-color:var(--acc-edge);--btn-edge:var(--acc-edge)}.padb.wk{color:#fff;background:linear-gradient(180deg,#f0657b,#c4263f);border-color:#8c1329;--btn-edge:#8c1329}
-.locked{opacity:.4;pointer-events:none}@media(max-width:480px){.padb{min-height:68px;font-size:27px;border-radius:18px}.pad{gap:10px}}
+.locked{opacity:.4;pointer-events:none}@media(max-width:480px){.padb{min-height:68px;font-size:27px;border-radius:18px}.keypad{gap:10px}}
 .comm .cm{display:grid;grid-template-columns:46px 38px 1fr;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.comm .cm:last-child{border:0}.cm p{margin:0;font-size:14px}.cl{font:800 12px Manrope,'DM Sans',system-ui,sans-serif;color:var(--muted)}
 .comm.full{padding:6px 18px 12px}.ovh{display:flex;align-items:center;gap:12px;margin:14px -18px 4px;padding:9px 18px;background:var(--tray);font:700 13px 'DM Sans',system-ui,sans-serif}.ovh b{font-family:Manrope}.ovh span{color:var(--acc-text)}.ovh small{margin-left:auto}
 .sharebox{white-space:pre-wrap;background:var(--tray);border-radius:14px;padding:14px;font:600 14px/1.55 'DM Sans',system-ui,sans-serif;box-shadow:inset 0 2px 6px var(--tray-lo);margin:0 0 6px}
@@ -330,8 +330,8 @@ a.card,.card[href]{display:block;transition:transform .2s,border-color .2s,box-s
  .oc{padding:9px 12px;border-radius:14px;gap:1px}.oc b{font-size:14px}.oc small{font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
  /* scorer gets more width */
  .scoregrid{gap:10px}
- .scoregrid .pad{padding:0} /* global .pad{padding:18px} utility was eating the keypad's width */
- .pad{gap:8px}.padb{min-height:64px;font-size:26px;border-radius:16px}
+ .scoregrid .keypad{padding:0} /* global .pad{padding:18px} utility was eating the keypad's width */
+ .keypad{gap:8px}.padb{min-height:64px;font-size:26px;border-radius:16px}
  .pad2{grid-template-columns:1fr 1fr;gap:8px}.pad2 .btn{min-height:48px;font-size:13px}
  .pad3{gap:8px}.pad3 .btn{flex-direction:column;gap:3px;min-height:54px;padding:6px 4px;font-size:12.5px;line-height:1.15;white-space:normal;text-align:center}.pad3 .btn .ic{width:18px;height:18px}
  /* player cards: horizontal, not a tall centred stack */
@@ -343,7 +343,7 @@ a.card,.card[href]{display:block;transition:transform .2s,border-color .2s,box-s
 }
 @media(max-width:380px){.padb{min-height:58px;font-size:24px}.pad3 .btn{font-size:12px}main{padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-@media print{.top,.nav,.foot,.pad,.pad2,.pad3,.btn,.icon-btn{display:none!important}body{background:#fff;color:#000}.card{box-shadow:none;border:1px solid #ccc}}
+@media print{.top,.nav,.foot,.keypad,.pad2,.pad3,.btn,.icon-btn{display:none!important}body{background:#fff;color:#000}.card{box-shadow:none;border:1px solid #ccc}}
 .bd-score small{display:block;margin-top:8px}.bd-main{align-items:flex-end}
 
 /* =====================================================================

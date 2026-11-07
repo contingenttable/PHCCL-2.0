@@ -19,7 +19,7 @@ import {resolveLinkedPlayer,teamCapacities,selfLinkChoices} from './identity.js'
 export function teams(){
  const db=S.db;
  const myIds=new Set(S.myTeamIds||[]),capOf=Object.fromEntries(teamCapacities(db,S.myTeamRows||[],myRoles()).map(c=>[c.team.id,c.capacity]));
- const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id)||(!!t.cloudId&&myIds.has(t.cloudId));return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?` · <span class="chip ok chip-xs">${capOf[t.id]==='team_admin'?'You manage this':capOf[t.id]==='scorer'?'You score':'Your team'}</span>`:''}</small></div></div><div class="tc-s"><span><b>${p.res.length}</b><small>P</small></span><span><b>${p.won}</b><small>W</small></span><span><b>${p.lost}</b><small>L</small></span><span><b>${fx(p.winPct,0)}%</b><small>Win</small></span></div>${formChips(p.form)}</a>`}).join('');
+ const cards=db.teams.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id)||(!!t.cloudId&&myIds.has(t.cloudId));return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?` · <span class="chip ok chip-xs">${capOf[t.id]==='team_admin'?'You manage this':capOf[t.id]==='scorer'?'You score':'Your team'}</span>`:''}</small></div></div><div class="tc-rec"><strong>${p.won}<i>–</i>${p.lost}</strong><small>${fx(p.winPct,0)}% win · ${p.res.length} played</small></div>${formChips(p.form)}</a>`}).join('');
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
   +(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':'Teams appear here once the league admin approves registrations.',canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
   +playerDirectory();
@@ -254,16 +254,18 @@ export function settings(){
   cloudBanner=`<div class="banner warn setup-banner">
    ${icon('info')}
    <div>
-    <b>⚠ Data is only on this device right now</b>
+    <b>Data is only on this device right now</b>
     <small>Other devices and viewers cannot see anything until you connect Supabase below.
      If you clear your browser data you will lose everything — export a backup first.</small>
+    <details class="setup-guide"><summary>Show the 5-step cloud setup</summary>
     <ol class="setup-steps">
      <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
-     <li>Run <code>001_complete.sql</code> → <code>010_match_assignments.sql</code> in order, then press <b>Health check</b> (Super Admin)</li>
+     <li>Run <code>001_complete.sql</code> → <code>013_presence.sql</code> in order, then press <b>Health check</b> (Super Admin)</li>
      <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
      <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
      <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
     </ol>
+    </details>
    </div>
   </div>`;
  }else if(!loggedIn()){

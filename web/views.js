@@ -16,7 +16,8 @@ const totalOf=db=>{let r=0,w=0;for(const m of db.matches)for(const i of m.inning
 export function home(){
  const db=S.db,live=db.matches.filter(m=>m.status!=='completed').reverse(),done=db.matches.filter(m=>m.status==='completed').reverse();
  const tot=totalOf(db),board=leaderboards(db),top=k=>board.find(b=>b.key===k)?.rows[0];
- const perf=(k,label,unit)=>{const r=top(k);return r?`<a class="perf card" href="#/player/${esc(r.id)}"><span class="eyebrow">${label}</span><div class="pf-main">${av(r.id,'lg')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${esc(r.value)}<em>${unit}</em></strong></div></a>`:''};
+ const BOARD={runs:['Orange cap','Most runs','runs'],wickets:['Purple cap','Most wickets','wkts'],mvp:['MVP','Match impact','pts']};
+ const brow=k=>{const r=top(k),[t,s,u]=BOARD[k];return r?`<a class="brow" href="#/player/${esc(r.id)}">${av(r.id,'md')}<div class="bname"><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><div class="bn"><strong>${esc(r.value)}<em>${u}</em></strong><small>${t} · ${s}</small></div></a>`:''};
  const t0=db.tournaments[0],up=db.fixtures.filter(f=>f.status==='scheduled').slice(0,4);
  const onboarding=!db.matches.length&&!db.teams.length;
  const liveM=(()=>{const c=current();return c&&c.m.status==='live'?c.m:live.find(x=>x.status==='live')})();
@@ -25,8 +26,8 @@ export function home(){
  ${onboarding?`<div class="card onb"><h3>Welcome to local</h3><p class="muted">Start a Quick Match, or load a ready-made demo league (4 teams, 7 matches) to explore every screen.</p><div class="row"><button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}</div></div>`:''}
  ${assignedCard()}
  ${live.filter(x=>x!==liveM).length?`<div class="sect"><h2>${liveM?'Also in play':'Live now'}</h2></div><div class="hscroll">${live.filter(x=>x!==liveM).map(matchCard).join('')}</div>`:''}
- <div class="stat-strip">${tile('Matches',db.matches.length)}${tile('Teams',db.teams.length)}${tile('Players',db.players.length)}${tile('Runs scored',tot.r)}${tile('Wickets',tot.w)}</div>
- ${top('runs')||top('wickets')?`<div class="sect"><h2>Top performers</h2><a class="more" href="#/stats">All leaderboards ${icon('next')}</a></div><div class="grid3">${perf('runs','Orange cap · Most runs','runs')}${perf('wickets','Purple cap · Most wickets','wkts')}${perf('mvp','MVP points','pts')}</div>`:''}
+ <section class="pulse" aria-label="League at a glance">${[['Matches',db.matches.length],['Teams',db.teams.length],['Players',db.players.length],['Runs',tot.r],['Wickets',tot.w]].map(([l,n])=>`<div><b>${n}</b><small>${l}</small></div>`).join('')}</section>
+ ${top('runs')||top('wickets')?`<div class="sect"><h2>League leaders</h2><a class="more" href="#/stats">All leaderboards ${icon('next')}</a></div><div class="leaders card flush">${brow('runs')}${brow('wickets')}${brow('mvp')}</div>`:''}
  <div class="grid2"><div><div class="sect"><h2>Recent results</h2><a class="more" href="#/matches">All matches ${icon('next')}</a></div><div class="stack">${done.slice(0,4).map(matchCard).join('')||'<div class="card muted pad">No completed matches yet.</div>'}</div></div>
  <div>${t0?`<div class="sect"><h2>${esc(t0.name)}</h2><a class="more" href="#/tournaments">Open ${icon('next')}</a></div><div class="card flush">${pointsTable(t0.id,true)}</div>`:''}
  ${up.length?`<div class="sect"><h2>Upcoming fixtures</h2></div><div class="card flush">${up.map(f=>`<div class="fx"><span>${av(f.home,'sm')}${esc(name(f.home))}</span><small>vs</small><span>${av(f.away,'sm')}${esc(name(f.away))}</span><em>${esc(f.startsAt||'Date TBD')}</em></div>`).join('')}</div>`:''}</div></div>`;
@@ -60,7 +61,7 @@ export function score(){
   <div class="oncrease">${bat(p.striker,'striker')}${bat(p.nonStriker,'nonStriker')}<button class="oc" data-act="pick" data-role="bowler" ${locked?'disabled':''}><span class="oc-l">Bowler</span>${p.bowler?`<b>${esc(name(p.bowler))}</b><small>${bz?`${oversStr(bz.balls,bp)}-${bz.runs}-${bz.wickets}`:'0.0-0-0'}</small>`:'<b class="pending">Select bowler</b>'}</button></div>
   <div class="card"><div class="sect in"><h3>Commentary</h3><a class="more" href="#/match/${esc(m.id)}">Full match centre ${icon('next')}</a></div><div class="comm">${commentary(inn,m.rules).slice(-8).reverse().map(x=>`<div class="cm"><span class="cl">${esc(x.label)}</span>${ballChip(x.e)}<p>${esc(ballText(x.e))}</p></div>`).join('')||'<p class="muted">No balls yet.</p>'}</div></div>
  </div><div class="col dock"><div class="dock-in">
-  <div class="pad${locked?' locked':''}" role="group" aria-label="Score the next ball">
+  <div class="keypad${locked?' locked':''}" role="group" aria-label="Score the next ball">
    ${[0,1,2,3,4,5,6].map(n=>`<button class="padb${n===4?' four':n===6?' six':''}" data-act="run" data-v="${n}" aria-label="${n} run${n===1?'':'s'}">${n}</button>`).join('')}<button class="padb wk" data-act="wicket" aria-label="Wicket">W</button>
   </div>
   <div class="pad2${locked?' locked':''}"><button class="btn" data-act="overthrow">OT</button><button class="btn" data-act="extra" data-v="wide">Wide</button><button class="btn" data-act="extra" data-v="noBall">No ball</button><button class="btn" data-act="extra" data-v="bye">Bye</button><button class="btn" data-act="extra" data-v="legBye">Leg bye</button></div>
