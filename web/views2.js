@@ -8,6 +8,7 @@ import {pointsTable} from './views.js';
 import {playerDirectory} from './directory.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
+import {setCard,actionTile,fileTile,themeTile,setTabs,kpi} from './settings-ui.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer,canReleasePlayer} from './perms.js';
@@ -285,56 +286,54 @@ export function settings(){
    :`<div class="banner">${icon('globe')}<div><b>Supabase ready</b><small>Sign in as a scorer to sync your league.</small></div></div>`;
  }
 
- const general=`<section class="card"><h3>Appearance</h3><p class="muted">Dark is easier on the eyes at night matches; light is crisp in bright sun.</p><div class="opts">${th('auto','Auto','sliders')}${th('dark','Dark','moon')}${th('light','Light','sun')}</div></section>
- <section class="card"><h3>Your data</h3>
-  <p class="muted">${cloudReady()&&loggedIn()
+ const canPeople=cloudReady()&&loggedIn()&&isAdmin(),canSystem=!cloudReady()||(loggedIn()&&isSuperAdmin()),sa=isSuperAdmin();
+ const avail=[['general','General'],...(canPeople?[['people','People']]:[]),...(canSystem?[['system','System']]:[])];
+ const cur=avail.some(([k])=>k===S.ui.setTab)?S.ui.setTab:'general';
+ const gold=sa?' style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800"':'';
+ const roleBadge=`<span class="pill-admin"${gold}>${sa?'Super Admin':'Admin'}</span> `;
+
+ /* ── General ── */
+ const general=setCard({ic:'sun',title:'Appearance',desc:'Dark is easier on the eyes at night matches; light is crisp in bright sun.',body:`<div class="theme-grid">${themeTile('auto','Auto',theme)}${themeTile('dark','Dark',theme)}${themeTile('light','Light',theme)}</div>`})
+ +setCard({ic:'download',title:'Your data',desc:cloudReady()&&loggedIn()
    ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
-   :'Data lives only on this device. Connect Supabase to sync across devices.'}</p>
-  <div class="row"><button class="btn primary" data-act="export">${icon('download')}Export backup</button>${canWipeData()?`<label class="btn filebtn">${icon('upload')}Restore<input type="file" id="restore" accept="application/json" hidden></label>`:''}</div>
-  ${canWipeData()?`<div class="row mt"><button class="btn" data-act="demo">${icon('star')}Load demo league</button><button class="btn danger" data-act="wipe">${icon('trash')}Erase all data</button><button class="btn danger" data-act="deleteunassigned">${icon('users')}Delete unassigned players</button></div>`:''}
- </section>
- ${(isAdmin()||!cloudReady())&&releaseHistory(S.db,'',1).length?`<section class="card pad rl-card"><h3>Release log</h3><p class="muted">Every player released from a team, newest first. Restore puts the player back into the same team.</p>${releaseLogHtml('',{limit:12,showTeam:true})}</section>`:''}
- ${cloudReady()?'':`<section class="card"><h3>Security</h3><p class="muted">${pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.'}</p><div class="row"><button class="btn primary" data-act="changepin">${icon('lock')}Change PIN</button></div></section>`}`;
- const peopleHtml=` ${cloudReady()&&loggedIn()&&isAdmin()?`<section class="card admin-card"><h3><span class="pill-admin"${isSuperAdmin()?' style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800"':''}>${isSuperAdmin()?'Super Admin':'Admin'}</span> People &amp; access</h3>
-  <p class="muted">${isSuperAdmin()?'Create accounts, add or remove roles, reset passwords, review team registrations and assign people to teams. Everything about a person (roles, password, delete) is inside <b>Manage users</b>.':'Approve scorers, review team registrations, and assign scorers or Team Admins to teams.'}</p>
-  <div class="row" style="flex-wrap:wrap">
-   ${isSuperAdmin()?`<button class="btn primary" data-act="listallusers">${icon('users')}Manage users</button>`:`<button class="btn primary" data-act="addscorer">${icon('plus')}Approve scorer</button><button class="btn" data-act="listscorers">${icon('users')}View scorers</button>`}
-   <button class="btn${S.pendingRegs?' primary':''}" data-act="viewregs">${icon('check')}Team registrations${S.pendingRegs?` (${S.pendingRegs} pending)`:''}</button>
-   <button class="btn" data-act="assignscorer">${icon('link')}Assign scorer / Team Admin</button>
-   <button class="btn" data-act="linkplayer">${icon('users')}Link player account</button>
-   <button class="btn" data-act="listmatches">${icon('radio')}Match assignments</button>
-  </div>
-  <p class="mini" style="margin-top:10px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>
- </section>`:''}`;
- const systemHtml=` ${cloudReady()&&loggedIn()&&isSuperAdmin()?`<section class="card admin-card" style="border-color:rgba(255,159,67,.35)"><h3><span class="pill-admin" style="background:linear-gradient(135deg,#ffe28a,#ff9f43);color:#3a1800">Super Admin</span> Match rules &amp; health</h3>
-  <p class="muted">Set who may score matches, check the system and read the audit log. The database enforces these rules.</p>
-  ${S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need <code>010_match_assignments.sql</code>.</p>'}
-  <div class="row mt" style="flex-wrap:wrap">
-   <button class="btn primary" data-act="matchrules">${icon('sliders')}Match rules</button>
-   <button class="btn" data-act="healthcheck">${icon('check')}Health check</button>
-   <button class="btn" data-act="auditlog">${icon('info')}Audit log</button>
-  </div>
- </section>`:''}`;
- const supaHtml=` <section class="card">
-  <h3>Supabase connection</h3>
-  <p class="muted">This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.</p>
-  <div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
-  ${cloudReady()&&loggedIn()&&!isSuperAdmin()?`<p class="mini">The connection is managed by the Super Admin. Only they can change the project URL or key on a connected app.</p>`:`<form class="form" data-form="cloud">
+   :'Data lives only on this device. Connect Supabase to sync across devices.',
+  body:`<div class="act-grid">${actionTile({act:'export',ic:'download',label:'Export backup',desc:'Download everything as a file',primary:true})}${canWipeData()?fileTile({id:'restore',ic:'upload',label:'Restore',desc:'Load a backup file'}):''}</div>
+  ${canWipeData()?`<details class="danger-zone"><summary>${icon('info')}<span>Advanced &amp; danger zone</span>${icon('chevdown','dz-chev')}</summary><div class="act-grid">${actionTile({act:'demo',ic:'star',label:'Load demo league',desc:'Replaces data with sample teams'})}${actionTile({act:'wipe',ic:'trash',label:'Erase all data',desc:'Cannot be undone — export first',danger:true})}${actionTile({act:'deleteunassigned',ic:'users',label:'Delete unassigned players',desc:'Players not in any squad',danger:true})}</div></details>`:''}`})
+ +((isAdmin()||!cloudReady())&&releaseHistory(S.db,'',1).length?setCard({ic:'swap',title:'Release log',cls:'rl-card wide',desc:'Every player released from a team, newest first. Restore puts the player back into the same team.',body:releaseLogHtml('',{limit:12,showTeam:true})}):'')
+ +(cloudReady()?'':setCard({ic:'lock',title:'Security',desc:pinIsDefault()?'Still using the factory PIN (7258). Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.',body:`<div class="act-grid">${actionTile({act:'changepin',ic:'lock',label:'Change PIN',desc:'Locks the studio on this device',primary:true})}</div>`}));
+
+ /* ── People ── */
+ const peopleHtml=canPeople?setCard({ic:'users',title:'People &amp; access',badge:roleBadge,cls:'wide',tone:sa?'gold':'',
+  desc:sa?'Create accounts, add or remove roles, reset passwords, review team registrations and assign people to teams. Everything about a person (roles, password, delete) is inside <b>Manage users</b>.':'Approve scorers, review team registrations, and assign scorers or Team Admins to teams.',
+  body:`<div class="act-grid">
+   ${sa?actionTile({act:'listallusers',ic:'users',label:'Manage users',desc:'Roles, passwords, delete',primary:true}):actionTile({act:'addscorer',ic:'plus',label:'Approve scorer',desc:'Let an account score matches',primary:true})+actionTile({act:'listscorers',ic:'users',label:'View scorers',desc:'See and remove scorers'})}
+   ${actionTile({act:'viewregs',ic:'check',label:'Team registrations',desc:S.pendingRegs?`${S.pendingRegs} waiting for review`:'Review new team sign-ups',primary:!!S.pendingRegs,badge:S.pendingRegs||0})}
+   ${actionTile({act:'assignscorer',ic:'link',label:'Assign scorer / Team Admin',desc:'Rights are per team'})}
+   ${actionTile({act:'linkplayer',ic:'user',label:'Link player account',desc:'Connect a login to a squad player'})}
+   ${actionTile({act:'listmatches',ic:'radio',label:'Match assignments',desc:'Who scores which match'})}
+  </div><p class="mini" style="margin-top:12px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>`}):'';
+
+ /* ── System ── */
+ const rules=cloudReady()&&loggedIn()&&sa?setCard({ic:'shield',title:'Match rules &amp; health',badge:roleBadge,tone:'gold',desc:'Set who may score matches, check the system and read the audit log. The database enforces these rules.',
+  body:(S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need <code>010_match_assignments.sql</code>.</p>')
+  +`<div class="act-grid">${actionTile({act:'matchrules',ic:'sliders',label:'Match rules',desc:'Assignment, locking, device lock',primary:true})}${actionTile({act:'healthcheck',ic:'check',label:'Health check',desc:'Is the database set up right?'})}${actionTile({act:'auditlog',ic:'info',label:'Audit log',desc:'Who changed what'})}</div>`}):'';
+ const supa=setCard({ic:'globe',title:'Supabase connection',desc:'This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.',
+  body:`<div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
+  ${cloudReady()&&loggedIn()&&!sa?`<p class="mini">The connection is managed by the Super Admin. Only they can change the project URL or key on a connected app.</p>`:`<form class="form" data-form="cloud">
    <label for="sburl">Project URL</label>
    <input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off">
    <label for="sbkey">Publishable / anon key <small>(NOT the service_role key)</small></label>
-   <input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off">
+   <div class="pw-wrap"><input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off" spellcheck="false"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show key" aria-pressed="false">${icon('eye')}</button></div>
    <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
   </form>`}
-  <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br>
-   <code>001_complete.sql</code> → … → <code>013_presence.sql</code> → <code>014_password_nudge.sql</code> (the file list is in <code>README.md</code>)</p>
- </section>`;
- const canPeople=cloudReady()&&loggedIn()&&isAdmin(),canSystem=!cloudReady()||(loggedIn()&&isSuperAdmin());
- const avail=[['general','General'],...(canPeople?[['people','People']]:[]),...(canSystem?[['system','System']]:[])];
- const cur=avail.some(([k])=>k===S.ui.setTab)?S.ui.setTab:'general';
- const panel=(k,html)=>`<div class="grid2 set-panel" data-panel="${k}"${k===cur?'':' hidden'}>\n${html}\n</div>`;
- return head('Settings',{eyebrow:'Preferences & data'})+cloudBanner+(avail.length>1?`<div class="set-tabs">${tabs(avail,cur,'settab')}</div>`:'')
-  +panel('general',general)+(canPeople?panel('people',peopleHtml):'')+(canSystem?panel('system',systemHtml+supaHtml):'')
+  <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br><code>001_complete.sql</code> → … → <code>013_presence.sql</code> → <code>014_password_nudge.sql</code> (the file list is in <code>README.md</code>)</p>`});
+ const systemHtml=rules+supa;
+
+ const panel=(k,html)=>`<div class="set-panel" data-panel="${k}"${k===cur?'':' hidden'}>${html}</div>`;
+ const kpis=`<div class="set-kpis">${kpi(S.db.teams.length,'Teams')}${kpi(S.db.players.length,'Players')}${kpi(S.db.matches.length,'Matches')}</div>`;
+ return `<div class="set-hero">${head('Settings',{eyebrow:'Preferences & data'})}${cloudBanner}${kpis}</div>`
+  +(avail.length>1?setTabs(avail,cur,{people:S.pendingRegs||0}):'')
+  +panel('general',general)+(canPeople?panel('people',peopleHtml):'')+(canSystem?panel('system',systemHtml):'')
   +`<p class="mini c mt">local · rev 16 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
