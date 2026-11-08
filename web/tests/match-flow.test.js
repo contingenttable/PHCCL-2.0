@@ -76,6 +76,6 @@ test('Admin sees match assignments but NOT super-admin tools',async()=>{
 test('connected app: no PIN card; only the Super Admin can re-point the Supabase connection',async()=>{
  const sa=await page(['super_admin'],SET),ad=await page(['admin'],SET);
  assert.ok(!sa.includes('data-act="changepin"')&&!ad.includes('data-act="changepin"'));
- assert.ok(sa.includes('data-form="cloud"'));assert.ok(!ad.includes('data-form="cloud"'));assert.match(ad,/managed by the Super Admin/);
+ assert.ok(sa.includes('data-form="cloud"'));assert.ok(!ad.includes('data-form="cloud"'));assert.ok(!ad.includes('data-act="matchrules"'),'Admin has no System tab content');
 });
 test('no stale migration list on the page',async()=>{const h=await page(['super_admin'],SET);assert.ok(!/006_security_hardening\.sql<\/code> in order/.test(h));assert.match(h,/rev 16/)});

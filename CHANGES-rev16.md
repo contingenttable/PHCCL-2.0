@@ -30,6 +30,7 @@ Now a single account button (initials avatar, top-right) works at every size for
 - Matches: *Quick match* showed twice on tablet/desktop → page button now phone-only
 - Sign-in: *Register* showed twice → header copy hidden while the gate is open
 - Confusing "Needs a scorer" button → "Find a match to score"
+- **Settings ↔ My account overlap (follow-up):** My account lost its *Open admin tools* card (it only linked to Settings) and its role chips (the profile card already shows them; the list is now "What your roles allow"). Settings is now three tabs — **General** (appearance, data, release log, PIN) · **People** (one merged *People & access* card) · **System** (match rules, health, audit, Supabase connection). The separate *Create user* and *Grant role* buttons are gone because **Manage users** already has Create user, per-user + Role, Set password and Delete. Plain Admins keep *Approve scorer / View scorers*; Super Admins reach those through Manage users. The device-PIN card lives only in Settings → General.
 Intentionally kept: theme toggle in header **and** Settings (Settings also has *Auto*); breadcrumb "‹ Teams" beside the nav tab.
 
 ## 4. Other defects fixed

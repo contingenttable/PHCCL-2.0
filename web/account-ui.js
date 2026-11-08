@@ -85,7 +85,7 @@ export function accountHero(){
 
 /* ── My account: Security card — available to EVERY signed-in role ── */
 export function securityCard(){
- if(!cloudReady()||!loggedIn())return `<section class="card pad sec-card"><h3>${icon('shield')} Security</h3><p class="muted">Supabase is not connected, so this studio is locked by a PIN on this device only.</p><div class="row"><button class="btn" data-act="changepin">${icon('lock')}Change PIN</button></div></section>`;
+ if(!cloudReady()||!loggedIn())return ''; // PIN-only studios manage the PIN in Settings → General (one place)
  const temp=mustChangePassword();
  return `<section class="card pad sec-card${temp?' sec-warn':''}" id="security"><h3>${icon('shield')} Security</h3>
   ${temp?`<p class="sec-alert" role="status">${icon('info')}<span>You are signed in with a <b>temporary password</b>. Choose your own now.</span></p>`:''}

@@ -172,3 +172,9 @@ body.is-gate .vtop a[href="#/v/register"]{display:none}
 .gate-sent-to .ic{flex:none}
 
 @media(prefers-reduced-motion:reduce){.acct-btn,.pw-meter i{transition:none}.pw-form.shake{animation:none}}
+
+/* ── Settings tabs: General · People · System (panels are all rendered, inactive ones hidden) ── */
+.set-tabs{margin:0 0 16px;overflow-x:auto;scrollbar-width:none}.set-tabs::-webkit-scrollbar{display:none}
+.set-tabs .seg{width:max-content;max-width:100%}
+.set-panel[hidden]{display:none!important}
+label.btn.filebtn{text-transform:none;letter-spacing:normal;font-size:inherit;font-weight:inherit}
