@@ -18,6 +18,7 @@ import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLi
 import {releaseDesk,doRestore} from './release-ui.js';
 import {presenceRoute} from './presence-ui.js';
 import './luxe.js';
+import './lux-pro.js';
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
 import {assignTeamAdmin} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';

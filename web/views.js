@@ -4,10 +4,12 @@ import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
 import {project} from './engine.js';
 import {assignedCard} from './assign-ui.js';
-import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults} from './insights.js';
+import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults,careerFor} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,ballChip,ballText,dismissal,matchCard,formChips,inningsLine,av} from './ui.js';
 import {standings} from './engine.js';
+import {playerMini,roleOf} from './playercard.js';
+import {boundaries,currentPartnership,chaseMeter} from './lux-math.js';
 
 const bpOf=m=>m.rules.ballsPerOver||6;
 const totalOf=db=>{let r=0,w=0;for(const m of db.matches)for(const i of m.innings){const p=project(i,m.rules);r+=p.runs;w+=p.wickets}return{r,w}};
@@ -48,11 +50,16 @@ export function score(){
  const bat=(id,star)=>{const z=p.batters[id]||{runs:0,balls:0,fours:0,sixes:0};return `<button class="oc" data-act="pick" data-role="${star}" ${locked?'disabled':''}><span class="oc-l">${star==='striker'?'Striker':'Non-striker'}</span>${id?`<b>${esc(name(id))}${star==='striker'?' <span class="cap">*</span>':''}</b><small>${z.runs} (${z.balls}) · ${z.fours}×4 ${z.sixes}×6</small>`:'<b class="pending">Select batter</b>'}</button>`};
  const prog=cs?`<div class="chase"><div class="bar"><i style="width:${cs.pct.toFixed(1)}%"></i></div><div class="cinfo"><span>Target <b>${cs.target}</b></span><span>Need <b>${cs.need}</b> from <b>${cs.left}</b></span><span>RRR <b>${fx(cs.rrr,2)}</b></span></div></div>`:`<div class="cinfo"><span>CRR <b>${fx(p.runRate,2)}</b></span><span>Projected <b>${projected(m,p)||'—'}</b></span><span>Extras <b>${Object.values(p.extras).reduce((a,b)=>a+b,0)}</b></span></div>`;
  const o=outcome(m),pom=playerOfMatch(m);
+ const bdy=boundaries(p.batters),part=currentPartnership(partnerships(inn));
+ const cm=cs?chaseMeter({target:cs.target,runs:p.runs,balls:p.balls,total:m.overs*bp,wickets:p.wickets,maxWickets:m.rules.maxWickets||10,bp}):null;
+ const meter=cm?`<div class="meter ${cm.tone}" role="img" aria-label="Chase meter: chasing side ${cm.pct} percent"><div class="mt-h"><span>Chase meter</span><b>${cm.pct}%</b></div><div class="mt-bar"><i style="--w:${cm.pct}%"></i></div><small>${esc(cm.label)}</small></div>`:'';
  return `<div class="phead tight"><div class="pt"><h1>Live scoring</h1></div><div class="pactions">${sel}</div></div>
  <div class="scoregrid"><div class="col main">
- <section class="board card"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
+ <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
   <div class="bd-main"><div class="bd-team">${av(inn.batting,'lg')}<div><small class="muted">Batting</small><b>${esc(name(inn.batting))}</b></div></div><div class="bd-score"><span class="big" id="scoreTotal">${p.runs}<i>/</i>${p.wickets}</span><small>${p.overs} <em>/ ${m.overs} ov</em></small></div></div>
   ${prog}
+  ${meter}
+  <div class="sc-strip" aria-label="Innings snapshot"><span><b>${bdy.fours}</b><small>Fours</small></span><span><b>${bdy.sixes}</b><small>Sixes</small></span><span><b>${part?part.runs:'—'}${part?`<em>(${part.balls})</em>`:''}</b><small>Partnership</small></span><span><b>${fx(p.runRate,2)}</b><small>Run rate</small></span></div>
   <div class="thisover"><span class="to-l">${p.balls%bp===0&&p.balls>0?'Last over':'This over'}</span><div class="balls">${thisOver.map(x=>ballChip(x.e)).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
   ${done?`<div class="banner ok">${icon('trophy')}<div><b>${esc(o?resultText(m,name):'Match complete')}</b>${pom?`<small>Player of the match: ${esc(name(pom.id))} · ${pom.total} pts</small>`:''}</div><a class="btn" href="#/match/${esc(m.id)}">Scorecard</a><button class="btn" data-act="share" data-id="${esc(m.id)}">${icon('share')}Share</button></div>`:''}
   ${postponed?`<div class="banner warn">${icon('clock')}<div><b>Match postponed</b><small>${esc(m.postponedReason||'')}</small></div><a class="btn" href="#/match/${esc(m.id)}">View scorecard</a></div>`:''}
@@ -62,7 +69,7 @@ export function score(){
   <div class="card"><div class="sect in"><h3>Commentary</h3><a class="more" href="#/match/${esc(m.id)}">Full match centre ${icon('next')}</a></div><div class="comm">${commentary(inn,m.rules).slice(-8).reverse().map(x=>`<div class="cm"><span class="cl">${esc(x.label)}</span>${ballChip(x.e)}<p>${esc(ballText(x.e))}</p></div>`).join('')||'<p class="muted">No balls yet.</p>'}</div></div>
  </div><div class="col dock"><div class="dock-in">
   <div class="keypad${locked?' locked':''}" role="group" aria-label="Score the next ball">
-   ${[0,1,2,3,4,5,6].map(n=>`<button class="padb${n===4?' four':n===6?' six':''}" data-act="run" data-v="${n}" aria-label="${n} run${n===1?'':'s'}">${n}</button>`).join('')}<button class="padb wk" data-act="wicket" aria-label="Wicket">W</button>
+   ${[0,1,2,3,4,5,6].map(n=>`<button class="padb${n===4?' four':n===6?' six':''}" data-act="run" data-v="${n}" aria-label="${n} run${n===1?'':'s'}"><span class="pk-n">${n}</span><span class="pk-s">${n===0?'dot':n===4?'four':n===6?'six':n===1?'single':''}</span></button>`).join('')}<button class="padb wk" data-act="wicket" aria-label="Wicket"><span class="pk-n">W</span><span class="pk-s">out</span></button>
   </div>
   <div class="pad2${locked?' locked':''}"><button class="btn" data-act="overthrow">OT</button><button class="btn" data-act="extra" data-v="wide">Wide</button><button class="btn" data-act="extra" data-v="noBall">No ball</button><button class="btn" data-act="extra" data-v="bye">Bye</button><button class="btn" data-act="extra" data-v="legBye">Leg bye</button></div>
   <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button></div>
@@ -126,7 +133,8 @@ export function match(id){
   <div class="grid2">${m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const b=runBreakdown(i);return `<div class="card"><h3>${esc(name(i.batting))} · scoring shots</h3>${donut([{label:'Dots',value:b.dots},{label:'Singles',value:b.ones},{label:'Twos & 3s',value:b.twos+b.threes},{label:'Fours',value:b.fours},{label:'Sixes',value:b.sixes},{label:'Extras (runs)',value:b.extras}],String(project(i,m.rules).runs))}</div>`}).join('')}</div>
   <div class="grid2">${m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const ps=partnerships(i),mx=Math.max(1,...ps.map(x=>x.runs));return `<div class="card"><h3>${esc(name(i.batting))} · partnerships</h3>${ps.map(x=>`<div class="pr"><div class="pr-n"><span>${esc(name(x.a))} <small>&amp;</small> ${esc(name(x.b))}</span><b>${x.runs}<small> (${x.balls})</small></b></div><div class="bar"><i style="width:${(100*x.runs/mx).toFixed(1)}%"></i></div></div>`).join('')||'<p class="muted">No partnerships yet.</p>'}</div>`}).join('')}</div>`;
  }else{
-  body=`<div class="grid2">${[m.teamA,m.teamB].map(tid=>{const tm=teamById(tid),used=new Set(m.innings.flatMap(i=>[...(i.batting===tid?battingOrder(i):[]),...(i.bowling===tid?Object.keys(project(i,m.rules).bowlers):[])]));return `<div class="card"><div class="sq-h">${av(tid,'lg')}<h3>${tl(tid)}</h3></div><div class="stack">${(tm?.roster||[]).map(id=>`<a class="sq" href="#/player/${esc(id)}">${av(id,'sm')}<span>${esc(name(id))}</span>${used.has(id)?'<em>played</em>':'<em class="dim">squad</em>'}</a>`).join('')||'<p class="muted">No players in squad.</p>'}</div></div>`}).join('')}</div>`;
+  const by=Object.fromEntries(careerFor(S.db).map(r=>[r.id,r]));
+  body=`<div class="grid2">${[m.teamA,m.teamB].map(tid=>{const tm=teamById(tid),used=new Set(m.innings.flatMap(i=>[...(i.batting===tid?battingOrder(i):[]),...(i.bowling===tid?Object.keys(project(i,m.rules).bowlers):[])]));return `<div class="card sq-card"><div class="sq-h">${av(tid,'lg')}<h3>${tl(tid)}</h3><span class="chip chip-xs">${(tm?.roster||[]).length}</span></div><div class="stack pm-list">${(tm?.roster||[]).map(id=>{const pp=S.db.players.find(z=>z.id===id);return pp?playerMini({p:pp,role:roleOf(pp,by[id])},{tag:used.has(id)?'Played':'Squad',on:used.has(id)}):''}).join('')||'<p class="muted">No players in squad.</p>'}</div></div>`}).join('')}</div>`;
  }
  return head(`${name(m.teamA)} vs ${name(m.teamB)}`,{back:'#/matches',eyebrow:'Match centre'})+hero+t+`<div class="mt stack">${body}</div>`;
 }

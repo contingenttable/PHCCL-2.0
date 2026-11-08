@@ -4,7 +4,7 @@ import {esc,icon,fx} from './util.js';
 import {S} from './state.js';
 import {careerFor} from './insights.js';
 import {tabs,av} from './ui.js';
-import {hue,ROLES,roleIcon,roleOf,cardRow,playerCard} from './playercard.js';
+import {hue,ROLES,roleIcon,roleOf,cardRow,playerCard,playerRow} from './playercard.js';
 export {ROLES,roleOf};
 
 const SORTS={name:'A–Z',runs:'Runs',wkts:'Wickets',mvp:'MVP',mat:'Matches'};
@@ -41,11 +41,8 @@ export function playerDirectory(){
  /* cards */
  const bar=(x)=>{if(sort==='name'||!tops[sort==='mat'?'runs':sort])return'';const v=val[sort](x.p),max=sort==='mat'?Math.max(1,...db.players.map(p=>val.mat(p))):tops[sort];return `<i class="pcd-bar" style="--w:${Math.max(3,Math.round(v/max*100))}%"></i>`};
 
- const medal=i=>sort==='name'||i>2?'':` medal m${i+1}`;
  const card=(x,i)=>playerCard(x,{i,rank:sort!=='name',bar:bar(x),tops});
- const li=(x,i)=>{const {p,r,ts,role}=x,played=r&&r.matches>0;
-  return `<a class="pli${medal(i)}" href="#/player/${esc(p.id)}" style="--h:${hue(p.name)}"><span class="pli-n">${sort==='name'?'':i+1}</span>${av(p.id,'md')}<span class="pli-id"><b>${esc(p.name)}</b><small><i></i>${esc(ts[0]?.name||'No team')}${ts.length>1?` +${ts.length-1}`:''} · ${esc(role)}</small></span>
-   <span class="pli-s pli-x${sort==='mat'?' on':''}"><b>${played?r.matches:'—'}</b><small>Mat</small></span><span class="pli-s${sort==='runs'?' on':''}"><b>${played?r.runs:'—'}</b><small>Runs</small></span><span class="pli-s${sort==='wkts'?' on':''}"><b>${played?r.wickets:'—'}</b><small>Wkts</small></span><span class="pli-s pli-x${sort==='mvp'?' on':''}"><b>${played?fx(r.mvp,0):'—'}</b><small>MVP</small></span>${icon('next','pcd-go')}</a>`};
+ const li=(x,i)=>playerRow(x,{i,sort});
  const body=!db.players.length?`<div class="card emptycard"><div class="eic">${icon('users')}</div><h3>No players yet</h3><p class="muted">Add players to a team and they will appear here.</p></div>`
   :!shown.length?`<div class="card emptycard"><div class="eic">${icon('search')}</div><h3>No players match</h3><p class="muted">Try a different name, team or role.</p><div class="row c"><button class="btn" data-act="pclear">Clear filters</button></div></div>`
   :view==='list'?`<div class="pdir-list" role="list">${shown.map(li).join('')}</div>`:`<div class="pdir-grid">${shown.map(card).join('')}</div>`;
