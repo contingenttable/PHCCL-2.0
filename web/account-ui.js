@@ -67,9 +67,8 @@ export function accountMenuHtml({canSettings=false}={}){
  const act=(a,ic,label,sub='',cls='')=>`<button type="button" class="pick ${cls}" data-act="${a}" data-close>${icon(ic)}<span><b>${label}</b>${sub?`<small>${sub}</small>`:''}</span></button>`;
  return `<div class="acct-id"><span class="acct-av" aria-hidden="true">${esc(initialsOf(name))}</span><span class="acct-who"><b>${esc(name)}</b><span class="chips">${pin?'<span class="chip chip-xs">Device PIN</span>':roleChips(rs)||'<span class="chip chip-xs">No role yet</span>'}</span></span></div>
   <div class="picklist acct-list">
-   ${pin?'':row('#/me','user','My account','Roles, linked player, security')}
+   ${pin?(canSettings?row('#/settings','settings','Settings','League, data & security'):''):row('#/me','user','My account',canSettings?'Profile, security & settings':'Roles, linked player, security')}
    ${pin?act('changepin','lock','Change PIN','Locks the studio on this device'):(ALLOW_SELF_PASSWORD?act('changemypw','key','Change password',mustChangePassword()?'You are on a temporary password':'Keep your account safe'):'')}
-   ${canSettings?row('#/settings','settings','Settings','League, users and data'):''}
    ${act('signout','logout',pin?'Lock studio':'Sign out','','danger-row')}
   </div>`;
 }

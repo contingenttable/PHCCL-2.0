@@ -135,6 +135,7 @@ export function render(){
  // role lookup, so an account is never shown studio screens (or labelled 'Scorer') just because it is signed in.
  if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&!myRoles().length&&r.page!=='me'){location.replace('#/me');return}
  if(r.mode==='scorer'&&cloudReady()&&loggedIn()&&myRoles().length&&!canAccessPage(r.page)){notice('Your account does not have access to that page','bad');location.replace('#/home');return}
+ if(r.mode==='scorer'&&r.page==='settings'){S.ui.meTab='settings';location.replace('#/me');return} // Settings now lives inside My account
  if(r.mode==='gate'&&isSignedIn()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
 }function paint(r){
@@ -256,7 +257,7 @@ hooks.persist.push(scheduleBroadcast);
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
 hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
- leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(route().page==='settings')render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(route().page==='settings')render()}),1200)});
+ leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
 const stamp=iso=>Date.parse(iso)||0;
@@ -309,7 +310,7 @@ async function refreshPlayerPortal(){
 async function syncRoles(){G._cachedRole=await loadRole();G._roles=myRoles();G._rolesLoaded=true;return G._cachedRole}
 /* Pending registrations count (admins) → shown on the Settings button + a toast. */
 async function refreshPending(){try{const rows=await listRegistrations('pending');const n=Array.isArray(rows)?rows.length:0;
- if(n!==S.pendingRegs){const first=S.pendingRegs===undefined;S.pendingRegs=n;if(n&&first)notice(`${n} team registration${n>1?'s':''} waiting for approval — Settings → Team registrations`);if(route().page==='settings')render()}}catch{}}
+ if(n!==S.pendingRegs){const first=S.pendingRegs===undefined;S.pendingRegs=n;if(n&&first)notice(`${n} team registration${n>1?'s':''} waiting for approval — Settings → Team registrations`);if(['settings','me'].includes(route().page))render()}}catch{}}
 async function syncTeamRecord(t,{create=false}={}){
  if(!t||!cloudReady()||!loggedIn()||!isScorerRole())return;
  const roster=(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean);
@@ -368,7 +369,7 @@ async function hydrateLeague({announce=false}={}){
   if(!leagueEmpty(S.db))await pushLeague(S.db);
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
- if(route().page==='settings')render();
+ if(['settings','me'].includes(route().page))render();
 }
 
 /* ---------- scoring helpers ---------- */
@@ -759,7 +760,7 @@ const A={
  },
  export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
- themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(route().page==='settings')render()};
+ themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
   if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();
   const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)),root=document.documentElement;
   root.dataset.vt='theme';const t=document.startViewTransition(go);
@@ -769,12 +770,12 @@ const A={
  pinkey(el){pinPush(el.dataset.v)},pinback(){G.pin=G.pin.slice(0,-1);pinDots()},pinclear(){G.pin='';pinDots()},pingo(){pinTry()},
  async changepin(){
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
-  if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(route().page==='settings')render()}catch(err){notice(err.message,'bad')}},
+  if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(['settings','me'].includes(route().page))render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
  more(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}</div>`,{cls:'sm'})},
  /* tabs & filters */
- mtab:el=>{S.ui.matchTab=el.dataset.v;render()},settab:el=>{S.ui.setTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
+ mtab:el=>{S.ui.matchTab=el.dataset.v;render()},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;render()},cfilter:el=>{S.ui.cFilter=el.dataset.v;render()},
  /* admin: approve / revoke scorers (database enforces that only admins can do this) */
  async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});

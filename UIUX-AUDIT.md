@@ -38,3 +38,7 @@ Reviewed in headless Chromium (390 px phone, 1360 px desktop, dark + light) on t
 - Team tabs 4 → 3: Overview (now lists all matches) · Squad · Stats. A saved `teamTab` of `matches` falls back to Overview.
 
 **Luxe v2 (appended to `luxe.css`, presentation only)** — champagne-gold hairlines, frosted top bar and nav, gradient-edge cards with hover lift, glowing active tab pill, sheen on primary buttons, tabular numerals, staggered page entrance (respects reduced motion). SW cache bumped to `phccl2-v17-lux`.
+
+## Rev 2.7 — Settings inside My account, Luxe Ultra
+- **Settings now lives under My account** as a second tab (*Account · Settings*, with the pending-registrations count). `#/settings` redirects to it, so old links and the device-PIN studio still work. The account menu has one row: *My account* (PIN mode: *Settings*).
+- **Luxe Ultra (luxe.js + luxe.css)** — cursor spotlight on cards, subtle 3-D tilt on team/player cards and banners, button ripples, scroll-reveal for content below the fold, count-up stat numbers, scroll-progress hairline in the top bar, smooth light/dark cross-fade, drifting aurora (desktop), live pulse on LIVE badges and Go-live, springy sheets and toasts, glowing input focus, themed scrollbars. Live refreshes (`#view[data-stable]`) never replay animations. Everything is disabled under `prefers-reduced-motion`; mouse-only effects are skipped on touch. SW cache `phccl2-v18-ultra`.

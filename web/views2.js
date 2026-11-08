@@ -243,7 +243,7 @@ export function stats(){
 
 /* ---------- LIVE CENTRE (public, Supabase) ---------- */
 /* ---------- SETTINGS ---------- */
-export function settings(){
+export function settings({embedded=false}={}){
  const theme=localStorage.getItem('phccl-theme')||'auto',cfg=getCloud();
  const th=(v,l,ic)=>`<button class="opt${theme===v?' on':''}" data-act="theme" data-v="${v}">${icon(ic)} ${l}</button>`;
 
@@ -329,7 +329,7 @@ export function settings(){
 
  const panel=(k,html)=>`<div class="set-panel" data-panel="${k}"${k===cur?'':' hidden'}>${html}</div>`;
  const kpis=`<div class="set-kpis">${kpi(S.db.teams.length,'Teams')}${kpi(S.db.players.length,'Players')}${kpi(S.db.matches.length,'Matches')}</div>`;
- return `<div class="set-hero">${head('Settings',{eyebrow:'Preferences & data'})}${cloudBanner}${kpis}</div>`
+ return `<div class="set-hero">${embedded?'':head('Settings',{eyebrow:'Preferences & data'})}${cloudBanner}${kpis}</div>`
   +(avail.length>1?setTabs(avail,cur,{people:S.pendingRegs||0}):'')
   +panel('general',general)+(canPeople?panel('people',peopleHtml):'')+(canSystem?panel('system',systemHtml):'')
   +`<p class="mini c mt">local · rev 16 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
@@ -355,7 +355,10 @@ export function me(){
      ${manages?`<div class="row"><button class="btn sm" data-act="unlinkme">${icon('x')}Unlink me from this player</button></div>`:''}</section>`
   :choices.length?`<section class="card pad"><h3>Do you play too?</h3><p class="muted">Team Admins and owners are often players. Link your account to your squad slot to see your own stats here — you keep every role you already have.</p><div class="row"><button class="btn primary" data-act="linkme">${icon('users')}Link me to a player</button></div></section>`
   :hasRole('player')?`<section class="card pad"><h3>Linked player</h3><p class="muted">Your account has the Player role but is not linked to a squad player yet. Ask your Team Admin or a league admin to link it.</p></section>`:'';
- return head('My account',{eyebrow:'Profile & security'})+accountHero()+securityCard()
+ const canSet=!cloudReady()||isAdmin()||isSuperAdmin(),mt=canSet&&S.ui.meTab==='settings'?'settings':'account';
+ const mtabs=canSet?tabs([['account','Account'],['settings',`Settings${S.pendingRegs?' \u00b7 '+S.pendingRegs:''}`]],mt,'metab'):'';
+ if(mt==='settings')return head('My account',{eyebrow:'Profile, security & settings'})+mtabs+settings({embedded:true});
+ return head('My account',{eyebrow:'Profile & security'})+mtabs+accountHero()+securityCard()
  +`<section class="card pad"><h3>What your roles allow</h3><p class="muted">One account can hold several roles at once${both?' — here you are both a Team Admin and a Player':''}.</p>
   <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
  +(!isAdmin()&&hasRole('team_admin','scorer')&&cloudReady()&&loggedIn()?`<section class="card pad"><h3>Match assignments</h3><p class="muted">${hasRole('team_admin')?'See matches of your team(s), change who scores them, or hand your own match to another scorer.':'Hand a match you are scoring over to another scorer (phone dying, innings break).'}</p><button class="btn" data-act="listmatches">${icon('radio')}Open match assignments</button></section>`:'')
