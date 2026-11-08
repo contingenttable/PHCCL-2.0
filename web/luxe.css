@@ -255,3 +255,144 @@ label.act-tile.filebtn{text-transform:none;letter-spacing:normal}
  @keyframes setIn{from{opacity:0;transform:translateY(14px) scale(.985)}to{opacity:1;transform:none}}
 }
 @media(prefers-reduced-motion:reduce){.act-tile,.theme-tile,.set-tab,.act-chev{transition:none}}
+
+/* ══════════════════════════════════════════════════════════════════════
+   LUXE v2 — "champagne & lime" finish (rev 2.6)
+   Presentation only. Re-uses existing tokens so dark / light both follow.
+   Layer order: this block is last on purpose.
+   ══════════════════════════════════════════════════════════════════════ */
+:root{
+  --lx-ease:cubic-bezier(.22,.8,.24,1);
+  --lx-gold:#f2d48a;--lx-gold-2:#d9a84a;
+  --lx-edge:linear-gradient(160deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 38%,rgba(255,255,255,.02) 62%,rgba(242,212,138,.20));
+  --lx-card:linear-gradient(180deg,color-mix(in srgb,var(--surface-2) 92%,#fff 3%),var(--surface));
+  --lx-sh-1:0 1px 0 var(--card-hi) inset,0 10px 30px -18px var(--shadow);
+  --lx-sh-2:0 1px 0 var(--card-hi) inset,0 22px 50px -24px var(--shadow),0 2px 6px -2px rgba(0,0,0,.18);
+  --lx-glow:0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent),0 14px 38px -14px color-mix(in srgb,var(--acc) 55%,transparent);
+}
+:root[data-theme=light]{
+  --lx-gold:#c28a22;--lx-gold-2:#9a6a12;
+  --lx-edge:linear-gradient(160deg,rgba(255,255,255,.95),rgba(255,255,255,.5) 40%,rgba(40,70,110,.06) 70%,rgba(194,138,34,.28));
+}
+
+/* Global polish */
+::selection{background:color-mix(in srgb,var(--acc) 38%,transparent);color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:3px;border-radius:10px}
+html{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--muted) 45%,transparent) transparent}
+body{-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;font-feature-settings:"tnum" 1,"cv11" 1}
+h1,h2,h3{text-wrap:balance}
+.tv,.big,.tile b,.stat-strip strong,td,th,.chip{font-variant-numeric:tabular-nums}
+
+/* Top bar — frosted glass with a gold hairline */
+.top,.vtop{backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5);
+  background:color-mix(in srgb,var(--bg) 70%,transparent)}
+.top::after,.vtop::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--lx-gold) 55%,transparent) 50%,transparent);opacity:.55}
+.top,.vtop{position:sticky}
+.brand .logo{filter:drop-shadow(0 4px 10px color-mix(in srgb,var(--acc) 45%,transparent))}
+.brand b{letter-spacing:-.035em}
+.brand small{letter-spacing:.14em;text-transform:uppercase;font-size:9.5px;font-weight:700;color:var(--lx-gold)}
+.icon-btn,.acct-btn{border-radius:14px;transition:transform .25s var(--lx-ease),box-shadow .25s var(--lx-ease),background .25s}
+.icon-btn:hover,.acct-btn:hover{transform:translateY(-1px);box-shadow:var(--lx-sh-1)}
+.icon-btn:active,.acct-btn:active{transform:scale(.94)}
+.acct-btn .acct-av{box-shadow:0 0 0 2px var(--bg),0 0 0 3.5px color-mix(in srgb,var(--lx-gold) 70%,transparent)}
+
+/* Cards — layered surface + gradient hairline border */
+.card{background:var(--lx-card);box-shadow:var(--lx-sh-1);position:relative;border-color:transparent;border-radius:20px}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;
+  background:var(--lx-edge);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;opacity:.9}
+a.card,.tcard,.perf,.pcard{transition:transform .35s var(--lx-ease),box-shadow .35s var(--lx-ease)}
+a.card:hover,.tcard:hover,.perf:hover,.pcard:hover{transform:translateY(-3px);box-shadow:var(--lx-sh-2)}
+a.card:active,.tcard:active,.perf:active{transform:translateY(-1px) scale(.995)}
+
+/* Buttons */
+.btn{border-radius:14px;font-weight:700;letter-spacing:.005em;transition:transform .2s var(--lx-ease),box-shadow .25s var(--lx-ease),filter .2s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn.primary{position:relative;overflow:hidden;box-shadow:var(--lx-glow)}
+.btn.primary::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.45) 50%,transparent 70%);
+  transform:translateX(-120%);transition:transform .8s var(--lx-ease)}
+.btn.primary:hover::after{transform:translateX(120%)}
+.btn.icon-only{padding-inline:0;width:40px;min-width:40px;justify-content:center}
+.btn.sm.icon-only{width:36px;min-width:36px}
+.btn.danger{color:var(--danger)}
+
+/* Segmented tabs — tray + glowing active pill */
+.seg{padding:4px;gap:2px;border-radius:16px;background:color-mix(in srgb,var(--tray) 80%,transparent);
+  box-shadow:inset 0 2px 6px var(--tray-lo),0 1px 0 var(--card-hi)}
+.seg button{border-radius:12px;font-weight:700;letter-spacing:.01em;color:var(--muted);
+  transition:color .2s,background .25s var(--lx-ease),box-shadow .25s var(--lx-ease),transform .2s}
+.seg button:hover{color:var(--text)}
+.seg button.on,.seg button[aria-selected=true]{color:var(--acc-ink);
+  background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));
+  box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 8px 20px -8px color-mix(in srgb,var(--acc) 70%,transparent)}
+.seg button:active{transform:scale(.96)}
+
+/* Team banner — aurora + framed actions */
+.banner-p{border-radius:26px;box-shadow:var(--lx-sh-2)}
+.banner-p .bp-bg{opacity:.95}
+.banner-p::after{content:"";position:absolute;left:0;right:0;top:0;height:2px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--lx-gold),var(--acc),transparent);opacity:.8}
+.bp-t .eyebrow{color:var(--lx-gold);letter-spacing:.18em;font-weight:800}
+.bp-t h1{letter-spacing:-.04em}
+.bp-actions{position:relative;display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+  padding:12px clamp(18px,3vw,30px) 16px;border-top:1px solid var(--line);
+  background:linear-gradient(180deg,transparent,color-mix(in srgb,var(--tray) 35%,transparent))}
+.bp-actions .danger{margin-left:auto}
+
+/* Stat strip & tiles */
+.stat-strip{border-radius:20px;overflow:hidden;box-shadow:var(--lx-sh-1)}
+.stat-strip>*{position:relative}
+.stat-strip>*+*::before{content:"";position:absolute;left:0;top:18%;bottom:18%;width:1px;background:var(--line)}
+
+/* Chips */
+.chip{border-radius:999px;font-weight:700;letter-spacing:.01em;backdrop-filter:blur(6px)}
+.chip.ok,.chip.done{box-shadow:0 0 0 1px color-mix(in srgb,var(--ok) 30%,transparent) inset}
+
+/* Section headings get a small lime tick */
+.sect h2{display:flex;align-items:center;gap:10px}
+.sect h2::before{content:"";width:4px;height:18px;border-radius:4px;background:linear-gradient(180deg,var(--acc-top),var(--acc-bot))}
+
+/* Bottom / side navigation */
+.nav{backdrop-filter:blur(22px) saturate(1.5);-webkit-backdrop-filter:blur(22px) saturate(1.5)}
+.ni{transition:color .2s,background .25s var(--lx-ease),transform .25s var(--lx-ease)}
+.ni:active{transform:scale(.93)}
+.ni.on{position:relative}
+.ni.on::before{content:"";position:absolute;left:50%;top:-1px;width:22px;height:3px;border-radius:0 0 4px 4px;
+  transform:translateX(-50%);background:linear-gradient(90deg,var(--acc-top),var(--acc-bot));
+  box-shadow:0 4px 14px color-mix(in srgb,var(--acc) 80%,transparent)}
+@media(min-width:700px){.ni.on::before{left:0;top:50%;width:3px;height:26px;border-radius:0 4px 4px 0;transform:translateY(-50%)}}
+
+/* Sheets (account menu, forms) */
+.sheet-bg{backdrop-filter:blur(10px) saturate(1.2)}
+.sheet{border-radius:28px 28px 0 0;background:var(--lx-card);box-shadow:0 -30px 90px -24px var(--shadow),0 1px 0 var(--card-hi) inset}
+.sheet .grab{width:44px;height:5px;border-radius:5px;background:color-mix(in srgb,var(--muted) 45%,transparent)}
+.pick{border-radius:16px;transition:background .2s,transform .2s var(--lx-ease)}
+.pick:hover{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.pick:active{transform:scale(.99)}
+.acct-id{padding-bottom:14px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+
+/* Tables */
+.tscroll table{border-collapse:separate;border-spacing:0}
+th{letter-spacing:.08em;text-transform:uppercase;font-size:10.5px;color:var(--lx-gold)}
+tbody tr{transition:background .2s}
+tbody tr:hover{background:color-mix(in srgb,var(--acc) 6%,transparent)}
+
+/* Page entrance — gentle staggered rise */
+@media(prefers-reduced-motion:no-preference){
+  #view>*{animation:lxRise .6s var(--lx-ease) both}
+  #view>*:nth-child(2){animation-delay:.04s}#view>*:nth-child(3){animation-delay:.08s}
+  #view>*:nth-child(4){animation-delay:.12s}#view>*:nth-child(n+5){animation-delay:.16s}
+  @keyframes lxRise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+}
+@media(prefers-reduced-motion:reduce){
+  .card,.btn,.seg button,.ni,.icon-btn,.pick,.btn.primary::after{transition:none!important}
+}
+@media(max-width:699px){.bp-actions .btn{flex:1 1 auto}.bp-actions .btn.icon-only{flex:0 0 36px}}
+
+/* v2 fixes: programmatic focus on <main> must not draw a ring; viewer shortcut stays visible on phones */
+#view:focus,#view:focus-visible{outline:none}
+.top [data-act=toviewer]{display:inline-flex!important}
+@media(max-width:480px){.top .brand .bt{display:none}.top-r{gap:6px}.top .icon-btn{width:40px;height:40px}}

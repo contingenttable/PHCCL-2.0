@@ -28,3 +28,13 @@ Reviewed in headless Chromium (390 px phone, 1360 px desktop, dark + light) on t
 - Default PIN `7258` is in the source and README; change it on first use.
 - Ten stylesheets (~4,000 lines) layer overrides on each other; consolidating them into one token file is the next big maintainability win.
 - Scorer Stats and Viewer Stats are separate implementations of near-identical screens.
+
+## Rev 2.6 — fewer repeats, luxe finish
+**Removed duplicates (each action now lives in exactly one place)**
+- Settings: only in the account menu (removed from the side/bottom nav and the *More* sheet). *More* on phones is now just Teams and Cups.
+- My account: only in the account menu (removed from *More*).
+- Public viewer: one eye icon in the top bar (removed from the account menu; shown on phones too).
+- Team page: *Edit team* / *Add player* / *Delete team* live only in the banner action bar. The Squad tab keeps only squad-specific *Release desk*. The *Manage* card is gone.
+- Team tabs 4 → 3: Overview (now lists all matches) · Squad · Stats. A saved `teamTab` of `matches` falls back to Overview.
+
+**Luxe v2 (appended to `luxe.css`, presentation only)** — champagne-gold hairlines, frosted top bar and nav, gradient-edge cards with hover lift, glowing active tab pill, sheen on primary buttons, tabular numerals, staggered page entrance (respects reduced motion). SW cache bumped to `phccl2-v17-lux`.

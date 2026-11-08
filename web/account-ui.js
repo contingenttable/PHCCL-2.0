@@ -70,7 +70,6 @@ export function accountMenuHtml({canSettings=false}={}){
    ${pin?'':row('#/me','user','My account','Roles, linked player, security')}
    ${pin?act('changepin','lock','Change PIN','Locks the studio on this device'):(ALLOW_SELF_PASSWORD?act('changemypw','key','Change password',mustChangePassword()?'You are on a temporary password':'Keep your account safe'):'')}
    ${canSettings?row('#/settings','settings','Settings','League, users and data'):''}
-   ${row('#/v/live','eye','Open viewer','The public live scores')}
    ${act('signout','logout',pin?'Lock studio':'Sign out','','danger-row')}
   </div>`;
 }
