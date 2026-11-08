@@ -6,7 +6,7 @@ import {isScorerRole,cloudReady,loggedIn} from './cloud.js';
 
 export function assignedCard(){
  if(!cloudReady()||!loggedIn()||!isScorerRole())return '';
- const a=S.assigned,queueBtn=`<button class="btn" data-act="queue">${icon('radio')}Needs a scorer</button>`;
+ const a=S.assigned,queueBtn=`<button class="btn" data-act="queue">${icon('radio')}Find a match to score</button>`;
  if(!a)return `<section class="card assigned-card"><h3>${icon('check')} Matches assigned to you</h3>${skeletonCards(1)}</section>`;
  const rows=a.rows||[];
  if(!rows.length)return `<section class="card assigned-card"><h3>${icon('check')} Matches assigned to you</h3>${emptyState('assigned',queueBtn)}</section>`;

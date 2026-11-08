@@ -13,15 +13,17 @@ globalThis.fetch=async(url,o={})=>{const p=new URL(url).pathname,body=o.body?JSO
 const C=await import('../cloud.js');
 const signIn=async r=>{roles=r;wrongPw=false;fail={};await C.login('vikash','OldPass123');calls=[]};
 
-test('self-service password change is OFF by default (only Super Admin)',()=>assert.equal(C.ALLOW_SELF_PASSWORD,false));
+test('self-service password change is ON by default (every signed-in role)',()=>assert.equal(C.ALLOW_SELF_PASSWORD,true));
 test('Super Admin changes own password: verifies current, then PUTs the new one',async()=>{await signIn(['super_admin']);
  await C.changeMyPassword('OldPass123','NewPass456');
  assert.equal(calls[0].p,'/auth/v1/token');assert.equal(calls[0].body.password,'OldPass123');
- const put=calls.find(c=>c.method==='PUT');assert.equal(put.p,'/auth/v1/user');assert.deepEqual(put.body,{password:'NewPass456'});assert.match(put.auth,/^Bearer tok/)});
+ const put=calls.find(c=>c.method==='PUT');assert.equal(put.p,'/auth/v1/user');assert.deepEqual(put.body,{password:'NewPass456',data:{must_change_password:false}});assert.match(put.auth,/^Bearer tok/)});
 test('wrong current password is rejected before anything is changed',async()=>{await signIn(['super_admin']);wrongPw=true;
  await assert.rejects(()=>C.changeMyPassword('nope','NewPass456'),/Current password is wrong/);assert.ok(!calls.some(c=>c.method==='PUT'))});
-test('Admin / Scorer / Player cannot change a password from the app',async()=>{for(const r of[['admin'],['team_admin'],['scorer'],['player']]){await signIn(r);
- await assert.rejects(()=>C.changeMyPassword('OldPass123','NewPass456'),/Only a Super Admin/);assert.ok(!calls.some(c=>c.method==='PUT'))}});
+test('EVERY role (admin, team admin, scorer, player, none) can change their own password — current one is verified first',async()=>{for(const r of[['admin'],['team_admin'],['scorer'],['player'],[]]){await signIn(r);
+ await C.changeMyPassword('OldPass123','NewPass456');
+ assert.equal(calls[0].p,'/auth/v1/token');assert.equal(calls[0].body.password,'OldPass123');
+ assert.equal(calls.filter(c=>c.method==='PUT').length,1)}});
 test('password rules: min 8, max 72 bytes, must differ',async()=>{await signIn(['super_admin']);
  await assert.rejects(()=>C.changeMyPassword('OldPass123','short'),/at least 8/);
  await assert.rejects(()=>C.changeMyPassword('OldPass123','a'.repeat(73)),/at most 72/);

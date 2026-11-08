@@ -1,5 +1,6 @@
 // local public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
 import {buildSnapshot} from './snapshot.js';
+import {passwordIssue,canEmailReset,NO_MAILBOX_MSG} from './account.js';
 
 /* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/001_complete.sql (section 5).
    Passwords are NEVER stored in this code — change them in the Supabase dashboard (Authentication → Users). */
@@ -25,6 +26,8 @@ export function restoreSession(){for(const r of[false,true]){try{const v=JSON.pa
 export const loggedIn=()=>!!S_.token;
 export const loginUser=()=>shortName(S_.user);
 export const myRoleCached=()=>S_.role||'';
+/* true when an admin created / reset this account with a temporary password (migration 014) and the person has not chosen their own yet. */
+export const mustChangePassword=()=>!!S_.mustChange;
 /* An account can hold SEVERAL roles at once (player + scorer + admin + super_admin …). */
 export const myRoles=()=>Array.isArray(S_.roles)&&S_.roles.length?S_.roles:(S_.role&&S_.role!=='none'?[S_.role]:[]);
 export const hasRole=(...r)=>myRoles().some(x=>r.includes(x));
@@ -38,7 +41,7 @@ export const myEmail=()=>S_.user||'';
 /** Check if email belongs to current user (case-insensitive) */
 export const isMyEmail=email=>String(email||'').toLowerCase().trim()===String(S_.user||'').toLowerCase().trim();
 const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||email)?{role:S_.role,roles:S_.roles}:{role:'',roles:[]};
-S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,...keep};persistSession();return S_.user};
+S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,mustChange:!!r.user?.user_metadata?.must_change_password,...keep};persistSession();return S_.user};
 
 async function raw(path,{method='GET',body,bearer,headers={}}={}){
  const {url,key}=getCloud();if(!url||!key)throw Error('Save the Supabase URL and publishable key first');
@@ -278,20 +281,39 @@ export const listAllUsers=()=>
 /* ═══════════════ SUPER ADMIN PORTAL (rev 11) — passwords + user management ═══════════════
    Everything here is enforced by supabase/migrations/005_superadmin_users.sql (super admin only);
    these wrappers just call it. Passwords are sent over HTTPS to Supabase and hashed there. */
-/* false = only a Super Admin can change a password (what the league asked for).
-   Set true to let EVERY signed-in account change its own password from "My account". */
-export const ALLOW_SELF_PASSWORD=false;
-const pwOk=p=>{p=String(p||'');if(p.length<8)throw Error('Password must be at least 8 characters');if(new TextEncoder().encode(p).length>72)throw Error('Password must be at most 72 bytes');return p};
+/* true (default since rev 2.6) = EVERY signed-in account can change its own password from "My account" or the account menu.
+   Set false to go back to "only a Super Admin changes passwords" (kill-switch; the UI then hides the self-service forms). */
+export const ALLOW_SELF_PASSWORD=true;
+const pwOk=p=>{p=String(p||'');const why=passwordIssue(p);if(why)throw Error(why.startsWith('Use at least')?'Password must be at least 8 characters':why.startsWith('Use at most')?'Password must be at most 72 bytes':why);return p};
 
 /* Change MY OWN password: re-checks the current one first, then updates it through Supabase Auth. */
-export async function changeMyPassword(current,next){
+export async function changeMyPassword(current,next,{recovery=false}={}){
  if(!S_.token)throw Error('Sign in first');
- if(!(ALLOW_SELF_PASSWORD||isSuperAdmin()))throw Error('Only a Super Admin can change passwords — ask your Super Admin to reset yours');
- pwOk(next);if(next===current)throw Error('The new password must be different from the current one');
+ if(!(ALLOW_SELF_PASSWORD||isSuperAdmin()))throw Error('Password changes are turned off — ask your Super Admin to reset yours');
+ pwOk(next);
  const email=S_.user;
- let r;try{r=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password:String(current||'')}})}catch{throw Error('Current password is wrong')}
- adopt(r,email,S_.remember);
- await api('/auth/v1/user',{method:'PUT',authenticated:true,body:{password:next}});
+ if(!recovery){ // normal change: the current password is re-checked first (a stolen, unlocked phone cannot silently lock the owner out)
+  if(next===current)throw Error('The new password must be different from the current one');
+  let r;try{r=await raw('/auth/v1/token?grant_type=password',{method:'POST',body:{email,password:String(current||'')}})}catch{throw Error('Current password is wrong')}
+  adopt(r,email,S_.remember);
+ }
+ // the flag clears the "temporary password" nudge; it is a convenience marker, not a security control (the user can edit their own metadata)
+ await api('/auth/v1/user',{method:'PUT',authenticated:true,body:{password:next,data:{must_change_password:false}}});
+ S_.mustChange=false;persistSession();
+}
+/* Forgot password. Real mailboxes get a one-time code (needs {{ .Token }} in Supabase → Auth → Email templates → Reset Password).
+   Username accounts (…@phccl.example) have no mailbox, so they are told to ask a Super Admin instead of silently waiting for mail. */
+export async function requestPasswordReset(who){
+ const v=String(who||'').trim(),chk=canEmailReset(v,userDomain());
+ if(!chk.ok)throw Error(chk.reason==='username'?NO_MAILBOX_MSG:chk.reason);
+ await raw('/auth/v1/recover',{method:'POST',body:{email:chk.email}});
+ return chk.email;
+}
+/* Exchange the e-mailed recovery code for a short session; the caller must then ask for a new password (changeMyPassword(..,{recovery:true})). */
+export async function verifyRecovery(email,token,remember=false){
+ const e=String(email||'').trim().toLowerCase();
+ const u=adopt(await raw('/auth/v1/verify',{method:'POST',body:{type:'recovery',email:e,token:String(token||'').trim()}}),e,remember);
+ await loadRole();return u;
 }
 /* Super admin: set/reset anybody's password (signs that user out everywhere). */
 export const adminSetPassword=async(who,password)=>api('/rest/v1/rpc/phccl_admin_set_password',{method:'POST',authenticated:true,body:{p_email:toEmail(who),p_password:pwOk(password)}});

@@ -32,7 +32,9 @@ import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl} from './qm-toss.js
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
-import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD} from './cloud.js';
+import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
+import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
+import {initialsOf} from './account.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
 const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
 const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/008_owner_player_roles.sql in the Supabase SQL Editor first'):err;
@@ -120,7 +122,7 @@ function transition(fn,r){
  root.dataset.vt=kind;
  const ORD=['v/live','v/recent','v/stats','scorer/home','scorer/score','scorer/matches','scorer/teams','scorer/tournaments','scorer/stats','scorer/settings'],ix=k=>ORD.indexOf(k.split('/').slice(0,2).join('/').replace(/^viewer/,'v')),a0=ix(from.replace(/^viewer\//,'v/')),a1=ix(key.replace(/^viewer\//,'v/'));
  root.dataset.dir=(a0>-1&&a1>-1&&a1<a0)?'back':'fwd';
- const t=document.startViewTransition(()=>{fn()});
+ const t=document.startViewTransition(()=>{fn()});t.ready.catch(()=>{});t.updateCallbackDone?.catch(()=>{});
  if(kind==='morph')t.ready.then(()=>{const{x,y}=origin,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
   root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${rad}px at ${x}px ${y}px)`]},{duration:760,easing:'cubic-bezier(.7,0,.2,1)',pseudoElement:'::view-transition-new(root)'})}).catch(()=>{});
  t.finished.catch(()=>{}).finally(()=>{delete root.dataset.vt;delete root.dataset.dir;document.querySelectorAll('[data-vt]').forEach(el=>{el.style.viewTransitionName=''})});
@@ -183,7 +185,14 @@ export function render(){
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  }
- updateGoLive();presenceRoute(r.mode);
+ updateGoLive();presenceRoute(r.mode);paintAccount(r);
+}
+let nudged=false;
+/* Account button initials, the viewer's Sign-in/Studio link, and a one-time nudge when an admin gave this account a temporary password. */
+function paintAccount(r){
+ const av=document.getElementById('acctAv');if(av)av.textContent=initialsOf(cloudReady()?(loginUser()||'?'):'Device');
+ const vs=document.getElementById('vStudio');if(vs){const on=isSignedIn();vs.href=on?'#/home':'#/login';vs.setAttribute('aria-label',on?'Open studio':'Sign in');const sp=vs.querySelector('span');if(sp)sp.textContent=on?'Studio':'Sign in'}
+ if(cloudReady()&&loggedIn()&&mustChangePassword()&&r.mode==='scorer'&&!nudged&&!document.querySelector('#sheetRoot .sheet-wrap')){nudged=true;setTimeout(()=>{if(mustChangePassword())openPasswordSheet({forced:true}).then(ok=>{if(ok){notice('Password updated','ok');if(route().page==='me')render()}})},450)}
 }
 const badge=()=>{const n=VW.liveCount(),b=$('#liveBadge');if(b){b.hidden=!n;b.textContent=n||''}};
 const save=()=>{if(!persist())notice('Storage full — export a backup now','bad');render()};
@@ -762,8 +771,8 @@ const A={
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
   if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(route().page==='settings')render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
- more(){const items=[['me','users','My account & roles'],['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[]),['v/live','eye','Viewer mode'],...(canAccessPage('settings')?[['settings','sliders','Settings']]:[])];
-  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}<button type="button" class="pick" data-act="signout" data-close>${icon('logout')}<span><b>Sign out</b></span></button></div>`,{cls:'sm'})},
+ more(){const items=[['me','user','My account & security'],['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[]),...(canAccessPage('settings')?[['settings','sliders','Settings']]:[])];
+  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}</div>`,{cls:'sm'})},
  /* tabs & filters */
  mtab:el=>{S.ui.matchTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;render()},cfilter:el=>{S.ui.cFilter=el.dataset.v;render()},
@@ -950,15 +959,12 @@ const A={
   try{await adminDeleteUser(el.dataset.e);notice('User deleted','ok');await A.listallusers()}catch(err){notice(need005(err).message,'bad')}},
  async changemypw(){
   if(!(ALLOW_SELF_PASSWORD||isSuperAdmin()))return deny('change passwords');
-  const v=await formSheet('Change my password',[
-   {name:'cur',label:'Current password',type:'password',required:true,maxlength:72,autocomplete:'current-password'},
-   {name:'n1',label:'New password (8–72 characters)',type:'password',required:true,maxlength:72,autocomplete:'new-password'},
-   {name:'n2',label:'Repeat new password',type:'password',required:true,maxlength:72,autocomplete:'new-password'}],
-   {submit:'Change password',note:'Your current password is checked first.'});
-  if(!v)return;if(v.n1!==v.n2)return notice('The two new passwords do not match','bad');
-  try{await changeMyPassword(v.cur,v.n1);notice('Password changed','ok');FX.burst()}catch(err){notice(err.message,'bad')}},
+  if(!cloudReady()||!loggedIn())return notice('Sign in first','bad');
+  const ok=await openPasswordSheet({forced:mustChangePassword()});
+  if(ok){notice('Password changed — you stay signed in on this device','ok');FX.burst();if(route().page==='me')render()}},
  /* viewer / gate / broadcast */
- gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else G.tab=v;render()},
+ gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else{G.tab=v;if(v==='forgot'){G.resetTo='';G.noMail=''}}render()},
+ acctmenu(){openSheet('Account',accountMenuHtml({canSettings:canAccessPage('settings')}),{cls:'sm acct'})},
  vinn(el){S.pub.inn=+el.dataset.v;render()},
  vtab(el){S.pub.tab=el.dataset.v;render()},
  toviewer(){location.hash='#/v/live'},
@@ -1078,10 +1084,10 @@ document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.u
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const d=Object.fromEntries(new FormData(f)),kind=f.dataset.form;
  try{
   if(kind==='cloud'){putCloud({url:d.url,key:d.key});S.pub.rows=null;notice('Cloud connection saved','ok');render();hydrateLeague({announce:true})}
-  else if(['signin','sendcode','verify','pin','setpin'].includes(kind)){
+  else if(['signin','sendcode','verify','pin','setpin','resetsend','resetverify'].includes(kind)){
    const btn=e.submitter;if(btn){const r=btn.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};btn.disabled=true}
    try{const label=await gateSubmit(kind,d);
-    if(!label){notice('Code sent — check your email','ok');render();return}
+    if(!label){notice(kind==='resetsend'&&G.noMail?'Ask your Super Admin to reset this account':'Code sent — check your email',kind==='resetsend'&&G.noMail?'':'ok');render();return}
     // Load role then route based on it
     const role=await syncRoles();
     const roleLabels={super_admin:'Super Admin',admin:'Admin',team_admin:'Team Admin',scorer:'Scorer',player:'Player'};
@@ -1111,6 +1117,6 @@ async function pinTry(){
 document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-FX.init();TOUCH.init();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+FX.init();TOUCH.init();wireAccountUi();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

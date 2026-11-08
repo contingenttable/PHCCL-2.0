@@ -63,7 +63,7 @@ const SET={require_scorer_assignment:true,scorers_may_self_assign:true,lock_comp
 test('Super Admin sees match rules, health check, audit log and the rule chips',async()=>{
  const h=await page(['super_admin'],SET);
  for(const a of ['matchrules','healthcheck','auditlog','listmatches','listallusers'])assert.ok(h.includes(`data-act="${a}"`),a);
- assert.match(h,/One assigned scorer per match/);assert.match(h,/Device lock 90 s/);assert.match(h,/010_match_assignments\.sql/);
+ assert.match(h,/One assigned scorer per match/);assert.match(h,/Device lock 90 s/);assert.match(h,/014_password_nudge\.sql/);
 });
 test('rules switched off are shown as a warning chip',async()=>{
  const h=await page(['super_admin'],{...SET,require_scorer_assignment:false});assert.match(h,/Assignment NOT required/);
@@ -78,4 +78,4 @@ test('connected app: no PIN card; only the Super Admin can re-point the Supabase
  assert.ok(!sa.includes('data-act="changepin"')&&!ad.includes('data-act="changepin"'));
  assert.ok(sa.includes('data-form="cloud"'));assert.ok(!ad.includes('data-form="cloud"'));assert.match(ad,/managed by the Super Admin/);
 });
-test('no stale migration list on the page',async()=>{const h=await page(['super_admin'],SET);assert.ok(!/006_security_hardening\.sql<\/code> in order/.test(h));assert.match(h,/rev 15/)});
+test('no stale migration list on the page',async()=>{const h=await page(['super_admin'],SET);assert.ok(!/006_security_hardening\.sql<\/code> in order/.test(h));assert.match(h,/rev 16/)});

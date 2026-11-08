@@ -30,10 +30,20 @@ Team Admins now have visible **Edit team** and **Add player** actions on their t
 
 ```bash
 cd web
-python -m http.server 8080      # no install needed → http://localhost:8080
-# or: npm install && npm run dev   (Vite)   ·   npm run build → dist/
+npm install
+npm run dev        # Vite dev server  → http://localhost:5173
+npm run build      # production build → dist/   (serve dist/ with any static server)
 ```
+> **Note (rev 16):** a plain `python -m http.server` on `web/` no longer works — the app imports `qrcode-generator` as a bare module, which only Vite can resolve (you would see “Loading…” forever). Always run through Vite, or serve the built `dist/`.
 Open **Settings → Load demo league** (or Home → Load demo league) to explore every screen with 4 teams, 7 matches and 32 players.
+
+## What's new in revision 16 — passwords for everyone, one account menu
+
+* **Every signed-in role can change its own password** (Admin, Team Admin, Scorer, Player — not only Super Admin): account button (top-right, all screen sizes) → **Change password**, or **My account → Security**. The current password is re-checked first; strength meter, show/hide, live “passwords match” hint; you stay signed in. Kill-switch: `ALLOW_SELF_PASSWORD` in `cloud.js`.
+* **Forgot password** on the sign-in page. Real e-mail accounts get a one-time code (set the code + new password on the same screen). **Username accounts (`…@phccl.example`) have no mailbox**, so they are told to ask a Super Admin (Settings → Manage users → Set password). For e-mail codes, Supabase → Authentication → Email Templates → *Reset Password* must contain `{{ .Token }}` (the default template only has a link).
+* **Temporary-password nudge** (`014_password_nudge.sql`, optional): accounts a Super Admin creates or resets are flagged and the person is asked to choose their own password at next sign-in. It is a prompt, not a lock — see the comment at the top of the migration. The migration was not run against a live Postgres when it was written: try it on a staging project first.
+* **One account menu on tablet and desktop too.** “My account” used to be reachable only from the phone’s *More* sheet; it now lives behind the account button everywhere. The header no longer carries separate Sign-out / Viewer icons; Settings lost its duplicate *Scorer account* card, *Go live* button and *Change my password* button.
+* Fixed: three missing icons (`link`, `settings`, `mail`), an unhandled “Transition was skipped” rejection, duplicated *Quick match* on Matches, stale migration list in Settings. Tests: 179 (was 171).
 
 ## What's new in revision 8 — admin login, Vercel-ready, effects
 
@@ -43,7 +53,7 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 * **Effects (`fx.js` + end of `premium.css`):** touch ripples, route progress line, rotating aurora border + 3D tilt on the sign-in card, magnetic primary buttons, tennis-ball confetti (sign-in, six, match result), springy sheets, live-chip heartbeat, richer page / shared-card / studio-morph transitions. All disabled under `prefers-reduced-motion`.
 
 ### Deploy to Vercel
-1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then `008_owner_player_roles.sql`, `009_player_portal_link_safety.sql`, `010_match_assignments.sql`, `011_qwick_match.sql` and `012_email_mobile_privacy.sql` (in that order). Run `supabase/diagnostics.sql` and review any FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up" and turn **on** "Confirm email".
+1. Supabase → SQL Editor: run `001_complete.sql`, then `002_roles_teams_fix.sql`, `003_hardening.sql`, `004_player_email_link.sql`, `005_superadmin_users.sql`, `006_security_hardening.sql`, optionally `007_lock_legacy_tables.sql`, then `008_owner_player_roles.sql`, `009_player_portal_link_safety.sql`, `010_match_assignments.sql`, `011_qwick_match.sql`, `012_email_mobile_privacy.sql`, `013_presence.sql` and (optional) `014_password_nudge.sql` (in that order). Run `supabase/diagnostics.sql` and review any FAIL. Auth → Providers → Email: turn **off** "Allow new users to sign up" and turn **on** "Confirm email".
 2. Push this folder to GitHub.
 3. Vercel → Add New Project → import → **Root Directory = `web`**.
 4. Environment Variables: `SUPABASE_URL` = `https://PROJECT.supabase.co`, `SUPABASE_ANON_KEY` = publishable / anon key (never service_role). Optional `PHCCL_USER_DOMAIN` (default `phccl.example`, must match the SQL).

@@ -110,3 +110,65 @@ a.tcard.card,.tcard{display:grid;grid-template-columns:1fr auto;grid-template-ar
 /* ── 11 · Focus & press polish ── */
 :focus-visible{outline:2px solid var(--acc-text);outline-offset:3px}
 @media(prefers-reduced-motion:reduce){.brow,.tcard,.setup-guide summary:after{transition:none}.seg,.vseg{scroll-behavior:auto}}
+
+
+/* ═══════════════ rev 2.6 · Account & security ═══════════════
+   Account button + menu, My account hero, Security card, password fields (show/hide + strength), sign-in extras. */
+
+/* ── avatar ── */
+.acct-av{--s:44px;width:var(--s);height:var(--s);border-radius:50%;flex:none;display:inline-grid;place-items:center;font:800 calc(var(--s)*.36)/1 Manrope,sans-serif;letter-spacing:.02em;
+ color:var(--acc-ink);background:radial-gradient(120% 120% at 30% 20%,var(--acc-top),var(--acc) 55%,var(--acc-bot));
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 4px rgba(0,0,0,.18),0 0 0 2px color-mix(in srgb,var(--acc) 28%,transparent)}
+.acct-av.sm{--s:34px}.acct-av.lg{--s:72px}
+.acct-btn{width:42px;height:42px;display:grid;place-items:center;border-radius:50%;border:1px solid var(--btn-edge);padding:0;cursor:pointer;
+ background:linear-gradient(180deg,var(--btn-top),var(--btn-bot));box-shadow:inset 0 1px 0 var(--hi),0 3px 0 var(--btn-edge),0 8px 16px -8px var(--shadow);transition:transform .15s,box-shadow .15s}
+.acct-btn:hover{transform:translateY(-1px)}.acct-btn:active{transform:translateY(2px);box-shadow:inset 0 1px 0 var(--hi),0 1px 0 var(--btn-edge)}
+.acct-btn:focus-visible,.pw-eye:focus-visible,.pw-forgot:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+/* ── account menu (sheet) ── */
+.acct-id{display:flex;align-items:center;gap:14px;padding:4px 2px 16px;margin-bottom:12px;border-bottom:1px solid var(--lx-hair,var(--line))}
+.acct-id .acct-av{--s:52px}.acct-who{min-width:0;display:grid;gap:6px}.acct-who b{font:800 17px Manrope,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-who .chips{margin:0;gap:6px}
+.acct-list .pick small{color:var(--muted);font-size:12px;font-weight:500;margin-top:1px}
+.acct-list .pick.danger-row{color:var(--danger)}.acct-list .pick.danger-row .ic{color:var(--danger)}
+.acct-list .pick .ic{width:20px;height:20px;flex:none}
+
+/* ── My account hero + security ── */
+.card.pad.acct-hero{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:18px;position:relative;overflow:hidden}
+.acct-hero:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 140% at 0 0,var(--acc-soft),transparent 70%)}
+.acct-hero>*{position:relative}.acct-hero-t h2{margin:0 0 8px;font:800 clamp(20px,3.4vw,28px)/1.1 Manrope,sans-serif;overflow-wrap:anywhere}
+.acct-hero-t .chips{margin:0}
+@media(max-width:560px){.card.pad.acct-hero{grid-template-columns:auto 1fr}.acct-hero-a{grid-column:1/-1}.acct-hero-a .btn{width:100%}}
+.sec-card h3{display:flex;align-items:center;gap:8px}.sec-card h3 .ic{width:20px;height:20px;color:var(--acc-text)}
+.sec-card.sec-warn{border-color:color-mix(in srgb,var(--warn) 55%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--warn) 25%,transparent),0 14px 40px -24px var(--warn)}
+.sec-alert{display:flex;gap:10px;align-items:flex-start;margin:0 0 12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--text);font-size:14px}
+.sec-alert .ic{width:18px;height:18px;flex:none;color:var(--warn);margin-top:1px}
+
+/* ── password field: show/hide, strength meter ── */
+.pw-field{display:block;margin:0 0 12px}.pw-field>label,.pw-label-row label{display:block}
+.pw-label-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.pw-forgot{background:none;border:0;padding:6px 2px;margin:-6px -2px;font:700 12.5px 'DM Sans',sans-serif;color:var(--acc-text);cursor:pointer;border-radius:8px;min-height:32px}
+.pw-forgot:hover{text-decoration:underline}
+.pw-wrap{position:relative}.pw-wrap input{padding-right:52px}
+.pw-eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:42px;height:42px;display:grid;place-items:center;background:none;border:0;border-radius:12px;color:var(--muted);cursor:pointer}
+.pw-eye:hover{color:var(--text);background:var(--lx-hair,var(--line))}.pw-eye .ic{width:20px;height:20px}
+.pw-meter{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:9px 0 0}
+.pw-meter i{height:5px;border-radius:99px;background:var(--lx-hair,var(--line));transition:background .25s,transform .25s}
+.pw-meter[data-score="1"] i:nth-child(-n+1){background:var(--danger)}
+.pw-meter[data-score="2"] i:nth-child(-n+2){background:var(--warn)}
+.pw-meter[data-score="3"] i:nth-child(-n+3){background:var(--acc)}
+.pw-meter[data-score="4"] i{background:var(--acc);box-shadow:0 0 10px -2px var(--acc)}
+.pw-hint{margin:6px 0 0;color:var(--muted)}
+.pw-meter[data-tone=bad]+.pw-hint{color:var(--danger)}.pw-meter[data-tone=warn]+.pw-hint{color:var(--warn)}.pw-meter[data-tone=ok]+.pw-hint{color:var(--acc-text)}
+.pw-match{margin:-4px 0 10px}.pw-match[data-ok="1"]{color:var(--acc-text)}.pw-match[data-ok="0"]{color:var(--warn)}
+.pw-lead{margin:0 0 14px}.pw-foot{margin-top:14px;color:var(--muted)}
+.pw-form.shake{animation:shake .45s}
+
+/* ── one Quick-match button at a time: header owns it from tablet up, the page owns it on phones ── */
+@media(min-width:700px){.show-s{display:none!important}}
+
+/* ── sign-in: one Register entry (the card's), header copy hidden while the gate is open ── */
+body.is-gate .vtop a[href="#/v/register"]{display:none}
+.gate-sent-to .ic{flex:none}
+
+@media(prefers-reduced-motion:reduce){.acct-btn,.pw-meter i{transition:none}.pw-form.shake{animation:none}}

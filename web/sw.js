@@ -1,4 +1,4 @@
-const CACHE='phccl2-v15-luxe';
+const CACHE='phccl2-v16-account';
 /* Hashed build assets are cached at runtime (network-first), so only the stable shell is pre-cached. */
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>Promise.allSettled(SHELL.map(u=>c.add(u)))).then(()=>self.skipWaiting()))});

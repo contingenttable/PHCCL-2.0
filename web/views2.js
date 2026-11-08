@@ -7,7 +7,7 @@ import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from '.
 import {pointsTable} from './views.js';
 import {playerDirectory} from './directory.js';
 import {cardRow,playerCard} from './playercard.js';
-import {assignedCard} from './assign-ui.js';
+import {accountHero,securityCard} from './account-ui.js';
 import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer,canReleasePlayer} from './perms.js';
@@ -315,18 +315,13 @@ export function settings(){
    <button class="btn primary" data-act="listallusers">${icon('users')}Manage users</button>
    <button class="btn" data-act="createuser">${icon('plus')}Create user</button>
    <button class="btn" data-act="grantrole">${icon('plus')}Grant role</button>
-   <button class="btn" data-act="changemypw">${icon('lock')}Change my password</button>
   </div>
   <div class="row mt" style="flex-wrap:wrap">
    <button class="btn primary" data-act="matchrules">${icon('sliders')}Match rules</button>
    <button class="btn" data-act="healthcheck">${icon('check')}Health check</button>
    <button class="btn" data-act="auditlog">${icon('info')}Audit log</button>
   </div>
- </section>`:''} <section class="card"><h3>Scorer account</h3>
-  <p class="muted">Signed in as <b>${esc(who()||'Not signed in')}</b>. ${cloudReady()?'Sign in here to sync your league and go live.':'Supabase not connected — sign in just locks the studio on this device.'}</p>
-  <div class="row"><button class="btn" data-act="signout">${icon('logout')}Sign out</button><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a></div>
- </section>
- <section class="card">
+ </section>`:''} <section class="card">
   <h3>Supabase connection</h3>
   <p class="muted">This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.</p>
   <div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
@@ -337,11 +332,10 @@ export function settings(){
    <input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off">
    <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
   </form>`}
-  <div class="row mt"><button class="btn primary" data-act="golive"${cloudReady()&&loggedIn()?'':' disabled'}>${icon('radio')}Go live for selected match</button></div>
   <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br>
-   <code>001_complete.sql</code> → … → <code>009_player_portal_link_safety.sql</code> → <code>010_match_assignments.sql</code></p>
+   <code>001_complete.sql</code> → … → <code>013_presence.sql</code> → <code>014_password_nudge.sql</code> (the file list is in <code>README.md</code>)</p>
  </section>
- </div><p class="mini c mt">local · rev 15 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
+ </div><p class="mini c mt">local · rev 16 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
 /* ---------- MY ACCOUNT: every hat the signed-in account wears — roles, per-team rights, and which squad player it is ---------- */
@@ -365,12 +359,11 @@ export function me(){
      ${manages?`<div class="row"><button class="btn sm" data-act="unlinkme">${icon('x')}Unlink me from this player</button></div>`:''}</section>`
   :choices.length?`<section class="card pad"><h3>Do you play too?</h3><p class="muted">Team Admins and owners are often players. Link your account to your squad slot to see your own stats here — you keep every role you already have.</p><div class="row"><button class="btn primary" data-act="linkme">${icon('users')}Link me to a player</button></div></section>`
   :hasRole('player')?`<section class="card pad"><h3>Linked player</h3><p class="muted">Your account has the Player role but is not linked to a squad player yet. Ask your Team Admin or a league admin to link it.</p></section>`:'';
- return head('My account',{eyebrow:loginUser()||'Account'})
+ return head('My account',{eyebrow:'Profile & security'})+accountHero()+securityCard()
  +`<section class="card pad"><h3>Roles</h3><p class="muted">One account can hold several roles at once. You can use everything each role allows${both?' — here you are both a Team Admin and a Player':''}.</p><div class="chips">${rs.length?rs.map(r=>`<span class="chip ok" title="${esc(info[r]?.[1]||'')}">${esc(info[r]?.[0]||r)}</span>`).join(''):'<span class="chip bad">No role yet — ask an admin</span>'}</div>
   <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
- +assignedCard()+(!isAdmin()&&hasRole('team_admin','scorer')&&cloudReady()&&loggedIn()?`<section class="card pad"><h3>Match assignments</h3><p class="muted">${hasRole('team_admin')?'See matches of your team(s), change who scores them, or hand your own match to another scorer.':'Hand a match you are scoring over to another scorer (phone dying, innings break).'}</p><button class="btn" data-act="listmatches">${icon('radio')}Open match assignments</button></section>`:'')+accountTools
+ +(!isAdmin()&&hasRole('team_admin','scorer')&&cloudReady()&&loggedIn()?`<section class="card pad"><h3>Match assignments</h3><p class="muted">${hasRole('team_admin')?'See matches of your team(s), change who scores them, or hand your own match to another scorer.':'Hand a match you are scoring over to another scorer (phone dying, innings break).'}</p><button class="btn" data-act="listmatches">${icon('radio')}Open match assignments</button></section>`:'')+accountTools
  +playerCard
  +playerDashboard
- +(caps.length?`<section class="card pad"><h3>My teams</h3><p class="muted">Rights are per team: you can edit a team only where you are its Team Admin.</p><div class="grid3">${caps.map(({team:t,capacity})=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players · <span class="chip ok chip-xs">${capacity==='team_admin'?'Team Admin':'Scorer'}</span></small></div></div></a>`).join('')}</div></section>`:'')
- +`<section class="card pad"><div class="row"><a class="btn" href="#/v/live">${icon('eye')}Open viewer</a><button class="btn" data-act="signout">${icon('logout')}Sign out</button></div></section>`;
+ +(caps.length?`<section class="card pad"><h3>My teams</h3><p class="muted">Rights are per team: you can edit a team only where you are its Team Admin.</p><div class="grid3">${caps.map(({team:t,capacity})=>`<a class="tcard card mine" href="#/team/${esc(t.id)}"><div class="tc-h"><div><b>${esc(t.name)}</b><small>${t.roster.length} players · <span class="chip ok chip-xs">${capacity==='team_admin'?'Team Admin':'Scorer'}</span></small></div></div></a>`).join('')}</div></section>`:'');
 }

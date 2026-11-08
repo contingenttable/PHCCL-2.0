@@ -4,13 +4,15 @@
    right dashboard automatically.
    Device PIN fallback when Supabase is not configured.                       */
 import {esc,icon} from './util.js';
-import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,logout as cloudLogout,
+import {pwField} from './account-ui.js';
+import {checkNewPassword,canEmailReset} from './account.js';
+import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,requestPasswordReset,verifyRecovery,changeMyPassword,userDomain,logout as cloudLogout,
         isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,isScorerRole,myRoles,myProfile,loadRole} from './cloud.js';
 
 /* ── State ── */
 const PIN='phccl-device-pin', OPEN='phccl-studio-open';
 // Default = password. Usernames like "vikash" have no real mailbox, so an e-mail code could never reach them.
-export const G={tab:'pw',sentTo:'',pin:'',_cachedRole:'',_roles:[]};
+export const G={tab:'pw',sentTo:'',pin:'',resetTo:'',noMail:'',_cachedRole:'',_roles:[]};
 const ss=()=>{try{return sessionStorage}catch{return null}};
 
 /* ── PIN helpers (unchanged) ── */
@@ -58,6 +60,19 @@ export async function submit(kind,d){
   if(kind==='signin'){if(!email||!d.password)throw Error('Enter email and password');return login(email,String(d.password),remember)}
   if(kind==='sendcode'){if(!/^\S+@\S+\.\S+$/.test(email))throw Error('Enter a valid email address');await sendCode(email);G.sentTo=email;return ''}
   if(kind==='verify'){if(!/^\d{6,10}$/.test(String(d.code||'').trim()))throw Error('Enter the 6-digit code from your email');return verifyCode(G.sentTo,String(d.code),remember)}
+  /* Forgot password — step 1: e-mail a one-time code (real mailboxes only) */
+  if(kind==='resetsend'){const c=canEmailReset(email,userDomain());
+   if(!c.ok&&c.reason==='username'){G.noMail=email;return ''}            // username account: no mailbox → tell them to ask a Super Admin
+   if(!c.ok)throw Error(c.reason);
+   await requestPasswordReset(c.email);G.resetTo=c.email;G.noMail='';return ''}
+  /* Forgot password — step 2: code + new password. The password is validated BEFORE the one-time code is spent. */
+  if(kind==='resetverify'){
+   if(!/^\d{6,10}$/.test(String(d.code||'').trim()))throw Error('Enter the code from your email');
+   const bad=checkNewPassword({next:String(d.n1||''),again:String(d.n2||''),needCurrent:false,user:G.resetTo});if(bad)throw Error(bad);
+   const u=await verifyRecovery(G.resetTo,String(d.code),remember);
+   try{await changeMyPassword('',String(d.n1),{recovery:true})}
+   catch(e){throw Error('Code accepted, but the new password was not saved ('+(e.message||'error')+'). Open My account → Change password.')}
+   G.resetTo='';G.noMail='';G.tab='pw';return u}
   if(kind==='pin')return checkPin(d.pin);
   throw Error('Unknown form');
 }
@@ -99,6 +114,28 @@ export function gateView(){
     });
   }
 
+  /* ── Forgot password ── */
+  if(G.tab==='forgot'){
+   const back=`<button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="pw">${icon('back')} Back to sign in</button>`;
+   if(G.noMail){
+    return _gateShell({title:'Ask your Super Admin',sub:'This is a username account — it has no mailbox to send a code to.',body:`<div class="gate-sent-to">${icon('shield','gate-method-ic')}<span>Your Super Admin can set a new password for <b>${esc(G.noMail)}</b> in <b>Settings → Manage users → Set password</b>. You will be asked to choose your own at next sign-in.</span></div>${back}`});
+   }
+   if(!G.resetTo){
+    return _gateShell({title:'Forgot password?',sub:'Enter your email and we will send a one-time code to set a new one.',body:`<form class="form gate-form" data-form="resetsend" autocomplete="on">
+      ${field('g-rem','Email or username','name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="you@example.com"')}
+      <button class="btn primary lg gate-signin-btn" type="submit">${icon('mail')} Send reset code</button>${back}</form>`});
+   }
+   return _gateShell({title:'Set a new password',sub:`We sent a code to ${G.resetTo}`,body:`<form class="form gate-form" data-form="resetverify" autocomplete="off">
+     <p class="muted" style="font-size:13px;margin:0 0 14px">Check your inbox and spam folder. The code expires in about an hour.</p>
+     ${field('g-rcode','Code from email','name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456"')}
+     ${pwField({id:'g-rn1',name:'n1',label:'New password',meter:true})}
+     ${pwField({id:'g-rn2',name:'n2',label:'Repeat new password'})}
+     <p class="mini pw-match" data-pw-match hidden></p>
+     <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
+     <button class="btn primary lg gate-signin-btn" type="submit">${icon('key')} Save &amp; sign in</button>
+     <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="forgot">Use a different email</button></form>`});
+  }
+
   /* ── Email OTP (main flow) ── */
   if(G.tab==='code'||G.tab==='code-reset'||!G.tab){
     /* Step 1: enter email */
@@ -128,7 +165,8 @@ export function gateView(){
   /* ── Password flow (shown when user taps "Sign in with password") ── */
   const body=`<form class="form gate-form" data-form="signin" autocomplete="on">
     ${field('g-em','Email or username','name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="you@example.com"')}
-    ${field('g-pw','Password','name="password" type="password" autocomplete="current-password" required')}
+    <div class="pw-field"><div class="pw-label-row"><label for="g-pw">Password</label><button type="button" class="pw-forgot" data-act="gatetab" data-v="forgot">Forgot password?</button></div>
+     <div class="pw-wrap"><input id="g-pw" name="password" type="password" autocomplete="current-password" required spellcheck="false" autocapitalize="none"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div></div>
     <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
     <button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Sign in</button>
     <div class="gate-divider"><span>or use email code</span></div>
