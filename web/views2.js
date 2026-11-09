@@ -94,6 +94,7 @@ export function player(id){
      ${designationTag}
      ${p.pom?`<span class="chip gold">${icon('award')} ${p.pom}× POM</span>`:''}
     </div>
+    <button type="button" class="btn sm primary ucard-open" data-act="ucard" data-id="${esc(id)}">${icon('star')}Player card</button>
    </div>
   </div>
   <div class="bp-stats">
