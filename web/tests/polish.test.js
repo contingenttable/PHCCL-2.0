@@ -19,3 +19,9 @@ test('icon-only controls have accessible names',()=>{
 test('hidden h1 on viewer match, player and studio home',()=>{
  assert.match(read('viewer.js'),/<h1 class="sr">/);assert.match(read('views2.js'),/<h1 class="sr">\$\{esc\(p\.name\)\}/);assert.match(read('views.js'),/<h1 class="sr">Studio home/);
 });
+test('search sheet: grouped results, safe highlight, keyboard nav',()=>{
+ const s=read('sheets.js');
+ assert.match(s,/export function searchSheet/);assert.match(s,/gs-tabs/);assert.match(s,/ArrowDown/);
+ assert.match(s,/<mark>\$\{esc\(p\)\}<\/mark>/);            // highlight escapes every fragment
+ assert.match(read('polish.css'),/\.gs-item\{/);
+});

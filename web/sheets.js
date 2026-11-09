@@ -5,6 +5,7 @@ import {av} from './ui.js';
 import {wideEvent,noBallEvent} from './qm-config.js';
 import {hue,roleOf} from './playercard.js';
 import {careerFor} from './insights.js';
+import {project} from './engine.js';
 
 export function openSheet(title,html,{cls=''}={}){
  const root=document.getElementById('sheetRoot'),prev=document.activeElement,wrap=document.createElement('div');
@@ -175,13 +176,42 @@ export function overthrowSheet(){
  return s.done;
 }
 
+/* Global search — grouped results, type filters, highlighted matches, recent searches, keyboard navigation. */
+const RECENT_KEY='phccl-recent-search';
+const recentGet=()=>{try{return JSON.parse(localStorage.getItem(RECENT_KEY)||'[]').filter(x=>x&&x.href&&x.title).slice(0,5)}catch{return[]}};
+const recentAdd=r=>{try{localStorage.setItem(RECENT_KEY,JSON.stringify([r,...recentGet().filter(x=>x.href!==r.href)].slice(0,5)))}catch{}};
+const hl=(text,toks)=>{const t=toks.filter(Boolean).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));if(!t.length)return esc(text);return String(text).split(new RegExp('('+t.join('|')+')','ig')).map((p,i)=>i%2?`<mark>${esc(p)}</mark>`:esc(p)).join('')};
 export function searchSheet(){
- const s=openSheet('Search',`<input id="q" data-autofocus placeholder="Search players, teams, matches…" autocomplete="off" maxlength="60"><div id="qr" class="picklist"></div>`);
- const run=()=>{const q=s.body.querySelector('#q').value.trim().toLowerCase();const db=S.db;
-  const row=(href,n,sub,src='')=>`<a class="pick" href="${href}" data-close>${avatar(n,'sm',src)}<span><b>${esc(n)}</b><small>${esc(sub)}</small></span>${icon('next','chev')}</a>`;
-  const pl=db.players.filter(p=>!q||p.name.toLowerCase().includes(q)).slice(0,8).map(p=>row('#/player/'+p.id,p.name,'Player · '+(db.teams.find(t=>t.roster.includes(p.id))?.name||'No team'),p.photo||''));
-  const tm=db.teams.filter(t=>!q||t.name.toLowerCase().includes(q)).slice(0,6).map(t=>row('#/team/'+t.id,t.name,`Team · ${t.roster.length} players`,t.logo||''));
-  const mt=q?db.matches.filter(m=>(name(m.teamA)+' '+name(m.teamB)).toLowerCase().includes(q)).slice(0,5).map(m=>row('#/match/'+m.id,name(m.teamA)+' vs '+name(m.teamB),'Match · '+m.status)):[];
-  s.body.querySelector('#qr').innerHTML=[...tm,...pl,...mt].join('')||'<p class="muted empty">Nothing found.</p>'};
- s.body.querySelector('#q').addEventListener('input',run);run();return s.done;
+ const s=openSheet('Search',`<div class="gs"><label class="gs-field">${icon('search')}<input id="q" data-autofocus type="search" role="combobox" aria-expanded="true" aria-controls="qr" placeholder="Players, teams, matches…" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="60" aria-label="Search players, teams and matches"><button type="button" class="gs-clear" aria-label="Clear search" hidden>${icon('x')}</button></label><div class="gs-tabs" role="tablist" aria-label="Result type"></div><div id="qr" class="gs-list" role="listbox" aria-label="Search results"></div><p class="gs-live sr" aria-live="polite"></p><div class="gs-foot" aria-hidden="true"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>↵</kbd> open</span><span><kbd>esc</kbd> close</span></div></div>`,{cls:'gs-sheet'});
+ const $=sel=>s.body.querySelector(sel),input=$('#q'),list=$('#qr'),tabsEl=$('.gs-tabs'),clr=$('.gs-clear'),live=$('.gs-live');
+ let kind='all';
+ const teamOf=pid=>S.db.teams.find(t=>t.roster.includes(pid))?.name||'';
+ const scoreOf=m=>{try{return m.innings.map(i=>{const p=project(i,m.rules);return `${p.runs}/${p.wickets}`}).join(' · ')}catch{return ''}};
+ const item=(o,toks)=>`<a class="gs-item" role="option" href="${o.href}" data-close data-t="${esc(o.title)}" data-k="${o.kind}"><span class="gs-ic ${o.kind}">${o.src!==undefined?avatar(o.title,'sm',o.src):icon(o.icon)}</span><span class="gs-tx"><b>${hl(o.title,toks)}</b><small>${hl(o.sub,toks)}</small></span>${o.chip?`<span class="chip ${o.chip[1]}">${esc(o.chip[0])}</span>`:''}${icon('next','chev')}</a>`;
+ const build=q=>{const db=S.db,toks=q.toLowerCase().split(/\s+/).filter(Boolean),has=(...f)=>{const h=f.join(' ').toLowerCase();return toks.every(t=>h.includes(t))};
+  const teams=db.teams.filter(t=>has(t.name)).map(t=>{const rec=db.matches.filter(m=>m.status==='completed'&&(m.teamA===t.id||m.teamB===t.id)).length;return{kind:'team',href:'#/team/'+t.id,title:t.name,sub:`${t.roster.length} players · ${rec} played`,src:t.logo||''}});
+  const players=db.players.filter(p=>has(p.name,p.nickName||'',teamOf(p.id),p.role||'',p.designation||'')).map(p=>({kind:'player',href:'#/player/'+p.id,title:p.name+(p.nickName?` “${p.nickName}”`:''),sub:[teamOf(p.id)||'Free player',p.designation||p.role].filter(Boolean).join(' · '),src:p.photo||''}));
+  const matches=db.matches.filter(m=>has(name(m.teamA),name(m.teamB),m.status,(db.tournaments.find(t=>t.id===m.tournamentId)?.name)||'',m.result||'')).sort((a,b)=>(b.status==='live')-(a.status==='live')||String(b.createdAt).localeCompare(String(a.createdAt))).map(m=>({kind:'match',href:'#/match/'+m.id,title:`${name(m.teamA)} vs ${name(m.teamB)}`,sub:[scoreOf(m),m.result].filter(Boolean).join(' · ')||`${m.overs} overs`,icon:'bat',chip:m.status==='live'?['LIVE','live']:m.status==='completed'?['Result','done']:[m.status,'']}));
+  return{toks,groups:[['team','Teams',teams],['player','Players',players],['match','Matches',matches]]}};
+ const paint=()=>{const q=input.value.trim();clr.hidden=!q;
+  if(!q){const rec=recentGet(),liveM=S.db.matches.find(m=>m.status==='live');
+   const quick=[liveM&&{kind:'match',href:'#/match/'+liveM.id,title:`${name(liveM.teamA)} vs ${name(liveM.teamB)}`,sub:'In play now · '+scoreOf(liveM),icon:'radio',chip:['LIVE','live']},...S.db.teams.slice(0,4).map(t=>({kind:'team',href:'#/team/'+t.id,title:t.name,sub:`${t.roster.length} players`,src:t.logo||''}))].filter(Boolean);
+   tabsEl.hidden=true;
+   list.innerHTML=(rec.length?`<div class="gs-h"><span>${icon('clock')}Recent</span><button type="button" class="gs-link" data-clear-recent>Clear</button></div>${rec.map(r=>item({kind:r.kind||'team',href:r.href,title:r.title,sub:r.sub||'',icon:r.kind==='match'?'bat':r.kind==='player'?'user':'users'},[])).join('')}`:'')
+    +(quick.length?`<div class="gs-h"><span>${icon('zap')}Quick access</span></div>${quick.map(o=>item(o,[])).join('')}`:'<div class="gs-empty"><div class="gs-eic">'+icon('search')+'</div><b>Start typing</b><small>Find any player, team or match.</small></div>');
+   live.textContent='';return}
+  tabsEl.hidden=false;const{toks,groups}=build(q),total=groups.reduce((n,g)=>n+g[2].length,0);
+  tabsEl.innerHTML=[['all','All',total],...groups.map(g=>[g[0],g[1],g[2].length])].map(([k,l,n])=>`<button type="button" role="tab" aria-selected="${k===kind}" class="${k===kind?'on':''}" data-kind="${k}"${n?'':' data-zero'}>${l}<em>${n}</em></button>`).join('');
+  const shown=groups.filter(g=>(kind==='all'||kind===g[0])&&g[2].length);
+  list.innerHTML=shown.length?shown.map(([k,l,rows])=>`<div class="gs-h"><span>${l}</span><em>${rows.length}</em></div>${rows.slice(0,kind==='all'?5:30).map(o=>item(o,toks)).join('')}${kind==='all'&&rows.length>5?`<button type="button" class="gs-more" data-kind="${k}">Show all ${rows.length} ${l.toLowerCase()}</button>`:''}`).join(''):`<div class="gs-empty"><div class="gs-eic">${icon('search')}</div><b>No results for “${esc(q)}”</b><small>Check the spelling, or try a team or player name.</small></div>`;
+  live.textContent=total?`${total} result${total>1?'s':''}`:'No results'};
+ input.addEventListener('input',()=>{kind='all';paint()});
+ clr.addEventListener('click',()=>{input.value='';kind='all';paint();input.focus()});
+ s.body.addEventListener('click',e=>{const k=e.target.closest('[data-kind]:not(a)');if(k){kind=k.dataset.kind;paint();return}
+  if(e.target.closest('[data-clear-recent]')){try{localStorage.removeItem(RECENT_KEY)}catch{}paint();return}
+  const a=e.target.closest('a.gs-item');if(a)recentAdd({href:a.getAttribute('href'),title:a.dataset.t,kind:a.dataset.k,sub:a.querySelector('small')?.textContent||''})});
+ s.body.addEventListener('keydown',e=>{if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;const items=[...list.querySelectorAll('a.gs-item')];if(!items.length)return;e.preventDefault();
+  const i=items.indexOf(document.activeElement);let n=e.key==='ArrowDown'?i+1:i-1;if(n<0){input.focus();return}items[Math.min(n,items.length-1)].focus()});
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){const f=list.querySelector('a.gs-item');if(f){e.preventDefault();f.click()}}});
+ paint();return s.done;
 }
