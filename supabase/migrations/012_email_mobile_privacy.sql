@@ -18,6 +18,8 @@ create or replace function public.phccl_my_email()
 returns text language sql stable security definer set search_path=public,auth as $$
   select coalesce((select email from auth.users where id=(select auth.uid())),'')
 $$;
+-- new functions are executable by PUBLIC (incl. anon) by default in Postgres: close that door, then open it for signed-in users only
+revoke execute on function public.phccl_my_email() from public, anon;
 grant execute on function public.phccl_my_email() to authenticated;
 
 -- ═══ 2. Helper: redact email unless super admin or it's mine ═══════════════════════════
