@@ -317,7 +317,7 @@ a.card:active,.tcard:active,.perf:active{transform:translateY(-1px) scale(.995)}
 .btn.primary:hover::after{transform:translateX(120%)}
 .btn.icon-only{padding-inline:0;width:40px;min-width:40px;justify-content:center}
 .btn.sm.icon-only{width:36px;min-width:36px}
-.btn.danger{color:var(--danger)}
+.btn.danger{color:#fff;text-shadow:0 1px 1px rgba(90,0,15,.45)}  /* red bg → white text (was red-on-red) */
 
 /* Segmented tabs — tray + glowing active pill */
 .seg{padding:4px;gap:2px;border-radius:16px;background:color-mix(in srgb,var(--tray) 80%,transparent);

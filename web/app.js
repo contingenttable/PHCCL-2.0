@@ -31,7 +31,7 @@ import {openWizard} from './qm-wizard.js';
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
 import {normalizeRules,toEngineRules} from './qm-config.js';
-import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl} from './qm-toss.js';
+import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
@@ -516,7 +516,20 @@ const A={
   if(!spec)return;
   const m=await createFromSpec(spec);if(!m)return;
   if(spec.at&&spec.when!=='now'){notice(spec.scorer==='open'?'Match posted — scorers can claim it':'Match scheduled — it is under Matches and in the scorer\u2019s list','ok');render();return}
-  if(S.db.matches.some(x=>x.id===m.id)){S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
+  if(S.db.matches.some(x=>x.id===m.id)){
+   if(spec.toss==='manual'&&!m.toss){                       // "In person": ask who won the toss at the ground BEFORE the match starts
+    const sd=sidesOf(m),nm=id=>S.db.teams.find(t=>t.id===id)?.name||'Team';
+    const v=await formSheet('Toss',[
+     {name:'w',label:'Toss won by',type:'select',options:[['a',nm(sd.a)+' (home)'],['b',nm(sd.b)+' (visitor)']],required:true},
+     {name:'e',label:'Chose to',type:'select',options:[['bat','Bat first'],['bowl','Bowl first']],required:true}
+    ],{submit:'Record toss & start',note:'Enter the result after checking at the ground.'});
+    if(!v){                                                    // closed the sheet: keep the match, do not start it
+     S.selected=m.id;save();location.hash='#/score';render();notice('Toss not recorded yet — Home team bats first by default','bad');return}
+    try{localToss(m,v.w,v.e);save()}catch(err){notice(err.message,'bad')}
+    if(spec.connected&&cloudReady()&&loggedIn()&&m.scorerEmail){
+     try{await C2.setTossRules(m.id,{inPerson:true}).catch(()=>{});await C2.recordToss(m.id,v.w,v.e)}catch(err){notice('Toss saved on this device only: '+err.message,'bad')}}
+   }
+   S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
  },
  async setup(){await ensurePlayers()},
  pick(el){return pickRole(el.dataset.role)},

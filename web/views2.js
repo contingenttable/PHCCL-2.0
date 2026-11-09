@@ -73,9 +73,8 @@ export function player(id){
 
  // ── Profile info card ──
  const infoRows=[
+  // Batting/bowling style and designation already show in the banner above — only list what is NOT repeated there.
   p.legalName   ?['Full legal name', esc(p.legalName)]                    :null,
-  (p.hand||p.bowling)?['Batting / Bowling', [p.hand,p.bowling].filter(Boolean).map(esc).join(' · ')]:null,
-  p.designation ?['Team designation', `<span class="desig-badge">${esc(p.designation)}</span>`]:null,
  ].filter(Boolean);
  const infoCard=infoRows.length?`<div class="card pinfo-card"><h3>Profile</h3><dl class="pinfo-dl">${infoRows.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl></div>`:'';
 
