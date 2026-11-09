@@ -5,7 +5,7 @@
 --   1. phccl_roles: who is an 'admin' or an approved 'scorer'. Locked down — only the functions below touch it.
 --   2. Publishing (insert/update on phccl_public_scores) now needs an approved role, not just "any signed-in user".
 --      So even if someone signs up on your project, they cannot publish scores.
---   3. Creates the admin account   username: vikash   (login email vikash@phccl.example)   password: Vikash@9
+--   3. Creates the admin account   username: vikash   (login email vikash@phccl.example)   password: (choose your own - the old published default was compromised)
 --      The app turns the username "vikash" into that email automatically.
 --
 -- Changing the password later (do it in Supabase only — the app has no password screen on purpose):
@@ -95,8 +95,9 @@ insert into public.phccl_roles(user_id,role) select id,'scorer' from auth.users 
 
 -- 3 ───────── default admin account ─────────
 do $$
-declare uid uuid; em text:='vikash@phccl.example'; pw text:='Vikash@9';
+declare uid uuid; em text:='vikash@phccl.example'; pw text:='CHANGE-ME-BEFORE-RUNNING';
 begin
+if pw like 'CHANGE-ME%' then raise exception 'LEGACY FILE: not part of a fresh install (see migrations/README.md). If you really need it, set your own strong password in pw above first.'; end if;
   select id into uid from auth.users where email=em;
   if uid is null then
     uid:=gen_random_uuid();

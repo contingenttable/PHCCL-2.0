@@ -30,7 +30,7 @@ import * as C2 from './cloud.js';
 import {openWizard} from './qm-wizard.js';
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
-import {normalizeRules,toEngineRules} from './qm-config.js';
+import {normalizeRules,toEngineRules,wideEvent,noBallEvent} from './qm-config.js';
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
@@ -428,7 +428,7 @@ async function addBall(d){
  const c=current();if(!c)return;const{m,inn}=c;if(m.status==='completed'||inn.status!=='live')return notice('Scoring is locked for this match');
  if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
  let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
- try{record(inn,d,m.rules)}catch(err){return notice(err.message,'bad')}
+ try{record(inn,d,{...m.rules,maxBalls:m.overs*bpOf(m)})}catch(err){return notice(err.message,'bad')}
  const q=project(inn,m.rules),bp=bpOf(m),end=q.balls>=m.overs*bp||q.wickets>=m.rules.maxWickets||(inn.target&&q.runs>=inn.target);
  if(end){persist();return closeInnings()}
  const legal=!d.wide&&!d.noBall,overDone=legal&&q.balls%bp===0;
@@ -535,7 +535,7 @@ const A={
  pick(el){return pickRole(el.dataset.role)},
  run(el){if(+el.dataset.v===6&&el.getBoundingClientRect){FX.burstAt(el);FX.floatAt(el,'+6');FX.flash('six')}else if(+el.dataset.v===4&&el.getBoundingClientRect){FX.floatAt(el,'+4');FX.flash('four')}else if(+el.dataset.v>0){FX.floatAt(el,'+'+el.dataset.v)}return addBall({bat:+el.dataset.v})},
  async extra(el){const d=await extrasSheet(el.dataset.v);if(d)await addBall(d)},
- async overthrow(el){const d=await overthrowSheet();if(d)await addBall(d)},
+ async overthrow(el){const d=await overthrowSheet(current()?.m.rules);if(d)await addBall(d)},
  async wicket(){
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
   const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
@@ -543,7 +543,7 @@ const A={
   FX.flash('wicket');
   let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder,c.inn.bowling);addToRoster(c.inn.bowling,fid)}
   const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
-  if(r.kind==='run_out'){if(r.delivery==='wide'){d.wide=1;d.completed=r.runs}else if(r.delivery==='noBall'){d.noBall=1;d.bat=r.runs}else d.bat=r.runs}
+  {const rl=c.m.rules,n=r.kind==='run_out'?(r.runs||0):0;if(r.delivery==='wide')Object.assign(d,wideEvent(rl,n));else if(r.delivery==='noBall')Object.assign(d,noBallEvent(rl,n));else if(n)d.bat=n}
   await addBall(d);
  },
  swap(){const c=current();if(c&&c.inn.status==='live'&&c.m.status!=='completed'){c.inn.events.push({id:uid(),type:'swap'});save()}},

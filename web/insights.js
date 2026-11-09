@@ -25,7 +25,7 @@ export function partnerships(inn){
 export function bowlerDots(inn){const d={};for(const e of balls(inn)){if(!isLegal(e)||!e.bowlerId||(e.bat||0)!==0)continue;d[e.bowlerId]=(d[e.bowlerId]||0)+1}return d}
 export function runBreakdown(inn){
  const r={dots:0,ones:0,twos:0,threes:0,fours:0,fives:0,sixes:0,extras:0};
- for(const e of balls(inn)){if(isLegal(e)&&!(e.bat>0))r.dots++;const b=e.bat||0;if(b===1)r.ones++;else if(b===2)r.twos++;else if(b===3)r.threes++;else if(b===4)r.fours++;else if(b===5)r.fives++;else if(b===6)r.sixes++;r.extras+=(e.wide||0)+(e.noBall||0)+(e.bye||0)+(e.legBye||0)}
+ for(const e of balls(inn)){if(isLegal(e)&&!(e.bat>0))r.dots++;const b=e.overthrow?-1:(e.bat||0);if(b===1)r.ones++;else if(b===2)r.twos++;else if(b===3)r.threes++;else if(b===4)r.fours++;else if(b===5)r.fives++;else if(b===6)r.sixes++;r.extras+=(e.wide||0)+(e.noBall||0)+(e.bye||0)+(e.legBye||0)}
  return r;
 }
 export function lastOver(inn,rules){const c=commentary(inn,rules);if(!c.length)return[];const last=c.at(-1).over;return c.filter(x=>x.over===last)}

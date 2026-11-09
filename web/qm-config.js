@@ -115,3 +115,19 @@ export function noBallEvent(rules,runs,src='bat'){
  const p=Math.max(1,Number(rules?.noBallRuns)||1),n=Number(runs)||0;
  return n&&src!=='bat'?{noBall:p,[src]:n}:{noBall:p,bat:n};
 }
+/* Overthrows. `ran` = runs the batters physically ran, `ot` = overthrow runs (>=1), `boundary` = the overthrows went to the boundary (awarded, NOT run).
+   Strike rotation follows the runs PHYSICALLY RUN (ran + ot when the overthrows were run, ran only when they were a boundary).
+   Wide / no-ball penalty comes from the match rules (never hard-coded). Overthrow runs are never a batter's FOUR/SIX (event.overthrow marks them). */
+export function overthrowEvent({delivery='none',ran=0,ot=1,boundary=false,src='bat'}={},rules={}){
+ ran=Number(ran);ot=Number(ot);
+ if(!Number.isInteger(ran)||ran<0||ran>20)throw Error('Runs ran must be a whole number from 0 to 20');
+ if(!Number.isInteger(ot)||ot<1||ot>20)throw Error('Enter at least 1 overthrow run');
+ const total=ran+ot,phys=ran+(boundary?0:ot);let d;
+ if(delivery==='wide')d={wide:Math.max(1,Number(rules?.wideRuns)||1)+total};
+ else if(delivery==='noBall'){const p=Math.max(1,Number(rules?.noBallRuns)||1);d=src==='bye'||src==='legBye'?{noBall:p,[src]:total}:{noBall:p,bat:total}}
+ else if(delivery==='bye'||delivery==='legBye')d={[delivery]:total};
+ else d={bat:total};
+ d.completed=phys;d.overthrow=ot;d.comment=`Overthrow: ${ot} run${ot>1?'s':''}${boundary?' (boundary)':''}`;
+ return d;
+}
+
