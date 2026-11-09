@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import {project,delivery,emptyInnings} from '../engine.js';
+const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+test('wide as first ball of an over is labelled 1.1, not 1.6',()=>{
+ const inn=emptyInnings('A','B');inn.striker='s';inn.nonStriker='n';inn.bowler='b';
+ for(let i=0;i<6;i++)inn.events.push(delivery({bat:0}));
+ inn.events.push(delivery({wide:1}));inn.events.push(delivery({bat:1}));
+ const c=project(inn,{ballsPerOver:6}).commentary.map(x=>x.ball);
+ assert.deepEqual(c.slice(5),['0.6','1.1','1.1']);
+});
+test('polish.css is linked last and defines .sr',()=>{
+ const h=read('index.html');assert.ok(h.indexOf('href="polish.css"')>h.indexOf('href="lux-pro.css"'));
+ assert.match(read('polish.css'),/\.sr\{position:absolute/);
+});
+test('icon-only controls have accessible names',()=>{
+ assert.match(read('ui.js'),/aria-label="Open match centre"/);
+ assert.match(read('views2.js'),/aria-label="Delete tournament"/);
+});
+test('hidden h1 on viewer match, player and studio home',()=>{
+ assert.match(read('viewer.js'),/<h1 class="sr">/);assert.match(read('views2.js'),/<h1 class="sr">\$\{esc\(p\.name\)\}/);assert.match(read('views.js'),/<h1 class="sr">Studio home/);
+});

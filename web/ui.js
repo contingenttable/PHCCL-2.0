@@ -53,7 +53,7 @@ export function matchCard(m){
  const startBtn=!started&&live?`<button class="btn primary sm mc-start" data-act="startscheduled" data-id="${esc(m.id)}" title="Start scoring this match">${icon('zap')}Start</button>`:'';
  const chipCls=postponed?'warn':live?'live':'done';
  const chipLabel=postponed?'POSTPONED':live?(started?'LIVE':'UPCOMING'):'RESULT';
- return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}">${icon('next','chev')}</a>${startBtn}</div></div>`;
+ return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
 }
 
 function fmtMatchDate(str){

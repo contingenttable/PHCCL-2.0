@@ -257,7 +257,7 @@ export function live(){
   :upcomingSection+liveSection+resultsSection;
 
  return vhead('Live scores',hasLive?'Happening now':'Live scores',
-  hasLive?`${lv.length} match${lv.length>1?'es':''} in play · updates in real time`
+  hasLive?`${lv.length} match${lv.length>1?'es':''} in play · ${cloudReady()?'refreshes every few seconds':'saved on this device'}`
   :upcoming.length?`${upcoming.length} match${upcoming.length>1?'es':''} coming up`:'Follow every ball as it happens')
   +banner()+(loading()?'':ribbon)+body;
 }
@@ -312,7 +312,7 @@ export function match(id){
   <div class="vcard flushc"><div class="vt-h"><h3>${esc(inn.bowling)} bowling</h3></div><div class="tscroll"><table class="tbl"><thead><tr><th>Bowler</th><th class="n">O</th><th class="n">R</th><th class="n">W</th><th class="n">Eco</th></tr></thead><tbody>${inn.bowlers.map(x=>row2([`<b>${esc(x.name)}</b>`,oversOf(x.balls,bp),x.runs,`<b>${x.wickets}</b>`,x.balls?(x.runs*bp/x.balls).toFixed(1):'–'])).join('')}</tbody></table></div></div>`:'';
  const comm=inn&&inn.commentary.length?`<div class="vcard" ><div class="vt-h"><h3>Commentary</h3></div><div data-k="${esc(id)}:comm" data-sig="${esc(inn.commentary.length+inn.commentary.at(-1).text)}">${inn.commentary.slice().reverse().slice(0,12).map(c=>`<div class="vcm"><span>${esc(c.ball)}</span><p>${esc(c.text)}</p></div>`).join('')}</div></div>`:'';
  const strip=liveNow&&inn?`<div class="vcard lc-over big" data-k="${esc(id)}:over" data-sig="${esc((inn.thisOver||inn.recent).map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${(inn.thisOver||inn.recent.slice(-6)).map(ballHtml).join('')}</div></div>`:'';
- return `<a class="crumb" href="#/v/recent">${icon('back')}Back</a>${hero}${strip}${perf}${tabs}<div class="vgrid stg">${batT}</div>${comm}`;
+ return `<a class="crumb" href="#/v/recent">${icon('back')}Back</a><h1 class="sr">${esc(s.teamA)} vs ${esc(s.teamB)}${s.result?` — ${esc(s.result)}`:''}</h1>${hero}${strip}${perf}${tabs}<div class="vgrid stg">${batT}</div>${comm}`;
 }
 
 /* ---------- STATISTICS hub ---------- */

@@ -141,7 +141,7 @@ export function player(id){
  const inTeams=db.teams.filter(t=>t.roster.includes(id));
  const dupWarn=inTeams.length>1?`<div class="banner warn" style="margin:0 0 12px">${icon('info')}<div><b>Same record is in ${inTeams.length} teams: ${inTeams.map(t=>esc(t.name)).join(' & ')}</b><small>If these are two different people with the same name, split them so each team has its own stats.</small></div>${canEditPlayer(id)?`<button class="btn sm primary" data-act="splitplayer" data-id="${esc(id)}">Split players</button>`:''}</div>`:'';
  const loginLine=(isAdmin()||!cloudReady()||canLinkPlayer(id))&&db.players.find(x=>x.id===id)?.email?`<div class="banner" style="margin:0 0 12px">${icon('lock')}<div><b>Login e-mail: ${esc(db.players.find(x=>x.id===id).email)}</b><small>Private — never shown on the public scoreboard.</small></div></div>`:'';
- return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a>`+banner+dupWarn+loginLine
+ return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a><h1 class="sr">${esc(p.name)}</h1>`+banner+dupWarn+loginLine
   +tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab')
   +`<div class="mt stack">${body}</div>
   <div class="row c mt">
@@ -177,7 +177,7 @@ export function tournaments(){
     </div>
     <div class="tour-actions">
      <button class="btn sm" data-act="edittour" data-id="${esc(t.id)}">${icon('edit')}Edit</button>
-     <button class="btn sm danger" data-act="deltour" data-id="${esc(t.id)}">${icon('trash')}</button>
+     <button class="btn sm danger" data-act="deltour" data-id="${esc(t.id)}" aria-label="Delete tournament" title="Delete tournament">${icon('trash')}</button>
     </div>
    </div>
    <div class="grid2">
