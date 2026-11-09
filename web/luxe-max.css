@@ -1,0 +1,92 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   luxe-max.css — the whole-app "ultra luxe" layer. Loaded LAST. Presentation only.
+   • Heavy effects are gated on :root:not([data-fx=lite]) (luxe-max.js sets lite on low-memory /
+     data-saver / reduced-motion devices; user override: localStorage 'phccl-fx' = 'lite' | 'full').
+   • Scroll-driven effects are pure CSS inside @supports, so unsupported browsers simply skip them.
+   • Everything that moves is inside prefers-reduced-motion: no-preference.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root{
+ --lm-spring:cubic-bezier(.34,1.56,.64,1);
+ --lm-out:cubic-bezier(.16,1,.3,1);
+ --lm-glow:color-mix(in srgb,var(--acc) 24%,transparent);
+ --lm-edge:color-mix(in srgb,var(--text) 10%,transparent);
+ --lm-deep:0 24px 50px -28px rgba(0,0,0,.6);
+}
+:root[data-theme=light]{--lm-deep:0 22px 44px -26px rgba(40,56,110,.38)}
+
+/* ── 1 · Cursor aura + card border-glow (desktop, JS-driven vars) ───────────────── */
+.lm-aura{position:fixed;left:0;top:0;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;pointer-events:none;z-index:0;opacity:0;transition:opacity .5s;will-change:transform;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 15%,transparent),transparent 72%)}
+.lm-aura.on{opacity:1}
+:root[data-theme=light] .lm-aura{background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 22%,transparent),transparent 72%)}
+@media(hover:hover) and (pointer:fine){
+ :root:not([data-fx=lite]) .card::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--acc) 85%,transparent),transparent 62%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+ :root:not([data-fx=lite]) .card:hover::after{opacity:1}
+ .card,.vcard,.lcard,.tcard,.pcd{transition:transform .35s var(--lm-out),box-shadow .35s var(--lm-out),border-color .3s}
+ .card:hover,.vcard:hover,.lcard:hover,.tcard:hover,.pcd:hover{box-shadow:var(--lm-deep),0 0 0 1px var(--lm-edge)}
+}
+
+/* ── 2 · Scroll-driven reveal + header depth + progress hairline (CSS only) ──────── */
+@keyframes lmReveal{from{opacity:0;transform:translateY(28px) scale(.972)}to{opacity:1;transform:none}}
+@keyframes lmHead{to{box-shadow:0 18px 40px -24px rgba(0,0,0,.6);border-bottom-color:var(--lm-edge)}}
+@keyframes lmBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@supports (animation-timeline:view()){
+ @media(prefers-reduced-motion:no-preference){
+  :root:not([data-fx=lite]) :is(.card,.vcard,.lcard,.tcard,.pcd,.sq-item):not(.stg>*){animation:lmReveal linear backwards;animation-timeline:view();animation-range:entry 0% entry 42%}
+  .top,.vtop{animation:lmHead linear both;animation-timeline:scroll(root);animation-range:0 150px}
+  html::before{content:"";position:fixed;left:0;top:0;right:0;height:2px;z-index:99;pointer-events:none;transform-origin:0 50%;background:linear-gradient(90deg,var(--acc-bot,var(--acc)),var(--acc-top,var(--acc)));box-shadow:0 0 12px var(--acc);animation:lmBar linear both;animation-timeline:scroll(root)}
+ }
+}
+
+/* ── 3 · Live cards: a slow breathing ring so "happening now" feels alive ──────── */
+@keyframes lmRing{0%,100%{outline-color:color-mix(in srgb,var(--acc) 0%,transparent);outline-offset:2px}50%{outline-color:color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:5px}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-fx=lite]) #view :is(.lcard,.card,.mc):has(.chip.live):not(:focus-visible){outline:2px solid transparent;animation:lmRing 3.2s 1s ease-in-out infinite}
+ :root:not([data-fx=lite]) #view>:is(.lcard,.card,.mc):has(.chip.live):not(:focus-visible){animation:lxRise .6s var(--lx-ease) both,lmRing 3.2s 1s ease-in-out infinite}
+}
+
+/* ── 4 · Depth for buttons, chips, rows ─────────────────────────────────────────── */
+.btn{transition:transform .22s var(--lm-spring),box-shadow .25s,filter .25s,background .25s,border-color .25s}
+@media(hover:hover){.btn:hover{filter:brightness(1.06) saturate(1.05)}.btn.primary:hover{box-shadow:0 14px 32px -12px var(--acc),0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent)}}
+.btn:active{transform:translateY(1px) scale(.97)}
+.tbl tbody tr{transition:background .2s}
+@media(hover:hover){.tbl tbody tr:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}.tbl tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--acc)}}
+.pick,.opt,.gs-item{transition:transform .22s var(--lm-spring),background .2s,border-color .2s,box-shadow .2s}
+.pick:active,.opt:active,.gs-item:active{transform:scale(.985)}
+.av{transition:transform .3s var(--lm-spring),box-shadow .3s}
+@media(hover:hover){a:hover>.av,.card:hover .av{transform:scale(1.06)}}
+
+/* ── 5 · Inputs: one consistent glowing focus ───────────────────────────────────── */
+input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea{transition:border-color .2s,box-shadow .28s,background .2s}
+input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]):focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--lm-glow);outline:none}
+.gs-field input:focus{box-shadow:none!important}
+
+/* ── 6 · Sheets & toasts: glass backdrop, springy entry ─────────────────────────── */
+:root:not([data-fx=lite]) .sheet-bg{-webkit-backdrop-filter:blur(10px) saturate(1.25);backdrop-filter:blur(10px) saturate(1.25)}
+@media(prefers-reduced-motion:no-preference){
+ .sheet-wrap.in .sheet{transition-timing-function:var(--lm-out)}
+ @media(min-width:640px){.sheet-wrap.in .sheet{transition-timing-function:var(--lm-spring)}}
+}
+
+/* ── 7 · Navigation: icon pop on the active tab, soft glow under it ─────────────── */
+@keyframes lmPop{0%{transform:scale(.7) translateY(3px)}60%{transform:scale(1.18)}100%{transform:none}}
+@media(prefers-reduced-motion:no-preference){.nav .ni.on .ic,.vnav .vn.on .ic{animation:lmPop .55s var(--lm-spring) both}}
+.nav .ni,.vnav .vn{transition:background .25s,color .25s,transform .25s var(--lm-spring)}
+@media(hover:hover){.nav .ni:not(.on):hover{transform:translateY(-2px)}}
+@media(max-width:820px){.nav .ni.on{filter:drop-shadow(0 6px 14px color-mix(in srgb,var(--acc) 45%,transparent))}}
+
+/* ── 8 · Type & numerals: gradient headlines, glowing scoreboard digits ─────────── */
+.phead h1,.vhead h1,.vhead h2{background:linear-gradient(180deg,var(--text) 30%,color-mix(in srgb,var(--text) 62%,var(--acc)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+:root:not([data-theme=light]) .board .big,:root:not([data-theme=light]) .lc-score{text-shadow:0 0 30px color-mix(in srgb,var(--acc) 38%,transparent)}
+.sec-h h2,.row.between>h2{letter-spacing:-.02em}
+
+/* ── 9 · Scrollbars & empty states ──────────────────────────────────────────────── */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 24%,transparent) transparent}
+@keyframes lmFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:no-preference){:root:not([data-fx=lite]) :is(.eic,.gs-eic){animation:lmFloat 4.5s ease-in-out infinite}}
+
+/* ── 10 · Lite mode: keep the polish, drop anything costly ───────────────────────── */
+:root[data-fx=lite] .lm-aura{display:none}
+:root[data-fx=lite] .card:hover,:root[data-fx=lite] .vcard:hover{box-shadow:none}
