@@ -12,9 +12,10 @@ roles as (
   left join auth.users g on g.id=r.granted_by
   group by u.id,u.email,u.email_confirmed_at,u.last_sign_in_at,u.created_at
 ),
-expected_role_writers(fn) as (values
+expected_role_writers(fn) as (values  -- phccl_assign_team_admin: 008, Super Admin assigns a team owner (called from cloud.js)
   ('phccl_grant_role'),('phccl_grant_scorer'),('phccl_approve_registration'),('phccl_claim_my_teams'),
-  ('phccl_link_player'),('phccl_assign_scorer_team'),('phccl_admin_create_user')),
+  ('phccl_link_player'),('phccl_assign_scorer_team'),('phccl_admin_create_user'),
+  ('phccl_assign_team_admin')),
 checks as (
 
   -- 1. default credentials -------------------------------------------------------------
@@ -91,8 +92,8 @@ checks as (
 
   -- 5. exposure to the public (anon) ---------------------------------------------------------
   union all
-  select 14,'exposure','functions the public (anon) can call — only phccl_submit_registration should be listed',
-         case when count(*) filter (where p.proname<>'phccl_submit_registration')>0 then 'FAIL' else 'OK' end,
+  select 14,'exposure','functions the public (anon) can call — expected: phccl_submit_registration (011), phccl_toss_by_token + phccl_toss_status_by_token (011, token-guarded), phccl_online_stats + phccl_presence_ping (013, anonymous counter)',
+         case when count(*) filter (where p.proname not in ('phccl_submit_registration','phccl_toss_by_token','phccl_toss_status_by_token','phccl_online_stats','phccl_presence_ping'))>0 then 'FAIL' else 'OK' end,
          coalesce(string_agg(p.proname,', '),'none')
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname='public' and p.proname like 'phccl\_%' and has_function_privilege('anon',p.oid,'EXECUTE')

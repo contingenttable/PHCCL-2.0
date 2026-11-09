@@ -1,17 +1,17 @@
--- PHCCL 012 — Email and Mobile Privacy Controls
+-- PHCCL 012 — Email and Mobile Privacy Controls   (rev 2: rewritten to be compatible with 010/011)
 -- Run AFTER 011. Safe to re-run.
 --
--- What this fixes:
---  1. Email addresses in match assignments, scorer lists, and team owner fields are visible to
---     non-super-admin users who only need functional access.
---  2. No function exists to allow a user to read their OWN email in a privacy-safe way.
---  3. Mobile/contact information in team registrations is visible to all admins.
+-- rev 1 of this file also re-created phccl_list_match_assignments, phccl_my_assigned_matches, phccl_team_nominees_get and
+-- phccl_system_health from a pre-011 schema. On a database that already has 011 that fails (42P13: "cannot change return type")
+-- and, worse, would have removed 011's columns (scheduled_at, claim_status, toss_state, my_slot, ...) if forced through.
+-- Those four are therefore NOT touched here: they keep their 011 shape and the scorer screens keep working.
 --
--- New rules:
---  - Super Admins: see all emails and contact info (unchanged)
---  - Regular users: see ONLY their own email via new phccl_my_email() function
---  - All other functions: emails are redacted to '***@***.***' unless caller is super admin
---  - Registration contact field: visible only to super admins (was visible to all admins)
+-- What this does:
+--  1. phccl_my_email()  — a user can read their OWN email.
+--  2. phccl_private.redact_email() — returns '***@***.***' unless the caller is a super admin or it is the caller's own address.
+--  3. phccl_list_scorers / phccl_list_all_users / phccl_list_teams / phccl_list_registrations now redact emails, and the
+--     registration contact (mobile) is visible to super admins only.
+-- Optional (commented out at the bottom): redact scorer e-mails in the league-wide match list.
 
 -- ═══ 1. Helper: get my own email ═══════════════════════════════════════════════════════
 create or replace function public.phccl_my_email()
@@ -158,208 +158,35 @@ begin
     order by r.submitted_at desc;
 end $$;
 
--- ═══ 7. Update phccl_list_match_assignments: redact emails ════════════════════════════
--- Match assignments expose scorer_email and created_by_email to all scorers
--- Now only super admins see real emails; others see redacted
-create or replace function public.phccl_list_match_assignments(
-  p_status text default 'open',
-  p_limit int default 100
-)
-returns table(
-  match_id text,
-  title text,
-  team_a text,
-  team_b text,
-  overs int,
-  scorer_email text,
-  created_by_email text,
-  status text,
-  session_active boolean,
-  updated_at timestamptz,
-  can_manage boolean
-)
-language plpgsql stable security definer set search_path=public,auth as $$
-declare
-  me uuid := (select auth.uid());
-  my_email text;
-begin
-  if not public.phccl_is_scorer() then
-    raise exception 'Scorer role required' using errcode='42501';
-  end if;
-
-  select lower(email) into my_email from auth.users where id = me;
-
-  return query
-    select
-      m.match_id,
-      m.title,
-      m.team_a,
-      m.team_b,
-      m.overs,
-      phccl_private.redact_email(u_scorer.email::text) as scorer_email,
-      phccl_private.redact_email(u_creator.email::text) as created_by_email,
-      m.status,
-      (m.session_id is not null and m.session_expires_at > now()) as session_active,
-      m.updated_at,
-      (
-        public.phccl_is_admin()
-        or exists(
-          select 1 from public.phccl_team_scorers ts
-          where ts.user_id = me
-            and ts.team_role = 'team_admin'
-            and (ts.team_id = m.team_a or ts.team_id = m.team_b)
-        )
-      ) as can_manage
-    from public.phccl_match_assignments m
-    left join auth.users u_scorer on u_scorer.id = m.scorer_id
-    left join auth.users u_creator on u_creator.id = m.created_by
-    where
-      (p_status = 'all' or m.status = p_status)
-      and (
-        public.phccl_is_admin()
-        or m.scorer_id = me
-        or exists(
-          select 1 from public.phccl_team_scorers ts
-          where ts.user_id = me
-            and ts.team_role = 'team_admin'
-            and (ts.team_id = m.team_a or ts.team_id = m.team_b)
-        )
-      )
-    order by
-      case when m.status = 'open' then 1
-           when m.status = 'active' then 2
-           else 3
-      end,
-      m.updated_at desc
-    limit p_limit;
-end $$;
-
--- ═══ 8. Update phccl_my_assigned_matches: show my own email clearly ═══════════════════
-create or replace function public.phccl_my_assigned_matches()
-returns table(
-  match_id text,
-  title text,
-  team_a text,
-  team_b text,
-  overs int,
-  rules jsonb,
-  toss jsonb,
-  permissions jsonb,
-  setup_ok boolean,
-  status text,
-  updated_at timestamptz
-)
-language sql stable security definer set search_path=public as $$
-  select
-    m.match_id,
-    m.title,
-    m.team_a,
-    m.team_b,
-    m.overs,
-    m.rules,
-    m.toss,
-    m.permissions,
-    m.setup_ok,
-    m.status,
-    m.updated_at
-  from public.phccl_match_assignments m
-  where m.scorer_id = (select auth.uid())
-    and m.status in ('open','active')
-  order by m.updated_at desc
-  limit 30
-$$;
-
--- ═══ 9. New function: list team nominees with redacted emails ════════════════════════
--- Migration 011 added phccl_team_nominees_get which exposes emails to all scorers
--- Update it to redact non-super-admin viewers
-do $$
-begin
-  if exists(
-    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname = 'phccl_team_nominees_get'
-  ) then
-    execute $sql$
-      create or replace function public.phccl_team_nominees_get(p_team_id text)
-      returns table(team_id text, slot text, email text)
-      language plpgsql stable security definer set search_path=public,auth as $f$
-      begin
-        if not public.phccl_is_scorer() then
-          raise exception 'Scorer role required' using errcode='42501';
-        end if;
-        return query
-          select
-            n.team_id,
-            n.slot,
-            phccl_private.redact_email(n.email) as email
-          from public.phccl_team_nominees n
-          where n.team_id = p_team_id
-          order by n.slot;
-      end $f$;
-    $sql$;
-  end if;
-end $$;
-
--- ═══ 10. Documentation and health check update ════════════════════════════════════════
 comment on function public.phccl_my_email() is
   'Returns the authenticated user''s own email address. Used for self-viewing profile data.';
-
 comment on function phccl_private.redact_email(text) is
   'Redacts email addresses to ***@***.*** unless the caller is a super admin or viewing their own email.';
 
--- Update system health to check for this migration
-do $$
-begin
-  if exists(
-    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public' and p.proname = 'phccl_system_health'
-  ) then
-    execute $sql$
-      create or replace function public.phccl_system_health()
-      returns jsonb language plpgsql stable security definer set search_path=public as $f$
-      declare health jsonb := '{}';
-      begin
-        if not public.phccl_is_super_admin() then
-          raise exception 'Super admins only' using errcode='42501';
-        end if;
-        health := jsonb_build_object(
-          'migrations', jsonb_build_object(
-            '001_complete', exists(select 1 from pg_proc where proname='phccl_my_role'),
-            '002_roles_teams_fix', exists(select 1 from pg_proc where proname='phccl_my_roles'),
-            '003_admin_roles', exists(select 1 from pg_tables where schemaname='public' and tablename='phccl_admin_log'),
-            '004_player_email_link', exists(select 1 from pg_tables where schemaname='public' and tablename='phccl_player_email_links'),
-            '005_superadmin_users', exists(select 1 from pg_proc where proname='phccl_admin_create_user'),
-            '006_security_hardening', exists(select 1 from pg_constraint where conname='phccl_team_scorers_team_role_check'),
-            '008_owner_player_roles', exists(select 1 from pg_proc where proname='phccl_owns_team'),
-            '009_player_portal_link_safety', exists(select 1 from pg_proc where proname='phccl_player_portal_unlink'),
-            '010_match_assignments', exists(select 1 from pg_tables where schemaname='public' and tablename='phccl_match_assignments'),
-            '011_qwick_match', exists(select 1 from pg_tables where schemaname='public' and tablename='phccl_toss_links'),
-            '012_email_mobile_privacy', exists(select 1 from pg_proc where proname='phccl_my_email')
-          ),
-          'auth_users', (select count(*) from auth.users),
-          'roles_count', (select count(*) from public.phccl_roles),
-          'teams_count', (select count(*) from public.phccl_teams),
-          'privacy_functions', jsonb_build_object(
-            'phccl_my_email', exists(select 1 from pg_proc where proname='phccl_my_email'),
-            'redact_email', exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='phccl_private' and p.proname='redact_email')
-          )
-        );
-        return health;
-      end $f$;
-    $sql$;
-  end if;
-end $$;
-
--- ═══ SUMMARY ═══════════════════════════════════════════════════════════════════════════
--- After this migration:
---  ✓ Super Admins see all email addresses (unchanged)
---  ✓ Regular users see ONLY their own email via phccl_my_email()
---  ✓ All admin/scorer list functions redact emails to ***@***.*** for non-super-admins
---  ✓ Match assignments show redacted emails unless viewer is super admin
---  ✓ Team owner emails are redacted in team lists
---  ✓ Registration contact info (mobile/email) is redacted for non-super-admins
---  ✓ No mobile number columns exist in player records (they never did)
---  ✓ Player directory, cards, and portal remain unchanged (they never showed emails)
-
--- Run this health check after migration to verify:
---   select public.phccl_system_health();
-
+-- ═══ OPTIONAL — league-wide match list: hide scorer / creator / backup e-mails from non-super-admins ═══
+-- Same columns and types as 011, so it is a drop-in replacement. Effect in the app: "Scorer: <name>" in Matches shows ***
+-- to team admins / other scorers (the row's own scorer still sees their own address). Uncomment ONLY if you want that.
+/*
+create or replace function public.phccl_list_match_assignments(p_status text default 'open', p_limit int default 100) returns table(
+  match_id uuid, title text, team_a text, team_b text, overs int, status text, scorer_email text, created_by_email text,
+  created_at timestamptz, updated_at timestamptz, session_active boolean, can_manage boolean,
+  scheduled_at timestamptz, tournament_id text, backup_email text, claim_status text, toss_state text, setup_ok boolean)
+language sql stable security definer set search_path=public,auth as $$
+  select a.match_id,a.title,a.team_a,a.team_b,a.overs,a.status,
+         phccl_private.redact_email((select email::text from auth.users where id=a.scorer_id)),
+         phccl_private.redact_email((select email::text from auth.users where id=a.created_by)),
+         a.created_at,a.updated_at,
+         (a.session_id is not null and a.session_at>now()-make_interval(secs=>(public.phccl_setting('session_ttl_seconds'))::text::int)),
+         phccl_private.can_manage(a), a.scheduled_at,a.tournament_id,
+         phccl_private.redact_email((select email::text from auth.users where id=a.backup_scorer_id)),
+         a.claim_status,
+         (select t.state from public.phccl_match_toss t where t.match_id=a.match_id), phccl_private.setup_ok(a.setup)
+  from public.phccl_match_assignments a
+  where public.phccl_is_scorer()
+    and (public.phccl_is_admin() or a.created_by=(select auth.uid()) or a.scorer_id=(select auth.uid()) or a.backup_scorer_id=(select auth.uid())
+         or public.phccl_ta_of_match(a.setup) or (a.tournament_id is not null and phccl_private.t_rank(a.tournament_id)>=1))
+    and case coalesce(p_status,'open') when 'open' then a.status in ('scheduled','live') when 'all' then true else a.status=p_status end
+  order by a.updated_at desc
+  limit least(greatest(coalesce(p_limit,100),1),500)
+$$;
+*/
