@@ -1,0 +1,153 @@
+/* ════════════════════════════════════════════════════════════════════════════════
+   luxe-ultimate.css (rev 2.7) — "Luxe Ultimate". Loaded LAST, presentation only.
+   1  Obsidian palette (dark mode only; light theme keeps its own tokens)
+   2  Type hierarchy  — Manrope for display / numerals, DM Sans for reading
+   3  Cards · tables · headers
+   4  Active-status glow (live / in-progress) — crisp 1px border + soft halo, no layout cost
+   5  Zero-CLS + touch scrolling performance
+   6  Skeleton loaders (transform-only shimmer, same footprint as the real content)
+   7  Button states: hover · active · focus · disabled · loading (data-busy)
+   Everything that moves is gated on prefers-reduced-motion: no-preference.
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1 · Obsidian tokens ─────────────────────────────────────────────────────── */
+:root,:root[data-theme=dark]{
+ --bg:#08090c;--bg-glow1:rgba(200,241,105,.06);--bg-glow2:rgba(120,140,190,.07);
+ --surface:#0f1114;--surface-2:#14171b;--surface-3:#1b1f25;
+ --line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.15);
+ --text:#f1f3f7;--muted:#9aa1ad;--dim:#7c8493;
+ --tray:#0b0d10;--card-hi:rgba(255,255,255,.05);--hero1:#14201a;--hero2:#101216;
+ --btn-top:#262a31;--btn-bot:#181b20;--btn-edge:#050607;
+ --lu-card:linear-gradient(180deg,#15181d 0%,#101216 100%);
+ --lu-ring:0 0 0 1px var(--line);
+ --lu-lift:0 18px 44px -26px rgba(0,0,0,.85),0 2px 0 rgba(255,255,255,.035) inset;
+ --lu-live:var(--acc);
+ --lu-ease:cubic-bezier(.16,1,.3,1);
+}
+:root[data-theme=light]{
+ --lu-card:linear-gradient(180deg,#ffffff,#f6f8fc);
+ --lu-ring:0 0 0 1px var(--line);
+ --lu-lift:0 16px 36px -24px rgba(30,45,80,.35);
+ --lu-live:#4f9a14;--lu-ease:cubic-bezier(.16,1,.3,1);
+}
+:root:not([data-theme=light]) body{background-color:var(--bg)}
+:root:not([data-theme=light]) meta{color:#08090c}
+
+/* ── 2 · Typography ──────────────────────────────────────────────────────────── */
+body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-optical-sizing:auto;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.phead h1,.vhead h1,.vhead h2,.bp-t h1,.mth-t b,.tc-h b,.lc-name,.big,.lc-score,.tbl th{font-family:Manrope,'DM Sans',system-ui,sans-serif}
+.phead h1,.vhead h1,.bp-t h1{font-weight:800;letter-spacing:-.035em;line-height:1.05}
+.row.between>h2,.sect h2,.vsect h2,.sec-h h2{font-weight:800;letter-spacing:-.022em}
+h3{font-weight:700;letter-spacing:-.012em}
+.eyebrow{font:700 11px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--acc-text)}
+.muted,small{color:var(--muted)}
+.tv,.big,.lc-score,.tbl td,.tbl th,.pcd-s b,.pcd-m b,.tc-rec strong,.roll,.rs{font-variant-numeric:tabular-nums lining-nums}
+
+/* ── 3 · Cards · tables · headers ────────────────────────────────────────────── */
+:root:not([data-theme=light]) :is(.card,.vcard,.lcard,.mc,.board,.tcard,.pcd,.perf,.mhero,.vmh){
+ background:var(--lu-card);border-color:var(--line);box-shadow:var(--lu-lift),inset 0 1px 0 rgba(255,255,255,.045)}
+:root[data-theme=light] :is(.card,.vcard,.lcard,.mc,.tcard,.pcd,.perf){background:var(--lu-card);box-shadow:var(--lu-lift)}
+:is(.card,.vcard,.lcard,.mc,.tcard,.pcd,.perf){border-radius:var(--lx-r-m,16px)}
+.phead,.vhead{padding-block:4px 14px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.phead h1,.vhead h1{font-size:clamp(26px,5.2vw,38px)}
+
+.tscroll{border:1px solid var(--line);border-radius:14px;background:var(--lu-card);overscroll-behavior-x:contain}
+.tbl{font-size:13.5px}
+.tbl thead th{position:sticky;top:0;z-index:2;font:700 10.5px/1 Manrope,'DM Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);
+ padding:12px 12px;background:color-mix(in srgb,var(--surface-2) 92%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line-2)}
+.tbl td{padding:11px 12px;border-bottom:1px solid var(--line)}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl td.n,.tbl th.n{text-align:right}
+@media(hover:hover){.tbl tbody tr{transition:background .2s}.tbl tbody tr:hover td{background:color-mix(in srgb,var(--acc) 6%,transparent)}}
+.tbl tbody tr:first-child td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
+
+/* ── 4 · Active status — glowing accent border ───────────────────────────────── */
+@keyframes luPulse{0%,100%{box-shadow:var(--lu-lift),0 0 0 1px color-mix(in srgb,var(--lu-live) 70%,transparent),0 0 22px -6px color-mix(in srgb,var(--lu-live) 45%,transparent)}
+ 50%{box-shadow:var(--lu-lift),0 0 0 1px var(--lu-live),0 0 34px -4px color-mix(in srgb,var(--lu-live) 62%,transparent)}}
+:is(.lcard,.card,.mc,.board,.vmh,.vcard):has(.chip.live){border-color:color-mix(in srgb,var(--lu-live) 75%,transparent);outline:0;
+ box-shadow:var(--lu-lift),0 0 0 1px color-mix(in srgb,var(--lu-live) 70%,transparent),0 0 26px -8px color-mix(in srgb,var(--lu-live) 50%,transparent)}
+@media(prefers-reduced-motion:no-preference){:root:not([data-fx=lite]) #view :is(.lcard,.card,.mc,.board,.vmh,.vcard):has(.chip.live){animation:luPulse 3.4s ease-in-out infinite}}
+:is(.card,.mc,.vcard):has(.chip.warn){border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+:is(.card,.mc,.vcard):has(.chip.done){border-color:var(--line)}
+.chip.live{color:var(--acc-ink);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));border-color:var(--acc-edge);font:800 10.5px/1 Manrope,sans-serif;letter-spacing:.14em;
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent),0 6px 16px -6px color-mix(in srgb,var(--acc) 80%,transparent)}
+.chip.done{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--muted);border-color:var(--line-2)}
+[data-status=live],[data-status=active],.tcard.mine{border-color:color-mix(in srgb,var(--acc) 60%,transparent)}
+
+/* ── 5 · Zero-CLS + touch performance ────────────────────────────────────────── */
+html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+/* every box that receives live numbers keeps its size while digits change */
+.lc-score,.big,.roll,.pcd-s b,.tc-rec strong{min-width:2ch}
+.lc-score,.board .big{display:inline-block;text-align:right}
+.lc-logo,.lc-team img,.av,.tc-h .av,.pcd .av,.mh-team img{aspect-ratio:1/1;flex:none}
+img,svg{max-width:100%}img{height:auto}
+.lcard{min-height:176px}.vcard.sk-live{min-height:176px}
+.mc{min-height:132px}.tcard{min-height:112px}
+.board{contain:layout style}
+:is(.lcard,.vcard,.mc,.tcard,.pcd,.perf){contain:layout style}
+/* long player grids: skip off-screen rendering work, reserve the row height so the scrollbar never jumps */
+.pdir-grid>.pcd,.pdir-list>*{content-visibility:auto;contain-intrinsic-size:auto 168px}
+.pdir-list>*{contain-intrinsic-size:auto 68px}
+/* horizontal strips: native momentum, no scroll chaining into the page, snap */
+.seg,.vseg,.tscroll,.hscroll,.pchips,.car,.dp-spots{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-behavior:auto;touch-action:pan-x pan-y}
+.car{scroll-snap-type:x proximity}.car>*{scroll-snap-align:center}
+/* touch screens: no hover transforms (they stick after a tap) and no heavy blur on scrolling lists */
+@media(hover:none){
+ :is(.card,.vcard,.lcard,.tcard,.pcd,.mc,.perf,a.card):hover{transform:none}
+ :root:not([data-theme=light]) .tbl thead th{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface-2)}
+ a,button,[data-act]{touch-action:manipulation}
+}
+@media(max-width:640px){:is(.card,.vcard,.lcard,.mc,.tcard,.pcd){box-shadow:var(--lu-ring),0 10px 26px -20px rgba(0,0,0,.8)}}
+
+/* ── 6 · Skeletons — transform-only shimmer (compositor, no repaint) ─────────── */
+.sk{position:relative;overflow:hidden;background:color-mix(in srgb,var(--text) 7%,transparent)!important;animation:none!important;border-radius:8px}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--text) 13%,transparent),transparent)}
+@media(prefers-reduced-motion:no-preference){.sk::after{animation:luSheen 1.5s ease-in-out infinite}}
+@keyframes luSheen{to{transform:translateX(100%)}}
+.sk-wrap{display:grid;gap:14px;animation:luIn .35s var(--lu-ease) both}
+@keyframes luIn{from{opacity:0}to{opacity:1}}
+.sk-wrap~*{animation:luIn .35s var(--lu-ease) both}
+.sk-row{display:flex;align-items:center;gap:12px}.sk-row.sp{justify-content:space-between}
+.sk-col{display:grid;gap:8px;flex:1;min-width:0}
+.sk-live,.sk-sched,.sk-pcd{display:grid;gap:14px;align-content:start;padding:16px;pointer-events:none}
+.sk-sect{height:20px;width:38%;border-radius:6px}
+.sk-pill{height:22px;width:64px;border-radius:999px}
+.sk-logo{width:34px;height:34px;border-radius:50%;flex:none}.sk-logo.lg{width:52px;height:52px}
+.sk-score{width:64px;height:30px;border-radius:8px;flex:none}
+.sk-bar{height:8px;border-radius:99px;width:var(--w,100%)}
+.sk-avatar{width:40px;height:40px;border-radius:50%;flex:none}.sk-avatar.lg{width:56px;height:56px}
+.sk-rank{width:22px;height:22px;border-radius:6px;flex:none}
+.sk-lrow{display:grid;grid-template-columns:22px 40px minmax(60px,1fr) minmax(70px,38%);align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--lu-card);min-height:62px}
+.sk-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:12px;align-items:end}
+.sk-podium .sk{height:120px;border-radius:16px}.sk-podium .sk.tall{height:156px}
+.sk-pcd{min-height:150px;border:1px solid var(--line)}
+.sk-wrap .pdir-grid{content-visibility:visible}
+
+/* ── 7 · Buttons: hover · active · focus · disabled · loading ────────────────── */
+.btn,.icon-btn,.pchip,.rchip,.seg button,.vseg button,.padb,.ni,.vn{-webkit-user-select:none;user-select:none;
+ transition:transform .18s var(--lu-ease),box-shadow .25s var(--lu-ease),filter .2s,background-color .2s,border-color .2s,color .2s,opacity .2s}
+@media(hover:hover) and (pointer:fine){
+ .btn:not([disabled]):not([data-busy]):hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 24px -12px rgba(0,0,0,.7),0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent)}
+ .btn.primary:not([disabled]):not([data-busy]):hover{filter:brightness(1.05) saturate(1.08);box-shadow:0 14px 30px -12px color-mix(in srgb,var(--acc) 70%,transparent),0 0 0 1px var(--acc-edge)}
+ .btn.danger:not([disabled]):not([data-busy]):hover{box-shadow:0 12px 26px -12px rgba(238,91,114,.7)}
+ .icon-btn:not([disabled]):hover{filter:brightness(1.12);transform:translateY(-1px)}
+ .pchip:not(.on):hover,.rchip:not(.on):hover{border-color:var(--line-2);background:color-mix(in srgb,var(--text) 6%,transparent)}
+}
+.btn:not([disabled]):active,.icon-btn:not([disabled]):active,.pchip:active,.rchip:active{transform:translateY(1px) scale(.975);filter:brightness(.96);transition-duration:.06s}
+:is(.btn,.icon-btn,.pchip,.rchip,.seg button,.vseg button,.padb,.ni,.vn,a.card,a.tcard,a.pcd):focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 22%,transparent)}
+/* disabled: visibly inert, tells you so on hover, never fires (the dispatcher also ignores it) */
+.btn[disabled],.icon-btn[disabled],.btn[aria-disabled=true]{opacity:.42;filter:grayscale(.6);cursor:not-allowed;pointer-events:auto;box-shadow:none;transform:none}
+.btn[disabled]:active{transform:none;filter:grayscale(.6)}
+/* loading: same width/height (text stays, only hidden) → zero layout shift; spinner is centred */
+.btn[data-busy],.icon-btn[data-busy],.pchip[data-busy]{position:relative;color:transparent!important;pointer-events:none;cursor:progress;text-shadow:none}
+.btn[data-busy] *,.icon-btn[data-busy] *{color:transparent!important;fill:transparent;stroke:transparent;opacity:.0}
+.btn[data-busy]::before,.icon-btn[data-busy]::before,.pchip[data-busy]::before{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+ border:2.5px solid color-mix(in srgb,var(--spin,var(--text)) 28%,transparent);border-top-color:var(--spin,var(--text));opacity:1}
+.btn.primary{--spin:var(--acc-ink)}.btn.danger{--spin:#fff}
+@media(prefers-reduced-motion:no-preference){.btn[data-busy]::before,.icon-btn[data-busy]::before,.pchip[data-busy]::before{animation:luSpin .7s linear infinite}}
+@media(prefers-reduced-motion:reduce){.btn[data-busy]::before,.icon-btn[data-busy]::before{border-top-color:var(--spin,var(--text));border-right-color:var(--spin,var(--text))}}
+@keyframes luSpin{to{transform:rotate(360deg)}}
+.btn[data-busy]::after{display:none}
+/* the sync pill and live chip keep a fixed footprint so their label can change without a jump */
+.sync-pill{min-width:92px;justify-content:center}

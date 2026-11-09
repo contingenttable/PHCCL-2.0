@@ -7,7 +7,7 @@ test('luxe.css is linked after every other stylesheet and the SW cache was bumpe
   const html=read('index.html'),i=html.indexOf('href="luxe.css"');
   assert.ok(i>-1);
   for(const f of ['styles','premium','broadcast','pro','ux','qm','viewer-pro','release','presence'])assert.ok(html.indexOf(`href="${f}.css"`)<i,f);
-  assert.match(read('sw.js'),/phccl2-v22-player-squads/);
+  assert.match(read('sw.js'),/phccl2-v23-luxe-ultimate/);
   assert.match(read('app.js'),/import '\.\/luxe\.js'/);
 });
 
@@ -35,4 +35,13 @@ test('settings setup guide is a disclosure and lists migrations through 013',()=
   const js=read('views2.js');
   assert.match(js,/<details class="setup-guide">/);
   assert.match(js,/013_presence\.sql/);
+});
+
+test('Luxe Ultimate: stylesheet is last, skeletons + busy buttons are wired',()=>{
+  const html=read('index.html'),css=read('luxe-ultimate.css');
+  assert.ok(html.indexOf('luxe-ultimate.css')>html.indexOf('luxe-ultra.css'));
+  for(const k of ['.sk::after','[data-busy]','content-visibility','scrollbar-gutter','prefers-reduced-motion','.btn[disabled]',':has(.chip.live)'])assert.ok(css.includes(k),k);
+  assert.match(read('viewer.js'),/skelLive[\s\S]*skelBoard[\s\S]*skelSquad/);
+  assert.match(read('app.js'),/dataset\.busy='1'/);
+  assert.match(read('views2.js'),/skelSquad/);
 });

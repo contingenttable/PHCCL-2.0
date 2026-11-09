@@ -40,7 +40,12 @@ export function setRoll(el,value){const d=digits(value),rds=el.querySelectorAll(
 export function initRolls(root=document){const els=[...root.querySelectorAll('.roll')];if(!els.length)return;
  requestAnimationFrame(()=>requestAnimationFrame(()=>els.forEach(el=>{const d=digits(el.dataset.roll);el.querySelectorAll('.rs').forEach((r,i)=>r.style.setProperty('--n',d[i]??0))})))}
 
-const skel=n=>Array.from({length:n},()=>`<div class="vcard skel"><i class="sk w40"></i><i class="sk w80 h"></i><i class="sk w70 h"></i><i class="sk w55"></i></div>`).join('');
+const skel=n=>Array.from({length:n},()=>`<div class="vcard skel" aria-hidden="true"><i class="sk w40"></i><i class="sk w80 h"></i><i class="sk w70 h"></i><i class="sk w55"></i></div>`).join('');
+/* Luxe Ultimate skeletons — same footprint as the real content, so nothing jumps when data arrives. */
+const skA11y=label=>`role="status" aria-live="polite" aria-label="${label}"`;
+export const skelLive=()=>`<div class="sk-wrap" ${skA11y('Loading live matches')}><div class="sk-sect sk"></div><div class="lgrid">${Array.from({length:2},()=>`<div class="vcard sk-live" aria-hidden="true"><div class="sk-row"><i class="sk sk-pill"></i><i class="sk w40"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w40 h"></i><i class="sk sk-score"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w55 h"></i><i class="sk sk-score"></i></div><i class="sk sk-bar"></i></div>`).join('')}</div><div class="sk-sect sk"></div><div class="vcard sk-sched" aria-hidden="true"><i class="sk w40"></i><div class="sk-row sp"><i class="sk sk-logo lg"></i><i class="sk sk-pill w40"></i><i class="sk sk-logo lg"></i></div><i class="sk w55"></i></div></div>`;
+export const skelBoard=()=>`<div class="sk-wrap" ${skA11y('Loading leaderboards')}><div class="sk-podium" aria-hidden="true"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>${Array.from({length:7},(_,i)=>`<div class="sk-lrow" aria-hidden="true"><i class="sk sk-rank"></i><i class="sk sk-avatar"></i><i class="sk w40"></i><i class="sk sk-bar" style="--w:${92-i*10}%"></i></div>`).join('')}</div>`;
+export const skelSquad=(n=6)=>`<div class="sk-wrap" ${skA11y('Loading squads')}><div class="pdir-grid">${Array.from({length:n},()=>`<div class="pcd sk-pcd" aria-hidden="true"><div class="sk-row"><i class="sk sk-avatar lg"></i><div class="sk-col"><i class="sk w70"></i><i class="sk w40"></i></div></div><i class="sk sk-pill w40"></i><i class="sk sk-bar"></i></div>`).join('')}</div></div>`;
 const vhead=(eyebrow,title,sub='')=>`<div class="vhead"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
 const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(S.pub.err)}</small></div></div>`
  :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches saved on this device only. Live sharing for everyone starts once the league goes online.</small></div></div>`:'';
@@ -236,7 +241,7 @@ export function live(){
 
  let liveSection='';
  if(loading()){
-  liveSection=`<div class="lgrid">${skel(2)}</div>`;
+  liveSection=skelLive();
  }else if(hasLive){
   liveSection=`<div class="vsect"><h2>${icon('radio','vup-sect-ic')}Live now</h2></div>
    <div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
@@ -322,7 +327,7 @@ const bars=(rows,get,fmt,unit,off=0,top=0)=>{const max=Math.max(1,top,...rows.ma
 const podium=(rows,get,unit)=>{const top=rows.slice(0,3);if(!top.length)return '';const order=top.length===3?[1,0,2]:top.map((_,k)=>k);
  return `<div class="vpod n${top.length}">${order.map(k=>{const r=top[k],pl=k+1;return `<div class="vpd p${pl}" style="--i:${k}"><span class="vpd-crown">${pl===1?icon('award'):pl}</span><div class="vpd-av">${avatar(r.name,pl===1?'xl':'lg')}</div><b>${esc(r.name)}</b><small>${esc(r.team||'')}</small><strong>${get(r)}<em>${unit}</em></strong><i class="vpd-step"><span>${pl}</span></i></div>`}).join('')}</div>`};
 export function stats(){
- if(loading())return vhead('Tournament','Statistics')+skel(2);
+ if(loading())return vhead('Tournament','Statistics')+skelBoard();
  const a=aggregate(snaps()),t=a.totals,tab=S.pub.tab||'bat';
  const tiles=[['Matches',t.matches,'cal'],['Runs',t.runs,'bat'],['Wickets',t.wickets,'ball'],['Sixes',t.sixes,'zap']].map(([l,v,ic],k)=>`<div class="vtile vcard" style="--i:${k}"><em class="vt-ic">${icon(ic)}</em><span>${l}</span><strong>${roll(v,'t:'+l)}</strong></div>`).join('');
  const T=[['bat','Top scorers'],['bowl','Wickets'],['six','Sixes'],['team','Teams']];

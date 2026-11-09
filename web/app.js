@@ -327,14 +327,15 @@ async function syncTeamRecord(t,{create=false}={}){
 async function mergeServerTeams(){
  if(!cloudReady()||!loggedIn())return false;
  // admins / assigned scorers read the full server list; everybody else (Player accounts) reads the read-only league directory (migration 015)
- let rows;
+ let rows;S.dirState='loading';
  try{rows=isScorerRole()?await listTeams():await leagueDirectory();S.dirErr=''}
  catch(err){
-  if(!isScorerRole()){S.dirErr=/does not exist|schema cache|PGRST202|404/i.test(String(err?.message))?'missing':String(err?.message||'error');if(route().page==='teams')render()}
+  S.dirState='error';if(!isScorerRole()){S.dirErr=/does not exist|schema cache|PGRST202|404/i.test(String(err?.message))?'missing':String(err?.message||'error');if(route().page==='teams')render()}
   throw err}
  if(isScorerRole()){ // scorers also learn the OTHER teams' squads from the directory (opponents), best effort
   try{const all=await leagueDirectory();if(Array.isArray(all)){const seen=new Set((rows||[]).map(r=>r.id));rows=[...(rows||[]),...all.filter(r=>!seen.has(r.id))]}}catch{}}
- if(!Array.isArray(rows)||!rows.length)return false;
+ S.dirState='ok';
+ if(!Array.isArray(rows)||!rows.length){if(['teams','team'].includes(route().page))render();return false}
  let changed=false;const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
  for(const r of rows){
   let t=S.db.teams.find(x=>x.cloudId===r.id)||S.db.teams.find(x=>norm(x.name)===norm(r.name));
@@ -353,7 +354,8 @@ async function mergeServerTeams(){
   }
   if(t.cloudId!==r.id){t.cloudId=r.id;changed=true}
  }
- if(changed){persist();if(['teams','home','settings'].includes(route().page))render()}
+ if(changed){persist()}
+ if(['teams','team','home','settings'].includes(route().page))render();
  return changed;
 }
 /* Admin: teams that exist only in the private backup are copied to the shared table so Player accounts can see them. */
@@ -368,6 +370,7 @@ async function backfillTeams(){
 async function hydrateLeague({announce=false}={}){
  if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];S.myAdminTeamIds=null;S.myTeamRows=[];S.profile=null;S.playerPortal=null;return}
  clearTimeout(leagueTimer);
+ S.dirState='loading';if(['teams','team'].includes(route().page))render();
  try{
   await ensureAuthUser();
   S.league={state:'syncing',at:Date.now(),err:''};
@@ -1100,7 +1103,15 @@ Object.assign(A,makeActions({
 
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}},true);
-document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled)return;const fn=A[el.dataset.act];if(!fn)return;Promise.resolve(fn(el)).catch(err=>{console.error(err);notice(err.message||'Something went wrong','bad')})});
+/* Click dispatcher with a Luxe "busy" state: an async action that takes longer than 140 ms puts its button in a loading state
+   (spinner, no layout shift, double-tap blocked) until it settles — or until it opens a sheet and starts waiting for the person. */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled||el.dataset.busy)return;const fn=A[el.dataset.act];if(!fn)return;
+ const fail=err=>{console.error(err);notice(err.message||'Something went wrong','bad')};
+ const p=Promise.resolve(fn(el));
+ let iv=0;const off=()=>{clearInterval(iv);if(el.isConnected){delete el.dataset.busy;el.removeAttribute('aria-busy')}};
+ const t=setTimeout(()=>{if(document.querySelector('#sheetRoot .sheet-wrap'))return;el.dataset.busy='1';el.setAttribute('aria-busy','true');
+  iv=setInterval(()=>{if(document.querySelector('#sheetRoot .sheet-wrap'))off()},120)},140);
+ p.catch(fail).finally(()=>{clearTimeout(t);off()})});
 document.addEventListener('change',e=>{const t=e.target;if(t.dataset.change==='selectMatch'){S.selected=t.value;render()}else if(t.dataset.change==='statsT'){S.ui.statsT=t.value;render()}else if(t.id==='restore')restore(t)});
 document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.ui.playerQ=e.target.value;render()}});
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const d=Object.fromEntries(new FormData(f)),kind=f.dataset.form;

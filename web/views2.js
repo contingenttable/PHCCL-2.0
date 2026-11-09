@@ -6,6 +6,7 @@ import {spark,ring,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
 import {playerDirectory} from './directory.js';
+import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
 import {setCard,actionTile,fileTile,themeTile,setTabs,kpi} from './settings-ui.js';
@@ -25,6 +26,7 @@ export function teams(){
  const cards=sorted.map(t=>{const p=teamProfile(db,t.id),mine=myIds.has(t.id)||(!!t.cloudId&&myIds.has(t.cloudId))||isProfTeam(t);return `<a class="tcard card${mine?' mine':''}" href="#/team/${esc(t.id)}"><div class="tc-h">${av(t.id,'xl')}<div><b>${esc(t.name)}</b><small>${t.roster.length} players${mine?` · <span class="chip ok chip-xs">${capOf[t.id]==='team_admin'?'You manage this':capOf[t.id]==='scorer'?'You score':'Your team'}</span>`:''}</small></div></div><div class="tc-rec"><strong>${p.won}<i>–</i>${p.lost}</strong><small>${fx(p.winPct,0)}% win · ${p.res.length} played</small></div>${formChips(p.form)}</a>`}).join('');
  const myT=db.teams.find(isProfTeam),me=resolveLinkedPlayer(db,pf);
  const hero=myT&&pf?`<a class="myteam-hero card" href="#/team/${esc(myT.id)}">${av(myT.id,'xl')}<div class="mth-t"><span class="eyebrow">Your team</span><b>${esc(myT.name)}</b><small>${me?`Playing as <strong>${esc(me.name)}</strong> · `:''}${myT.roster.length} in the squad</small></div><span class="btn sm primary">${icon('users')}View squad</span></a>`:'';
+ if(S.dirState==='loading'&&!db.teams.length)return head('Teams & players',{eyebrow:'Squads'})+skelSquad(6);
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
   +hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to run migration 015_league_directory.sql.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
   +playerDirectory();
@@ -32,7 +34,7 @@ export function teams(){
 
 /* ---------- TEAM PROFILE ---------- */
 export function team(id){
- const db=S.db,p=teamProfile(db,id);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
+ const db=S.db,p=teamProfile(db,id);if(!p&&S.dirState==='loading')return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+skelSquad(4);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
  const t=p.team,tab=['overview','squad','stats'].includes(S.ui.teamTab)?S.ui.teamTab:'overview',canManage=canEditTeam(t);
  const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${[...t.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${av(t.id,'xxl')}<div class="bp-t"><span class="eyebrow">Team</span><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.roster.length} players</span><span class="chip">${p.played.length} matches</span>${formChips(p.form)}</div></div><div class="bp-r">${ring(p.winPct,fx(p.winPct,0)+'%','Win rate')}</div></div>${canManage?`<div class="bp-actions"><button class="btn primary sm" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn sm" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>${p.played.length?'':`<button class="btn sm danger icon-only" data-act="delteam" data-id="${esc(t.id)}" aria-label="Delete team" title="Delete team">${icon('trash')}</button>`}</div>`:''}</section>`;
  const tiles=`<div class="stat-strip">${tile('Played',p.res.length)}${tile('Won',p.won)}${tile('Lost',p.lost)}${tile('Tied',p.tied)}${tile('Avg score',fx(p.avg,0),`RR ${fx(p.rr,2)}`)}${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—')}</div>`;
