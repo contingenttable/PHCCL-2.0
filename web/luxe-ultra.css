@@ -1,0 +1,16 @@
+/* luxe-ultra.css — player-account polish (loaded last).
+   "Your team" hero + gold-edged own team card + "You" badge on the linked squad player. */
+a.myteam-hero.card{display:flex;flex-direction:row;grid-template-columns:none;align-items:center;gap:16px;padding:16px 18px;margin:0 0 18px;position:relative;overflow:hidden;
+ border:1px solid color-mix(in srgb,var(--gold,#e8b64c) 55%,transparent);
+ background:linear-gradient(120deg,color-mix(in srgb,var(--gold,#e8b64c) 16%,var(--card,transparent)),var(--card,transparent) 62%);
+ box-shadow:0 14px 40px -18px color-mix(in srgb,var(--gold,#e8b64c) 55%,transparent);text-decoration:none;color:inherit}
+.myteam-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.10) 50%,transparent 60%);transform:translateX(-120%)}
+@media(prefers-reduced-motion:no-preference){.myteam-hero::after{animation:mthSheen 5.5s ease-in-out 1.2s infinite}}
+@keyframes mthSheen{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.mth-t{flex:1;min-width:0;display:grid;gap:2px}
+.mth-t b{font:800 clamp(18px,4.6vw,24px) Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mth-t small{color:var(--dim)}.mth-t strong{color:var(--text)}
+@media(max-width:520px){.myteam-hero{flex-wrap:wrap}.myteam-hero .btn{width:100%;justify-content:center}}
+.tcard.mine{border-color:color-mix(in srgb,var(--gold,#e8b64c) 50%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--gold,#e8b64c) 28%,transparent),0 12px 34px -20px color-mix(in srgb,var(--gold,#e8b64c) 60%,transparent)}
+.pcd.is-me{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 70%,transparent),0 14px 36px -18px color-mix(in srgb,var(--acc) 70%,transparent)}
+.chip.you-chip{background:var(--acc);color:#0b1408;font-weight:800;border-color:transparent}

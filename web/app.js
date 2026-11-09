@@ -8,7 +8,7 @@ import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
-import {getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
@@ -260,6 +260,7 @@ let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
 hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
  leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
+let dirAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!cloudReady()||!loggedIn()||isScorerRole()||Date.now()-dirAt<60000)return;dirAt=Date.now();mergeServerTeams().catch(()=>{})});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
 const stamp=iso=>Date.parse(iso)||0;
@@ -325,7 +326,15 @@ async function syncTeamRecord(t,{create=false}={}){
    Matching: same cloudId → skip; same name → just link; otherwise create team + players locally. */
 async function mergeServerTeams(){
  if(!cloudReady()||!loggedIn())return false;
- const rows=await listTeams();if(!Array.isArray(rows)||!rows.length)return false;
+ // admins / assigned scorers read the full server list; everybody else (Player accounts) reads the read-only league directory (migration 015)
+ let rows;
+ try{rows=isScorerRole()?await listTeams():await leagueDirectory();S.dirErr=''}
+ catch(err){
+  if(!isScorerRole()){S.dirErr=/does not exist|schema cache|PGRST202|404/i.test(String(err?.message))?'missing':String(err?.message||'error');if(route().page==='teams')render()}
+  throw err}
+ if(isScorerRole()){ // scorers also learn the OTHER teams' squads from the directory (opponents), best effort
+  try{const all=await leagueDirectory();if(Array.isArray(all)){const seen=new Set((rows||[]).map(r=>r.id));rows=[...(rows||[]),...all.filter(r=>!seen.has(r.id))]}}catch{}}
+ if(!Array.isArray(rows)||!rows.length)return false;
  let changed=false;const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
  for(const r of rows){
   let t=S.db.teams.find(x=>x.cloudId===r.id)||S.db.teams.find(x=>norm(x.name)===norm(r.name));
@@ -347,6 +356,15 @@ async function mergeServerTeams(){
  if(changed){persist();if(['teams','home','settings'].includes(route().page))render()}
  return changed;
 }
+/* Admin: teams that exist only in the private backup are copied to the shared table so Player accounts can see them. */
+async function backfillTeams(){
+ if(!isAdmin()||!S.db.teams.length)return;
+ const missing=S.db.teams.filter(t=>!t.cloudId);if(!missing.length)return;
+ try{
+  await syncTeams(missing.map(t=>({id:t.id,name:t.name,players:(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean)})));
+  await mergeServerTeams().catch(()=>{});
+ }catch(err){console.warn('team backfill',err?.message)}
+}
 async function hydrateLeague({announce=false}={}){
  if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];S.myAdminTeamIds=null;S.myTeamRows=[];S.profile=null;S.playerPortal=null;return}
  clearTimeout(leagueTimer);
@@ -363,10 +381,11 @@ async function hydrateLeague({announce=false}={}){
    skipCloud=true;
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
    S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
-   await mergeServerTeams().catch(()=>{});if(isAdmin())refreshPending();
+   await mergeServerTeams().catch(()=>{});await backfillTeams();if(isAdmin())refreshPending();
    S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from Supabase','ok');render();return;
   }
   await mergeServerTeams().catch(e=>console.warn('team merge',e.message));
+  await backfillTeams();
   if(isAdmin())refreshPending();
   if(!leagueEmpty(S.db))await pushLeague(S.db);
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}

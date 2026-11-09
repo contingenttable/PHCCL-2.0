@@ -7,7 +7,7 @@ test('luxe.css is linked after every other stylesheet and the SW cache was bumpe
   const html=read('index.html'),i=html.indexOf('href="luxe.css"');
   assert.ok(i>-1);
   for(const f of ['styles','premium','broadcast','pro','ux','qm','viewer-pro','release','presence'])assert.ok(html.indexOf(`href="${f}.css"`)<i,f);
-  assert.match(read('sw.js'),/phccl2-v21-luxemax/);
+  assert.match(read('sw.js'),/phccl2-v22-player-squads/);
   assert.match(read('app.js'),/import '\.\/luxe\.js'/);
 });
 

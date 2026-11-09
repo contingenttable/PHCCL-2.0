@@ -229,6 +229,10 @@ export const approveRegistration=(regId,note='',ownerEmail='',teamName='',ownerP
 
 /* Server-side teams created by approvals (visible to every admin / assigned scorer) */
 export const listTeams=()=>api('/rest/v1/rpc/phccl_list_teams',{method:'POST',authenticated:true,body:{}});
+/* Every signed-in account (Player included) — all teams + squad names, read-only (migration 015). */
+export const leagueDirectory=()=>api('/rest/v1/rpc/phccl_league_directory',{method:'POST',authenticated:true,body:{}});
+/* Admin: copy teams that only live in the private league backup into the shared table so players can see them (migration 015). */
+export const syncTeams=teams=>api('/rest/v1/rpc/phccl_sync_teams',{method:'POST',authenticated:true,body:{p_teams:teams}});
 export const createTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_create_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
 export const updateTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_update_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
 /* Admin: reject */

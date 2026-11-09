@@ -31,3 +31,16 @@ test('splitPlayer separates a shared record and moves that team\'s history',()=>
  assert.ok(a.roster.includes(out[0].playerId)&&!a.roster.includes(v));assert.ok(b.roster.includes(v)&&!b.roster.includes(out[0].playerId));
  const p=project(inn,m.rules);assert.equal(p.batters[out[0].playerId].runs,4);assert.equal(p.batters[v],undefined)});
 test('splitPlayer refuses single-team players',()=>{const db=blank();const a=team(db,'A',['X']);assert.throws(()=>splitPlayer(db,a.roster[0],a.id),/only in one team/)});
+
+import {readFileSync as _rf} from 'node:fs';
+test('player accounts read teams through the league directory (migration 015) and the UI marks their own team',()=>{
+  const rd=f=>_rf(new URL('../'+f,import.meta.url),'utf8');
+  const sql=_rf(new URL('../../supabase/migrations/015_league_directory.sql',import.meta.url),'utf8');
+  assert.match(sql,/phccl_league_directory\(\)/);
+  assert.doesNotMatch(sql,/owner_email/,'directory must not expose owner e-mail');
+  assert.match(rd('cloud.js'),/phccl_league_directory/);
+  assert.match(rd('app.js'),/leagueDirectory\(\)/);
+  assert.match(rd('views2.js'),/myteam-hero/);
+  assert.match(rd('playercard.js'),/you-chip/);
+  assert.ok(rd('index.html').indexOf('luxe-ultra.css')>rd('index.html').indexOf('luxe-max.css'));
+});
