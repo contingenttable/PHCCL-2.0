@@ -1,0 +1,24 @@
+# Migration run order
+
+Two numbers are reused (`001`, `002`, `003`, `004`) because the project grew from an older "live publish" setup into the full role system.
+**Do not rename applied files** — the app's error messages and the README refer to them by name. Use this table instead.
+
+| Order | File | Notes |
+|---|---|---|
+| 1 | `001_complete.sql` | Base schema (new installs start here) |
+| 2 | `002_roles_teams_fix.sql` | |
+| 3 | `003_hardening.sql` | |
+| 4 | `004_player_email_link.sql` | |
+| 5 | `005_superadmin_users.sql` | |
+| 6 | `006_security_hardening.sql` | |
+| 7 | `007_lock_legacy_tables.sql` | |
+| 8 | `008_owner_player_roles.sql` | |
+| 9 | `009_player_portal_link_safety.sql` | |
+| 10 | `010_match_assignments.sql` | |
+| 11 | `011_qwick_match.sql` | Quick Match (the file name keeps its original spelling) |
+| 12 | `012_email_mobile_privacy.sql` | |
+| 13 | `013_presence.sql` | |
+| 14 | `014_password_nudge.sql` | optional |
+
+**Not part of a fresh install:** `001_phccl.sql`, `002_live_publish.sql`, `003_admin_roles.sql`, `004_league_sync.sql` are the older line.
+Run only the ones your database is missing, and run `supabase/diagnostics.sql` afterwards.

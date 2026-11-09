@@ -66,5 +66,5 @@ function fmtMatchDate(str){
 }
 export function shareText(m){
  const parts=m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const p=project(i,m.rules);return `${name(i.batting)} ${p.runs}/${p.wickets} (${p.overs})`});
- const o=outcome(m);return `🏏 ${name(m.teamA)} vs ${name(m.teamB)}\n${parts.join('\n')}\n${o?resultText(m,name):m.status==='completed'?'Completed':'LIVE'}\nScored on local`;
+ const o=outcome(m);return `🏏 ${name(m.teamA)} vs ${name(m.teamB)}\n${parts.join('\n')}\n${o?resultText(m,name):m.status==='completed'?'Completed':'LIVE'}\nScored on PHCCL`;
 }

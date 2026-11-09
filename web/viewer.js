@@ -43,7 +43,7 @@ export function initRolls(root=document){const els=[...root.querySelectorAll('.r
 const skel=n=>Array.from({length:n},()=>`<div class="vcard skel"><i class="sk w40"></i><i class="sk w80 h"></i><i class="sk w70 h"></i><i class="sk w55"></i></div>`).join('');
 const vhead=(eyebrow,title,sub='')=>`<div class="vhead"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
 const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(S.pub.err)}</small></div></div>`
- :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches stored on this device. Connect Supabase so everyone can follow live.</small></div></div>`:'';
+ :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches saved on this device only. Live sharing for everyone starts once the league goes online.</small></div></div>`:'';
 
 const chaseText=(s,i)=>{if(!i.target)return '';const need=i.target-i.runs,left=s.overs*bpOf(s)-i.balls;
  return need>0?`Need <b>${need}</b> from <b>${Math.max(0,left)}</b> balls`:'Target reached'};
@@ -58,9 +58,12 @@ function progOf(s,i){
 const progHtml=(id,s,i)=>{const g=progOf(s,i);if(!g)return '';
  return `<div class="lc-prog ${g.kind}" data-k="${esc(id)}:prog" data-sig="${g.kind}${g.pct}${esc(g.r)}"><div class="lp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.pct}"><i style="--w:${g.pct}%"></i></div><div class="lp-t"><span>${esc(g.l)}</span><span>${esc(g.r)}</span></div></div>`};
 const curInn=s=>[...s.innings].reverse().find(i=>i.live)||s.innings.at(-1);
+/* Hidden delivery marker: lets lux-pro.js announce exactly ONE new ball (4 / 6 / wicket) instead of guessing from a 5-second score delta. */
+const nbHtml=(id,i)=>{if(!i||!i.nb)return '';const e=i.recent?.at(-1),ev=!e?'':e.wicket?'wicket':e.bat===6?'six':e.bat===4?'four':'run';
+ return `<i class="px-nb" hidden data-k="${esc(id)}:nb" data-sig="${i.nb}"><b data-nb="${i.nb}" data-ev="${ev}"></b></i>`};
 /* Chase meter (second innings only) — rule-of-thumb estimate, see lux-math.js. data-k + data-sig let patch() update it in place. */
-const meterHtml=(id,s,i)=>{if(!i||!i.target||!isLive(s))return '';
- const m=chaseMeter({target:i.target,runs:i.runs,balls:i.balls,total:s.overs*bpOf(s),wickets:i.wickets,maxWickets:s.mw||10,bp:bpOf(s)});if(!m)return '';
+const meterHtml=(id,s,i)=>{if(!i||!i.target||!s.mw||!isLive(s))return '';
+ const m=chaseMeter({target:i.target,runs:i.runs,balls:i.balls,total:s.overs*bpOf(s),wickets:i.wickets,maxWickets:s.mw,bp:bpOf(s)});if(!m)return '';
  return `<div class="lc-meter ${m.tone}" data-k="${esc(id)}:meter" data-sig="${m.pct}${m.tone}"><div class="mt-h"><span>${esc(i.batting)} chase meter</span><b>${m.pct}%</b></div><div class="mt-bar" role="img" aria-label="Chase meter ${m.pct} percent"><i style="--w:${m.pct}%"></i></div><small>${esc(m.label)}</small></div>`};
 
 function teamRow(s,id,team,idx){
@@ -204,12 +207,12 @@ function liveCard({id,snap:s}){
   <div class="lc-top"><span class="chip live">LIVE</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov${s.venue?` · ${esc(s.venue)}`:''}</small></div>
   ${teamRow(s,id,s.teamA)}${teamRow(s,id,s.teamB)}
   <p class="lc-meta" data-k="${esc(id)}:meta" data-sig="${esc(sig+(i?.target||''))}">${i?(chaseText(s,i)||`CRR <b>${i.runRate.toFixed(2)}</b>`):''}</p>
-  ${progHtml(id,s,i)}${meterHtml(id,s,i)}
+  ${progHtml(id,s,i)}${meterHtml(id,s,i)}${nbHtml(id,i)}
   <div class="lc-over" data-k="${esc(id)}:over" data-sig="${esc(over.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${over.map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
   ${i&&(i.striker||i.bowler)?`<p class="lc-crease" data-k="${esc(id)}:crease" data-sig="${esc(i.striker+i.nonStriker+i.bowler)}">${i.striker?`<span>${esc(i.striker)} <em>*</em></span>`:''}${i.nonStriker?`<span>${esc(i.nonStriker)}</span>`:''}${i.bowler?`<span class="bw">${icon('ball')}${esc(i.bowler)}</span>`:''}</p>`:''}
   <div class="lc-foot">
     <span>Match centre</span>${icon('next','chev')}
-    <button type="button" class="lc-broadcast-btn" data-act="openbc" data-id="${esc(id)}" title="Premium broadcast view">📺 Broadcast</button>
+    <button type="button" class="lc-broadcast-btn" data-act="openbc" data-id="${esc(id)}" title="Premium broadcast view" aria-label="Open broadcast view">${icon('radio')}<span>Broadcast</span></button>
   </div></a>`;
 }
 function miniResult({id,snap:s}){
@@ -299,7 +302,7 @@ export function match(id){
  const {b,w}=topLine(s),liveNow=isLive(s);
  const hero=`<div class="vcard vmh vt-hero" data-live="${esc(id)}"><div class="lc-top"><span class="chip ${isDone(s)?'done':liveNow?'live':''}">${isDone(s)?'RESULT':liveNow?'LIVE':'UPCOMING'}</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov${s.venue?` · ${esc(s.venue)}`:''}</small></div>
   <div class="vm-row">${[s.teamA,s.teamB].map(t=>{const i=inningsOf(s,t),n=s.innings.indexOf(i);return `<div class="vm-t${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'lg')}<b>${esc(t)}</b>${i&&i.balls>0?`<span class="vm-sc">${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)}</span><small>${esc(i.overs)} ov</small>`:'<small>Yet to bat</small>'}</div>`}).join('<span class="vs">VS</span>')}</div>
-  ${liveNow&&inn?progHtml(id,s,inn)+meterHtml(id,s,inn):''}
+  ${liveNow&&inn?progHtml(id,s,inn)+meterHtml(id,s,inn)+nbHtml(id,inn):''}
   <p class="vm-res" data-k="${esc(id)}:res" data-sig="${esc(s.result+(inn&&chaseText(s,inn)))}">${esc(s.result||'')||(liveNow&&inn?(chaseText(s,inn)||`CRR ${inn.runRate.toFixed(2)}`):'')}</p></div>`;
  const tabs=s.innings.length>1?`<div class="vseg" role="tablist">${s.innings.map((i,k)=>`<button role="tab" aria-selected="${k===sel}" class="${k===sel?'on':''}" data-act="vinn" data-v="${k}">${esc(i.batting)}</button>`).join('')}</div>`:'';
  const perf=(b&&b.runs>0)||(w&&w.wickets>0)?`<div class="vperf">${b&&b.runs>0?`<div class="vcard"><span class="eyebrow">Top batter</span><div class="pf">${avatar(b.name,'lg')}<div><b>${esc(b.name)}</b><small>${esc(b.team)}</small></div><strong>${b.runs}<em>(${b.balls})</em></strong></div></div>`:''}${w&&w.wickets>0?`<div class="vcard"><span class="eyebrow">Top bowler</span><div class="pf">${avatar(w.name,'lg')}<div><b>${esc(w.name)}</b><small>${esc(w.team)}</small></div><strong>${w.wickets}/${w.runs}</strong></div></div>`:''}</div>`:'';

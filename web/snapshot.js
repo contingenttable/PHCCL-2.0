@@ -14,7 +14,7 @@ export function buildSnapshot(m,db,project){
  const innings=m.innings.filter((inn,i)=>i===0||inn.events.some(e=>e.type==='ball')).map(inn=>{
   const p=project(inn,m.rules);
   return {
-   batting:nm(inn.batting),bowling:nm(inn.bowling),runs:p.runs,wickets:p.wickets,overs:p.overs,balls:p.balls,
+   batting:nm(inn.batting),bowling:nm(inn.bowling),runs:p.runs,wickets:p.wickets,overs:p.overs,balls:p.balls,nb:inn.events.filter(e=>e.type==='ball').length,
    runRate:+p.runRate.toFixed(2),target:inn.target||null,live:inn.status==='live',extras:p.extras,
    striker:p.striker?nm(p.striker):'',nonStriker:p.nonStriker?nm(p.nonStriker):'',bowler:p.bowler?nm(p.bowler):'',
    batters:Object.entries(p.batters).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,runs:v.runs,balls:v.balls,fours:v.fours,sixes:v.sixes,out:v.out?v.out.kind:null}}),
@@ -32,10 +32,10 @@ export function normalizeRow(row){
  const x=row?.score_snapshot||{};
  const ints=(a,f)=>(Array.isArray(a)?a:[]).slice(0,40).map(f);
  return {id:str(row?.id,40),updatedAt:str(row?.updated_at||x.updatedAt,40),snap:{
-  teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:Math.min(11,Math.max(1,num(x.mw,10)))||10,status:x.status==='completed'?'completed':'live',result:str(x.result,160),
+  teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),
   venue:str(x.venue),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   innings:ints(x.innings,i=>({batting:str(i?.batting),bowling:str(i?.bowling),runs:num(i?.runs),wickets:num(i?.wickets),overs:str(i?.overs,8)||'0.0',
-   balls:num(i?.balls),runRate:num(i?.runRate),target:i?.target?num(i.target):null,live:!!i?.live,
+   balls:num(i?.balls),nb:num(i?.nb),runRate:num(i?.runRate),target:i?.target?num(i.target):null,live:!!i?.live,
    striker:str(i?.striker),nonStriker:str(i?.nonStriker),bowler:str(i?.bowler),
    extras:{wide:num(i?.extras?.wide),noBall:num(i?.extras?.noBall),bye:num(i?.extras?.bye),legBye:num(i?.extras?.legBye)},
    batters:ints(i?.batters,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),

@@ -61,7 +61,7 @@ Open **Settings → Load demo league** (or Home → Load demo league) to explore
 
 ## What's new in revision 7 — ultra-premium polish
 
-* **Device PIN pad.** Without Supabase the scorer gate is now a tactile 0–9 keypad with dot indicators (physical keyboard works too). **First time on a device the PIN is `7258`.** After that: *Settings → Security → Change PIN* (needs the current PIN, 4–8 digits, the factory PIN can't be re-chosen). Stored as a salted PBKDF2 hash; wrong attempts back off (2 s, 4 s, 8 s …). Unlock plays a short ball-spin / fade, wrong PIN shakes the dots and vibrates on Android.
+* **Device PIN pad.** Without Supabase the scorer gate is now a tactile 0–9 keypad with dot indicators (physical keyboard works too). **First time on a device the PIN is the built-in default.** After that: *Settings → Security → Change PIN* (needs the current PIN, 4–8 digits, the factory PIN can't be re-chosen). Stored as a salted PBKDF2 hash; wrong attempts back off (2 s, 4 s, 8 s …). Unlock plays a short ball-spin / fade, wrong PIN shakes the dots and vibrates on Android.
 * **Viewer arena now follows the theme.** It used to be dark-only; it now has a full light palette, and a theme button in its header. Light-theme contrast bug fixed (batting-team name was white on white).
 * **Theme switch transition:** the new theme grows as a circle from the toggle button.
 * **Directional page transitions:** tabs slide left/right depending on where you are going; chrome stays still.

@@ -332,7 +332,7 @@ export function settings({embedded=false}={}){
  return `<div class="set-hero">${embedded?'':head('Settings',{eyebrow:'Preferences & data'})}${cloudBanner}${kpis}</div>`
   +(avail.length>1?setTabs(avail,cur,{people:S.pendingRegs||0}):'')
   +panel('general',general)+(canPeople?panel('people',peopleHtml):'')+(canSystem?panel('system',systemHtml):'')
-  +`<p class="mini c mt">local · rev 16 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
+  +`<p class="mini c mt">PHCCL · rev 16 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
 /* ---------- MY ACCOUNT: every hat the signed-in account wears — roles, per-team rights, and which squad player it is ---------- */

@@ -25,7 +25,7 @@ Reviewed in headless Chromium (390 px phone, 1360 px desktop, dark + light) on t
 
 ## Not changed (recommendations)
 - `public-config.js` ships a live Supabase URL + anon key. Anon keys are meant to be public; confirm RLS with `supabase/diagnostics.sql`.
-- Default PIN `7258` is in the source and README; change it on first use.
+- Default PIN the built-in default is in the source and README; change it on first use.
 - Ten stylesheets (~4,000 lines) layer overrides on each other; consolidating them into one token file is the next big maintainability win.
 - Scorer Stats and Viewer Stats are separate implementations of near-identical screens.
 

@@ -22,7 +22,9 @@
 .board[data-live-board="1"]:after,.lcard:after,.vt-hero[data-live]:after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;z-index:2;
  background:conic-gradient(from var(--px-ang),transparent 0 62%,color-mix(in srgb,var(--acc) 85%,transparent) 80%,var(--px-four) 90%,transparent 100%);
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
- animation:pxSpin 6s linear infinite;opacity:.9}
+ --px-ang:40deg;opacity:.9}
+@media(hover:hover) and (pointer:fine){.lcard:hover:after,.board[data-live-board="1"]:hover:after{animation:pxSpin 4s linear 2}}
+.board.ev-six:after,.board.ev-four:after,.board.ev-wicket:after,.lcard[class*="ev-"]:after,.vt-hero[class*="ev-"]:after{animation:pxSpin 1.6s linear 2}
 .lcard:after{opacity:.75}
 
 /* ───────── event banner + board reactions (inserted by lux-pro.js) ───────── */
@@ -49,17 +51,17 @@
 .board .bd-score .big{background:linear-gradient(180deg,var(--text) 30%,color-mix(in srgb,var(--text) 55%,var(--acc)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 6px 18px color-mix(in srgb,var(--acc) 22%,transparent))}
 .board .bd-score .big i{-webkit-text-fill-color:var(--acc-text)}
 .board .bd-team .av{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 30%,transparent),0 10px 26px -8px color-mix(in srgb,var(--acc) 55%,transparent)}
-.board .chip.live{animation:pxBeat 1.8s ease-out infinite}
+.board .chip.live{animation:pxBeat 1.8s ease-out 4}
 .board .chase .bar{position:relative;overflow:hidden}
 .board .chase .bar i{position:relative;overflow:hidden;transition:width .8s var(--px-out)}
-.board .chase .bar i:after,.lp-bar i:after,.mt-bar i:after{content:"";position:absolute;inset:0 auto 0 0;width:38%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:pxGleam 2.2s ease-in-out infinite}
+.board .chase .bar i:after,.lp-bar i:after,.mt-bar i:after{content:"";position:absolute;inset:0 auto 0 0;width:38%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:pxGleam 2.2s ease-in-out 3}
 
 .sc-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 4px}
 .sc-strip span{padding:9px 4px 8px;border-radius:14px;background:var(--tray);box-shadow:inset 0 2px 6px var(--tray-lo);text-align:center;animation:pxIn .5s var(--px-out) both}
 .sc-strip span:nth-child(2){animation-delay:.05s}.sc-strip span:nth-child(3){animation-delay:.1s}.sc-strip span:nth-child(4){animation-delay:.15s}
 .sc-strip b{display:block;font:800 17px/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.03em}
 .sc-strip b em{font-style:normal;font-weight:700;font-size:11px;color:var(--muted);margin-left:3px}
-.sc-strip small{display:block;margin-top:3px;font:800 8.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.sc-strip small{display:block;margin-top:3px;font:800 9.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .sc-strip span:nth-child(2) b{color:var(--acc-text)}.sc-strip span:nth-child(1) b{color:var(--info)}
 
 /* chase meter — scorer board and viewer cards share one look */
@@ -79,7 +81,7 @@
 
 /* run keypad: labelled, glossy, with depth + colour glow */
 .padb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;overflow:hidden;transition:transform .12s var(--px-out),box-shadow .2s,filter .2s}
-.padb .pk-n{line-height:1}.padb .pk-s{font:800 8.5px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;opacity:.62}
+.padb .pk-n{line-height:1}.padb .pk-s{font:800 9.5px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
 .padb:after{content:"";position:absolute;inset:0 0 52% 0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.2),transparent);pointer-events:none}
 .padb.four{box-shadow:0 0 0 1px rgba(95,176,255,.25),0 12px 26px -12px rgba(95,176,255,.85)}
 .padb.six{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent),0 12px 26px -12px color-mix(in srgb,var(--acc) 90%,transparent)}
@@ -88,25 +90,25 @@
 .padb.six.px-hit{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 60%,transparent),0 0 34px color-mix(in srgb,var(--acc) 80%,transparent)}
 .padb.wk.px-hit{box-shadow:0 0 0 3px rgba(255,93,122,.6),0 0 34px rgba(255,93,122,.8)}
 .oncrease .oc:nth-child(1){position:relative;border-color:color-mix(in srgb,var(--acc) 40%,var(--line-2))}
-.oncrease .oc:nth-child(1):after{content:"";position:absolute;right:12px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 60%,transparent);animation:pxBeat 1.8s ease-out infinite;color:var(--acc)}
+.oncrease .oc:nth-child(1):after{content:"";position:absolute;right:12px;top:12px;width:8px;height:8px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc)}
 .comm .cm:first-child{animation:pxSlide .45s var(--px-out) both}
 
 /* ───────── LIVE viewer ───────── */
 .lcard{overflow:hidden}
-.lcard .chip.live{animation:pxBeat 1.8s ease-out infinite}
+.lcard .chip.live{animation:pxBeat 1.8s ease-out 4}
 .lcard .lc-team.cur{position:relative;background:linear-gradient(90deg,color-mix(in srgb,var(--acc) 14%,transparent),transparent 80%);border-radius:14px}
 .lcard .lc-team.cur:before{content:"";position:absolute;left:-4px;top:12%;bottom:12%;width:4px;border-radius:4px;background:linear-gradient(180deg,var(--acc),var(--px-four));box-shadow:0 0 14px var(--acc)}
 .lcard .lc-score .roll,.vt-hero .vm-sc .roll{text-shadow:0 0 22px color-mix(in srgb,var(--acc) 22%,transparent)}
 .lcard.flash-gain .lc-score,.vt-hero.flash-gain .vm-sc{animation:pxPop .6s var(--px-spring)}
 .lcard.flash-loss .lc-score,.vt-hero.flash-loss .vm-sc{animation:pxShake .55s both}
 .px-orbs{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
-.px-orbs i{position:absolute;bottom:-18px;width:var(--s,16px);height:var(--s,16px);border-radius:50%;background:radial-gradient(circle at 34% 28%,#f9ffbd,#d6f23c 45%,#78a30d);opacity:0;filter:blur(.3px);animation:pxFloat var(--t,9s) linear infinite;animation-delay:var(--d,0s)}
+.px-orbs i{position:absolute;bottom:-18px;width:var(--s,16px);height:var(--s,16px);border-radius:50%;background:radial-gradient(circle at 34% 28%,#f9ffbd,#d6f23c 45%,#78a30d);opacity:0;filter:blur(.3px);animation:pxFloat var(--t,9s) linear 3;animation-delay:var(--d,0s)}
 .lcard>*:not(.px-orbs):not(.px-ev):not(.px-wash),.vt-hero>*:not(.px-orbs):not(.px-ev):not(.px-wash){position:relative;z-index:1}
 .lc-meter{background:color-mix(in srgb,var(--tray) 80%,transparent)}
-.vt-hero[data-live] .vm-t.win{animation:pxWinGlow 3s ease-in-out infinite;border-radius:18px}
+.vt-hero[data-live] .vm-t.win{animation:pxWinGlow 3s ease-in-out 3;border-radius:18px}
 .vcm:first-child{position:relative;animation:pxSlide .5s var(--px-out) both}
 .vcm:first-child:before{content:"";position:absolute;left:-6px;top:6px;bottom:6px;width:3px;border-radius:3px;background:var(--acc)}
-.vribbon .vr-k.on{animation:pxWinGlow 3s ease-in-out infinite}
+.vribbon .vr-k.on{animation:pxWinGlow 3s ease-in-out 3}
 .lgrid.stg .lcard{animation:pxIn .6s var(--px-out) both;animation-delay:calc(var(--i,0)*80ms)}
 #view[data-stable] .lgrid.stg .lcard{animation:none}
 
@@ -130,9 +132,16 @@
 .rd-hav .av{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent),0 10px 26px -10px color-mix(in srgb,var(--acc) 60%,transparent)}
 .rd-imp{min-height:1px}
 
-@media(max-width:480px){.sc-strip b{font-size:15px}.padb .pk-s{font-size:7.5px}}
+@media(max-width:480px){.sc-strip b{font-size:15px}.padb .pk-s{font-size:9px}}
 @media(prefers-reduced-motion:reduce){
  .board:after,.lcard:after,.vt-hero:after,.px-orbs i,.px-ev,.px-wash,.board .chip.live,.lcard .chip.live,.mt-bar i,.board .chase .bar i:after,.lp-bar i:after,.mt-bar i:after,
  .sc-strip span,.padb,.lgrid.stg .lcard,.sq-grid .sq-item,.oncrease .oc:nth-child(1):after,.vt-hero .vm-t.win,.vribbon .vr-k.on,.thisover .balls .ball:last-child,.lc-over.upd .ball,.comm .cm:first-child,.vcm:first-child{animation:none!important}
  .board.ev-wicket,.lcard.ev-wicket,.vt-hero.ev-wicket,.ev-six .big,.ev-four .big{animation:none!important}
 }
+
+.px-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.px-nb{display:none}
+
+/* tap targets: 44px on touch screens (WCAG 2.5.5 / Apple HIG) */
+.lc-broadcast-btn{display:inline-flex;align-items:center;gap:7px}.lc-broadcast-btn svg{width:16px;height:16px}
+@media(pointer:coarse){.btn.sm,.lc-broadcast-btn,.more,.icon-btn,.acct-btn{min-height:44px}.icon-btn,.acct-btn{min-width:40px;flex:none}.more{display:inline-flex;align-items:center;padding-inline:6px}}

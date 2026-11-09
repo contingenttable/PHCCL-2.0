@@ -1,4 +1,4 @@
-/* local app shell: router, theme, event delegation, scoring flows. */
+/* PHCCL app shell: router, theme, event delegation, scoring flows. */
 import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer} from './engine.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
@@ -50,7 +50,7 @@ export function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'au
 mq.addEventListener?.('change',applyTheme);
 
 /* ---------- notices ---------- */
-let toastT;export const notice=(msg,kind='')=>{const t=$('#toast');t.textContent=msg;t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),3600)};
+let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.textContent=msg;t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
 
 /* ---------- routing / rendering ----------
    Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
@@ -178,7 +178,7 @@ export function render(){
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.title=r.mode==='qm-toss'?'Match toss · local':r.mode==='qm-invite'?'Scoring invite · local':r.mode==='broadcast'?`Live · local`:r.mode==='register'?`Register team · local`:r.mode==='viewer'?`${VW.TITLES[page]} · local Live`:r.mode==='gate'?'Scorer sign-in · local':`${TITLE[page]} · local`;
+ document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
@@ -629,7 +629,7 @@ const A={
  /* tournaments */
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
   const v=await formSheet('New tournament',[
-   {name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'e.g. local Premier Cup'},
+   {name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'e.g. PHCCL Premier Cup'},
    {name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},
    {name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]},
    {name:'overs',label:'Default overs per innings',type:'number',value:10,min:1,max:50,required:true},
@@ -1112,7 +1112,7 @@ function pinPush(k){if(G.busy||G.pin.length>=8)return;G.pin+=k;navigator.vibrate
 async function pinTry(){
  if(G.busy||!G.pin)return;G.busy=true;const card=document.querySelector('.gate-card'),dots=document.querySelector('#pinDots');
  try{const label=await gateSubmit('pin',{pin:G.pin});G.pin='';card?.classList.add('unlocked');
-  if(pinIsDefault())setTimeout(()=>notice('Default PIN in use — change it in Settings → Security','ok'),900);else notice('Welcome, scorer','ok');
+  if(pinIsDefault())setTimeout(()=>notice('Default PIN in use — anyone can unlock this device. Change it now: Settings → Security','warn',9000),900);else notice('Welcome, scorer','ok');
   await new Promise(r=>setTimeout(r,reduced()?0:420));const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home'}
  catch(err){G.pin='';dots?.classList.remove('bad');void dots?.offsetWidth;dots?.classList.add('bad');navigator.vibrate?.([30,40,30]);notice(err.message,'bad');setTimeout(()=>{dots?.classList.remove('bad');pinDots()},520)}
  finally{G.busy=false}}

@@ -25,6 +25,9 @@ export function chaseMeter({target=0,runs=0,balls=0,total=0,wickets=0,maxWickets
  return {pct,need,left,rrr,crr,label:tone==='good'?'Chasing side ahead':tone==='even'?'Neck and neck':'Bowlers on top',tone};
 }
 
+/* Viewer announcements: only a SINGLE new delivery may raise a banner — a 5-second poll can hide several balls, and 1+3 must never read as FOUR. */
+export const decideEvent=(prevNb,nb,ev)=>prevNb!=null&&nb-prevNb===1&&(ev==='six'||ev==='four'||ev==='wicket')?ev:null;
+
 /* Fours + sixes for a batting-order map {id:{fours,sixes}}. */
 export const boundaries=bm=>Object.values(bm||{}).reduce((a,z)=>({fours:a.fours+(z.fours||0),sixes:a.sixes+(z.sixes||0)}),{fours:0,sixes:0});
 
