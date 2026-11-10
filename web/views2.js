@@ -5,6 +5,7 @@ import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,ou
 import {spark,ring,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
+import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournament.js';
 import {playerDirectory} from './directory.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
@@ -171,10 +172,12 @@ export function tournaments(){
   const r=lead.find(b=>b.key==='runs')?.rows[0];
   const w=lead.find(b=>b.key==='wickets')?.rows[0];
   const pct=fx_.length?100*played/fx_.length:0;
+   const champ=champion(db,t),clashN=tourClashes(db,t).length,hasKo=fx_.some(isKnockout),ties=new Set(pendingTies(db,t).map(f=>f.id));
+   const side=(f,s)=>f[s]?`${av(f[s],'sm')}${esc(name(f[s]))}`:`<em class="muted">${esc(sideLabel(f,s,fx_))}</em>`;
   return `<section class="card tour" id="tour-${esc(t.id)}">
    <div class="tour-h">
     <div>
-     <span class="eyebrow">${esc(t.format==='double-round-robin'?'Double round-robin':'Round robin')} · ${t.teamIds.length} teams</span>
+     <span class="eyebrow">${esc(t.format==='double-round-robin'?'Double round-robin':'Round robin')}${t.groups?.length?` · ${t.groups.length} groups`:''}${t.knockout?' · knockouts':''} · ${t.teamIds.length} teams</span>${champ?`<span class="chip done">Champion: ${esc(name(champ))}</span>`:''}
      <h2>${esc(t.name)}</h2>
      <small class="muted">${played}/${fx_.length} fixtures played</small>
     </div>
@@ -182,12 +185,15 @@ export function tournaments(){
      <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div>
     </div>
     <div class="tour-actions">
-     <button class="btn sm" data-act="edittour" data-id="${esc(t.id)}">${icon('edit')}Edit</button>
+     <button class="btn sm" data-act="autosched" data-id="${esc(t.id)}">${icon('clock')}Schedule</button>
+      <button class="btn sm${clashN?' warn':''}" data-act="clashes" data-id="${esc(t.id)}">${icon('flag')}Clashes${clashN?` (${clashN})`:''}</button>
+      ${hasKo?`<button class="btn sm" data-act="updatebracket" data-id="${esc(t.id)}">${icon('trophy')}Update bracket</button>`:`<button class="btn sm" data-act="makeko" data-id="${esc(t.id)}">${icon('trophy')}Add knockouts</button>`}
+      <button class="btn sm" data-act="edittour" data-id="${esc(t.id)}">${icon('edit')}Edit</button>
      <button class="btn sm danger" data-act="deltour" data-id="${esc(t.id)}" aria-label="Delete tournament" title="Delete tournament">${icon('trash')}</button>
     </div>
    </div>
    <div class="grid2">
-    <div><h3>Points table <button class="btn sm" data-act="standingscsv" data-id="${esc(t.id)}" aria-label="Download points table as CSV">CSV</button></h3>${pointsTable(t.id)}</div>
+    <div><h3>Points table <button class="btn sm" data-act="standingscsv" data-id="${esc(t.id)}" aria-label="Download points table as CSV">CSV</button></h3>${t.groups?.length?t.groups.map(g=>`<h4 class="muted">${esc(g.name)}</h4>${pointsTable(t.id,false,g.id)}`).join(''):pointsTable(t.id)}</div>
     <div><h3>Leaders</h3><div class="stack">
      ${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${av(r.id,'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}
      ${w?`<a class="perf card in" href="#/player/${esc(w.id)}"><span class="eyebrow">Purple cap</span><div class="pf-main">${av(w.id,'sm')}<div><b>${esc(name(w.id))}</b><small>${esc(w.sub)}</small></div><strong>${w.value}</strong></div></a>`:''}
@@ -203,18 +209,19 @@ export function tournaments(){
     const chipCls=f.status==='played'?'done':f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
     return `<div class="fxrow">
      <div class="fx-t">
-      <span>${av(f.home,'sm')}${esc(name(f.home))}</span>
+      <span>${side(f,'home')}</span>
       <small>vs</small>
-      <span>${av(f.away,'sm')}${esc(name(f.away))}</span>
+      <span>${side(f,'away')}</span>
      </div>
      <div class="fx-m">
-      <span class="chip ${chipCls}">${esc(f.status)}</span>
+      ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(f.status)}</span>
       <small>${esc(f.startsAt||'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>
      </div>
      <div class="fx-a">
       ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:''}
-      ${f.status==='scheduled'&&!m?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
-      ${f.status==='postponed'&&!m?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
+      ${m&&ties.has(f.id)?`<button class="btn sm primary" data-act="kowinner" data-id="${esc(f.id)}">${icon('trophy')}Set winner</button>`:''}
+       ${f.status==='scheduled'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
+      ${f.status==='postponed'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
       ${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}">${icon('edit')}</button>`:''}
       ${f.status!=='played'&&!m?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}">${icon('swap')}</button>`:''}
       ${!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}">${icon('trash')}</button>`:''}

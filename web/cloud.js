@@ -1,4 +1,5 @@
 // local public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
+import {sideLabel} from './tournament.js';
 import {buildSnapshot} from './snapshot.js';
 import {passwordIssue,canEmailReset,NO_MAILBOX_MSG} from './account.js';
 
@@ -142,7 +143,7 @@ export function buildScheduleSnapshot(db){
   if(f.status!=='scheduled'&&f.status!=='postponed')continue;
   if(f.matchId)continue; // already has a live match
   const tour=db.tournaments.find(t=>t.id===f.tournamentId);
-  upcoming.push({kind:'fixture',home:nm(f.home),homeLogo:logo(f.home),away:nm(f.away),awayLogo:logo(f.away),tournament:tour?.name||'',venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
+  upcoming.push({kind:'fixture',home:f.home?nm(f.home):sideLabel(f,'home',db.fixtures),homeLogo:logo(f.home),away:f.away?nm(f.away):sideLabel(f,'away',db.fixtures),awayLogo:logo(f.away),tournament:[tour?.name||'',f.stage&&f.stage!=='group'?f.label:''].filter(Boolean).join(' · '),venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
  }
  // B — matches with no ball bowled yet (quick matches + unstarted tournament matches)
  const fixMatchIds=new Set(db.fixtures.map(f=>f.matchId).filter(Boolean));

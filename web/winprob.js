@@ -7,7 +7,7 @@ const logistic=z=>1/(1+Math.exp(-1.702*z));
 export function winProbability(snap){
  const inns=snap?.innings||[];
  if(!snap||snap.status==='completed'||inns.length<2)return null;
- const [a,b]=inns,bp=snap.bp||6,total=(snap.overs||0)*bp,mw=snap.mw||10;
+ const [a,b]=inns,bp=snap.bp||6,total=(b.ovs||snap.overs||0)*bp,mw=snap.mw||10;
  const target=b.target||(a.runs+1),need=target-b.runs,left=Math.max(0,total-b.balls),wl=Math.max(0,mw-b.wickets);
  const out=pct=>({batting:b.batting,bowling:a.batting===b.batting?b.bowling:a.batting,batPct:pct,bowlPct:100-pct,need,left,target});
  if(need<=0)return out(100);

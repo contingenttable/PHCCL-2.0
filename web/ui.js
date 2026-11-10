@@ -22,7 +22,7 @@ export const formChips=f=>`<span class="form">${f.map(r=>`<i class="fc ${r}" tit
 export function dismissal(kind,{bowlerId,fielderId,assistId}={}){
  const f=fielderId?name(fielderId):'',b=bowlerId?name(bowlerId):'';
  switch(kind){case'bowled':return `b ${b}`;case'caught':return f&&f===b?`c & b ${b}`:`c ${f} b ${b}`;case'lbw':return `lbw b ${b}`;case'stumped':return `st ${f} b ${b}`;
-  case'run_out':return `run out (${f}${assistId?'/'+name(assistId):''})`;case'hit_wicket':return `hit wicket b ${b}`;case'retired_out':return 'retired out';default:return String(kind||'')}
+  case'run_out':return `run out (${f}${assistId?'/'+name(assistId):''})`;case'hit_wicket':return `hit wicket b ${b}`;case'retired_out':return 'retired out';case'timed_out':return 'timed out';case'obstructing':return 'obstructing the field';case'handled_ball':return 'handled the ball';case'hit_twice':return 'hit the ball twice';default:return String(kind||'')}
 }
 export function ballChip(e){
  const f=ballFace({bat:e.bat,wide:e.wide,noBall:e.noBall,bye:e.bye,legBye:e.legBye,wicket:e.wicket});

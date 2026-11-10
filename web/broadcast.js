@@ -12,7 +12,7 @@ const bp  = s => s.bp || 6;
 const esc2 = s => esc(String(s ?? ''));
 const KIND = {
   bowled:'Bowled', caught:'Caught', lbw:'LBW', stumped:'Stumped',
-  run_out:'Run out', hit_wicket:'Hit wicket', retired_out:'Retired'
+  run_out:'Run out', hit_wicket:'Hit wicket', retired_out:'Retired', timed_out:'Timed out', obstructing:'Obstructing the field', handled_ball:'Handled the ball', hit_twice:'Hit the ball twice'
 };
 
 function teamAv(s, teamName, size = 'lg') {
@@ -458,7 +458,7 @@ export function broadcastView(id) {
   }).join('');
 
   const ex = selInn.extras;
-  const exT = ex.wide + ex.noBall + ex.bye + ex.legBye;
+  const exT = ex.wide + ex.noBall + ex.bye + ex.legBye + (ex.penalty || 0);
 
   const batterCard = `
     <div class="bc-card bc-batter-card">
@@ -471,7 +471,7 @@ export function broadcastView(id) {
       </div>
       <div class="bc-extras-row">
         Extras <b>${exT}</b>
-        <small>(w ${ex.wide}, nb ${ex.noBall}, b ${ex.bye}, lb ${ex.legBye})</small>
+        <small>(w ${ex.wide}, nb ${ex.noBall}, b ${ex.bye}, lb ${ex.legBye}${ex.penalty ? `, pen ${ex.penalty}` : ''})</small>
       </div>
     </div>`;
 

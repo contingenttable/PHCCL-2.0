@@ -1,5 +1,5 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR} from './engine.js';
+import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR,carryPenalties,retire,timedOut,awardPenalty,substitute,cantPlay,reviseTarget,clearRevisedTarget,inningsState,oversFor,ballsFor,undoBall,redoBall,canRedo} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
@@ -33,10 +33,12 @@ import * as C2 from './cloud.js';
 import {openWizard} from './qm-wizard.js';
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
-import {normalizeRules,toEngineRules,wideEvent,noBallEvent} from './qm-config.js';
+import {normalizeRules,toEngineRules,wideEvent,noBallEvent,mayRetire} from './qm-config.js';
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
+import {TIEBREAK_PRESETS,presetOf} from './engine.js';
+import {makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
@@ -409,14 +411,14 @@ async function pickRole(role){
  const other=role==='striker'?p.nonStriker:role==='nonStriker'?p.striker:null;
  const prevBowler=p.balls>0&&p.balls%bp===0?commentary(inn,m.rules).at(-1)?.e.bowlerId:null,max=m.rules.maxOversPerBowler;
  const cands=rosterOf(isBowl?inn.bowling:inn.batting).map(id=>{
-  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}
+  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}else if(cantPlay(m,id,'bowl')){dis=true;note=cantPlay(m,id,'bowl')}
    return{id,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
-  const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}
+  const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}else if(cantPlay(m,id,'bat')){dis=true;note=cantPlay(m,id,'bat')}else if(z?.retired){note='Retired hurt · may return'}
   return{id,sub:z?`${z.runs} (${z.balls})`:'Yet to bat',disabled:dis,note}});
  const label={striker:'Select striker',nonStriker:'Select non-striker',bowler:'Select bowler'}[role];
  const r=await pickPlayer(label,cands,{hint:`${isBowl?name(inn.bowling):name(inn.batting)} squad`});
  if(!r)return false;let id=r.id;if(r.newName){id=player(S.db,r.newName,isBowl?inn.bowling:inn.batting);addToRoster(isBowl?inn.bowling:inn.batting,id)}
- try{setPosition(inn,role,id)}catch(err){notice(err.message,'bad');return false}
+ try{setPosition(inn,role,id,m)}catch(err){notice(err.message,'bad');return false}
  persist();render();return true;
 }
 async function ensurePlayers(){
@@ -424,15 +426,15 @@ async function ensurePlayers(){
 }
 function closeInnings(){
  const c=current();if(!c)return;const{m,inn}=c;
- if(m.innings.length===1){inn.status='completed';const s=project(inn,m.rules),nx=emptyInnings(inn.bowling,inn.batting);nx.target=s.runs+1;m.innings.push(nx);save();notice(`Innings break · ${name(inn.batting)} ${s.runs}/${s.wickets} · target ${nx.target}`);setTimeout(()=>A.setup(),350)}
- else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='played';save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');FX.burst({big:true})}
+ if(m.innings.length===1){inn.status='completed';const s=project(inn,m.rules),nx=emptyInnings(inn.bowling,inn.batting);nx.target=s.runs+1;m.innings.push(nx);carryPenalties(m,nx);save();notice(`Innings break · ${name(inn.batting)} ${s.runs}/${s.wickets} · target ${nx.target}`);setTimeout(()=>A.setup(),350)}
+ else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='played';if(f){const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');FX.burst({big:true})}
 }
 async function addBall(d){
  const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
  if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
  let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
- try{record(inn,d,{...m.rules,maxBalls:m.overs*bpOf(m)})}catch(err){return notice(err.message,'bad')}
- const q=project(inn,m.rules),bp=bpOf(m),end=q.balls>=m.overs*bp||q.wickets>=m.rules.maxWickets||(inn.target&&q.runs>=inn.target);
+ try{record(inn,d,{...m.rules,maxBalls:ballsFor(m,inn)})}catch(err){return notice(err.message,'bad')}
+ const q=project(inn,m.rules),bp=bpOf(m),end=inningsState(m,inn).over;
  if(end){persist();return closeInnings()}
  const legal=!d.wide&&!d.noBall,overDone=legal&&q.balls%bp===0;
  if(overDone)inn.events.push({id:uid(),type:'set_bowler',position:'bowler',playerId:''});
@@ -510,6 +512,8 @@ async function syncEvents(){
 }
 hooks.persist.push(queueEventSync);
 
+const fxName=f=>`${f.home?name(f.home):'TBD'} v ${f.away?name(f.away):'TBD'}`;
+const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id===id)),when=x=>`${fxName(x)} (${x.startsAt})`;return c.type==='ground'?`${c.venue}: ${when(a)} overlaps ${when(b)} by ${c.minutes} min.`:`${name(c.teamId)} plays ${when(a)} and ${when(b)} with only ${Math.max(0,c.minutes)} min between them.`};
 const A={
  async releaseplayer(el){const t=teamById(el.dataset.t||el.dataset.id);if(!t)return;if(!canReleasePlayer(t))return deny('release players from this team');
   S.ui.teamTab='squad';await releaseDesk(t,el.dataset.p||'',{save,sync:syncTeamRecord,notice,by:(typeof myEmail==='function'?myEmail():'')})},
@@ -557,8 +561,55 @@ const A={
   const last=[...inn.events].reverse().find(e=>e.type==='ball');if(!last)return notice('No delivery to undo');
   const v=await formSheet('Undo last ball',[{name:'reason',label:'Why? (kept in the audit log)',type:'select',value:'Wrong runs entered',options:['Wrong runs entered','Wrong batter or bowler','Mis-tap','Umpire changed the decision','Other'].map(x=>[x,x])}],{submit:'Undo ball',danger:true,note:`Removes: ${last.wicket?'wicket':last.wide?'wide':last.noBall?'no ball':(last.bat||0)+' run(s)'} · ${name(last.bowlerId)} to ${name(last.strikerId)}`});
   if(!v)return;
-  try{if(ix<m.innings.length-1){m.innings.splice(ix+1)}inn.status='live';if(isFinal(m)){m.status='live';m.result='';const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}
-   correct(S.db,m.id,ix,last.id,v.reason);save();notice('Ball removed · original kept in audit log')}catch(err){notice(err.message,'bad')}
+  try{const r=undoBall(S.db,m,v.reason);if(r.reopened){const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}save();notice('Ball removed · original kept in audit log')}catch(err){notice(err.message,'bad')}
+ },
+
+ /* Redo: puts back the ball the last Undo removed (only until something else changes). */
+ async redo(){
+  const c=current();if(!c)return;const{m,inn}=c;
+  try{redoBall(S.db,m)}catch(err){return notice(err.message,'bad')}
+  if(inningsState(m,inn).over){persist();return closeInnings()}
+  save();notice('Ball restored');
+ },
+ /* Retirements, timed out, penalty runs, substitutes and a manual revised target. */
+ async more(){
+  const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
+  const chasing=m.innings.length>1&&inn===m.innings[1];
+  const opts=[['retire_hurt','Batter retired hurt'],['retire_out','Batter retired out'],['timed_out','Batter timed out'],['penalty','Penalty runs'],['sub','Substitute player']];
+  if(chasing){opts.push(['revise',inn.revised?'Change revised target':'Revised target (rain / DLS)']);if(inn.revised)opts.push(['unrevise','Remove revised target'])}
+  const v=await formSheet('More scoring options',[{name:'what',label:'What happened?',type:'select',options:opts}],{submit:'Next'});if(!v)return;
+  const done=async()=>{if(inningsState(m,inn).over){persist();return closeInnings()}save();const q=project(inn,m.rules),role=!q.striker?'striker':!q.nonStriker?'nonStriker':null;if(role)await pickRole(role)};
+  const teams=[[m.teamA,name(m.teamA)],[m.teamB,name(m.teamB)]];
+  try{
+   if(['retire_hurt','retire_out','timed_out'].includes(v.what)){
+    const p=project(inn,m.rules),at=[p.striker,p.nonStriker].filter(Boolean);if(!at.length)return notice('No batter at the crease','bad');
+    const kind=v.what==='retire_out'?'out':'hurt';
+    if(v.what!=='timed_out'&&!mayRetire(m.permissions,kind))return notice('Retirements are switched off for this match','bad');
+    const w=await formSheet(v.what==='timed_out'?'Who is timed out?':'Who is retiring?',[{name:'who',label:'Batter',type:'select',options:at.map(id=>[id,name(id)])}],{submit:'Confirm',danger:true,note:v.what==='retire_hurt'?'Not a wicket. He may come back later.':'This counts as a wicket (no credit to the bowler).'});if(!w)return;
+    if(v.what==='timed_out')timedOut(inn,{playerId:w.who},m.rules);else retire(inn,{playerId:w.who,kind},m.rules);
+    return done();
+   }
+   if(v.what==='penalty'){
+    const w=await formSheet('Penalty runs',[{name:'team',label:'Runs awarded to',type:'select',options:teams},{name:'runs',label:'Runs',type:'number',value:5,min:1,max:20,inputmode:'numeric',required:true},{name:'reason',label:'Reason',maxlength:120}],{submit:'Add penalty',note:'Added to the team total. Not credited to any batter or bowler.'});if(!w)return;
+    awardPenalty(m,{teamId:w.team,runs:w.runs,reason:w.reason});notice(`${w.runs} penalty runs to ${name(w.team)}`,'ok');return done();
+   }
+   if(v.what==='sub'){
+    const w=await formSheet('Substitute',[{name:'team',label:'Team',type:'select',options:teams},{name:'kind',label:'Type',type:'select',options:[['fielding','Fielding only (cannot bat, bowl or keep)'],['concussion','Concussion replacement (can bat and bowl)']]}],{submit:'Next'});if(!w)return;
+    const cands=rosterOf(w.team).map(id=>({id,sub:'',disabled:!!cantPlay(m,id,'field'),note:cantPlay(m,id,'field')}));
+    const r=await pickPlayer('Who is coming on?',cands,{hint:`${name(w.team)} squad`});if(!r)return;
+    const inId=r.id||player(S.db,r.newName,w.team);let outId='';
+    if(w.kind==='concussion'){const o=await pickPlayer('Who is he replacing?',rosterOf(w.team).filter(x=>x!==inId).map(id=>({id,sub:''})),{allowNew:false});if(!o)return;outId=o.id}
+    substitute(S.db,m,{teamId:w.team,inId,outId,kind:w.kind});save();return notice(`${name(inId)} is a ${w.kind==='concussion'?'concussion replacement':'substitute fielder'} for ${name(w.team)}`,'ok');
+   }
+   if(v.what==='revise'){
+    const w=await formSheet('Revised target',[{name:'target',label:'New target (runs to win)',type:'number',value:inn.target||'',min:1,inputmode:'numeric',required:true},{name:'overs',label:'Overs available to the chasing side',type:'number',value:oversFor(m,inn),min:1,max:m.overs,inputmode:'numeric',required:true},{name:'reason',label:'Reason (kept in the audit log)',value:'Rain',required:true,maxlength:150}],{submit:'Set revised target',note:'Enter the figures the umpires or committee worked out. The app does not calculate DLS.'});if(!w)return;
+    reviseTarget(S.db,m,{target:w.target,overs:w.overs,reason:w.reason});notice(`Revised target ${w.target} from ${w.overs} overs`,'ok');return done();
+   }
+   if(v.what==='unrevise'){
+    if(!(await confirmSheet('Remove revised target?','The original target and overs will be used again.',{ok:'Remove'})))return;
+    clearRevisedTarget(S.db,m);save();return notice('Original target restored','ok');
+   }
+  }catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
   const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
@@ -717,7 +768,10 @@ const A={
    {name:'overs',label:'Default overs per innings',type:'number',value:10,min:1,max:50,required:true},
    {name:'players',label:'Default players per side',type:'number',value:11,min:2,max:15,required:true},
    {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'},
-  {name:'pw',label:'Points for a win',type:'number',value:2,min:1,max:10,required:true},
+  {name:'groups',label:'Groups (1 = one table for everyone)',type:'number',value:1,min:1,max:8,required:true},
+   {name:'ko',label:'Knockouts after the league',type:'select',value:'none',options:[['none','None'],['final','Final only (top 2)'],['sf','Semi-finals + final (top 4)'],['sf3','Semi-finals + third place + final'],['qf','Quarter-finals onward (top 8)']]},
+   {name:'tb',label:'Table tie-breakers',type:'select',value:'default',options:Object.entries(TIEBREAK_PRESETS).map(([k,x])=>[k,x.label])},
+   {name:'pw',label:'Points for a win',type:'number',value:2,min:1,max:10,required:true},
   {name:'pt',label:'Points each for a tie',type:'number',value:1,min:0,max:10,required:true},
   {name:'pn',label:'Points each for no result',type:'number',value:1,min:0,max:10,required:true},
   ],{submit:'Create & generate fixtures',note:'Overs and player rules are defaults shown when starting each fixture — override per fixture anytime.'});
@@ -725,11 +779,16 @@ const A={
   const t={id:uid(),name:v.n,teamIds:v.ids,format:v.fmt==='double'?'double-round-robin':'round-robin',
    defaultRules:{overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})},
   points:{win:Math.max(1,+v.pw||2),tie:Math.max(0,Number.isFinite(+v.pt)?+v.pt:1),noResult:Math.max(0,Number.isFinite(+v.pn)?+v.pn:1)}};
-  S.db.tournaments.push(t);
-  const mk=(h,a)=>S.db.fixtures.push({id:uid(),tournamentId:t.id,home:h,away:a,status:'scheduled',startsAt:'',venue:'',matchId:null,history:[]});
-  for(let i=0;i<v.ids.length;i++)for(let j=i+1;j<v.ids.length;j++){mk(v.ids[i],v.ids[j]);if(v.fmt==='double')mk(v.ids[j],v.ids[i])}
-  save();notice('Tournament created','ok')},
+  try{
+    const groups=Math.max(1,Math.round(+v.groups||1)),ko={none:0,final:2,sf:4,sf3:4,qf:8}[v.ko]||0,dbl=v.fmt==='double';
+    t.tieBreakers=[...TIEBREAK_PRESETS[v.tb||'default'].order];
+    if(groups>1)t.groups=makeGroups(v.ids,{count:groups});
+    const fixtures=groups>1?groupFixtures(t,{double:dbl}):roundRobin(v.ids,{double:dbl}).map(x=>newFixture(t,x));
+    if(ko){if(v.ids.length<ko)throw Error(`A ${ko}-team knockout needs at least ${ko} teams`);t.knockout={size:ko,perGroup:Math.ceil(ko/groups),thirdPlace:v.ko==='sf3'};fixtures.push(...buildKnockout(t,{size:ko,thirdPlace:v.ko==='sf3'}))}
+    S.db.tournaments.push(t);S.db.fixtures.push(...fixtures);save();notice('Tournament created','ok')
+   }catch(err){notice(err.message,'bad')}},
  async startfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
+  if(!f.home||!f.away)return notice('The teams are not known yet — this match waits for earlier results','bad');
   const t=S.db.tournaments.find(x=>x.id===f.tournamentId);
   const dr=t?.defaultRules||{};
   const small=Math.min(rosterOf(f.home).length,rosterOf(f.away).length);
@@ -750,7 +809,7 @@ const A={
    if(v.toss){const winner=v.toss==='home'?f.home:f.away,loser=winner===f.home?f.away:f.home;
     if(v.elected==='bowl'){homeId=loser;awayId=winner}else{homeId=winner;awayId=loser}}
    const m=match(S.db,homeId,awayId,+v.overs,rules);
-   m.tournamentId=f.tournamentId;
+   m.tournamentId=f.tournamentId;if(f.stage){m.stage=f.stage;m.groupId=f.groupId||''}
    m.venue=(v.venue||f.venue||'').trim().slice(0,80);
    if(v.toss)m.toss={winner:v.toss==='home'?f.home:f.away,elected:v.elected};
    f.matchId=m.id;f.status='live';S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250)
@@ -768,7 +827,8 @@ const A={
   if(v.home===v.away)return notice('Home and away must be different teams','bad');
   f.history.push({at:new Date().toISOString(),reason:v.r,old:{home:f.home,away:f.away,startsAt:f.startsAt,venue:f.venue,status:f.status}});
   S.db.audit.push({id:uid(),fixtureId:f.id,action:'edit',reason:v.r,at:new Date().toISOString()});
-  f.home=v.home;f.away=v.away;f.startsAt=v.d;f.venue=v.venue||'';f.status=v.s;save()},
+  f.home=v.home;f.away=v.away;f.startsAt=v.d;f.venue=v.venue||'';f.status=v.s;save();
+   const tt=S.db.tournaments.find(x=>x.id===f.tournamentId),cl=tt&&tourClashes(S.db,tt).find(c=>c.fixtureIds.includes(f.id));if(cl)notice('Clash: '+clashText(cl),'bad')},
  async edittour(el){
   const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
   const dr=t.defaultRules||{};
@@ -778,12 +838,63 @@ const A={
    {name:'overs',label:'Default overs per innings',type:'number',value:dr.overs||10,min:1,max:50,required:true},
    {name:'players',label:'Default players per side',type:'number',value:dr.players||11,min:2,max:15,required:true},
    {name:'maxb',label:'Max overs per bowler (optional)',type:'number',value:dr.maxOversPerBowler||'',min:1,max:50,placeholder:'No limit'},
+    {name:'tb',label:'Table tie-breakers',type:'select',value:presetOf(t),options:Object.entries(TIEBREAK_PRESETS).map(([k,x])=>[k,x.label])},
   ],{submit:'Save tournament'});
   if(!v||!v.n)return;
   if(v.ids.length<2)return notice('Choose at least 2 teams','bad');
   t.name=v.n.trim();t.teamIds=v.ids;
   t.defaultRules={overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})};
-  save();notice('Tournament updated','ok')},
+  if(v.tb&&TIEBREAK_PRESETS[v.tb])t.tieBreakers=[...TIEBREAK_PRESETS[v.tb].order];
+   save();notice('Tournament updated','ok')},
+ /* Auto-fixtures: grounds × days × time slots, never double-booking a ground or a team. */
+ async autosched(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  const fx_=S.db.fixtures.filter(f=>f.tournamentId===t.id),open=fx_.filter(f=>f.status==='scheduled'&&!f.matchId&&parseWhen(f.startsAt)===null);
+  if(!open.length)return notice('Every open fixture already has a time','bad');
+  const v=await formSheet('Auto-schedule',[
+   {name:'grounds',label:'Grounds (one per line)',type:'textarea',rows:3,value:[...new Set(S.db.fixtures.map(f=>f.venue).filter(Boolean))].join('\n'),placeholder:'Sector 21 Ground',required:true},
+   {name:'start',label:'First match day (YYYY-MM-DD)',placeholder:'2026-11-14',required:true},
+   {name:'days',label:'Number of days',type:'number',value:7,min:1,max:90,required:true},
+   {name:'slots',label:'Start times (comma separated)',value:'09:00, 14:00',required:true},
+   {name:'dur',label:'Minutes a match occupies the ground',type:'number',value:matchMinutes(t.defaultRules?.overs||10),min:20,max:600,required:true},
+   {name:'rest',label:'Minimum rest between a team\u2019s matches (minutes)',type:'number',value:60,min:0,max:1440,required:true},
+   {name:'perday',label:'Most matches one team plays in a day',type:'number',value:1,min:1,max:3,required:true},
+  ],{submit:'Schedule',note:`${open.length} fixture${open.length===1?'':'s'} without a time will be placed. Fixtures that already have a time are left alone.`});
+  if(!v)return;
+  try{
+   const first=parseWhen(`${String(v.start).trim()} 00:00`);if(first===null)throw Error('Enter the first day as YYYY-MM-DD');
+   const dates=Array.from({length:Math.max(1,+v.days||1)},(_,i)=>fmtWhen(first+i*1440).slice(0,10));
+   const r=scheduleFixtures(fx_,{grounds:String(v.grounds).split(/\r?\n|,/),dates,slots:String(v.slots).split(/[,\s]+/).filter(Boolean),durationMin:+v.dur,restMin:+v.rest,maxPerDay:+v.perday,existing:S.db.fixtures.filter(f=>f.tournamentId!==t.id)});
+   applySchedule(fx_,r.assigned);save();
+   notice(r.unscheduled.length?`${r.assigned.length} scheduled, ${r.unscheduled.length} could not fit — add days, time slots or grounds`:`${r.assigned.length} fixtures scheduled with no clashes`,r.unscheduled.length?'bad':'ok');
+  }catch(err){notice(err.message,'bad')}
+ },
+ clashes(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  const list=tourClashes(S.db,t);
+  openSheet('Schedule clashes',list.length?`<div class="stack">${list.map(c=>`<div class="card in pad"><b>${c.type==='ground'?'Ground booked twice':'Team too close together'}</b><p class="muted">${esc(clashText(c))}</p></div>`).join('')}</div>`:'<p class="muted pad">No clashes. Every ground and every team is free at its time.</p>');
+ },
+ /* Knockouts: bracket fixtures with placeholder sides that fill in from the league table and from each result. */
+ async makeko(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  if(S.db.fixtures.some(f=>f.tournamentId===t.id&&f.stage&&f.stage!=='group'))return notice('This tournament already has knockout fixtures','bad');
+  const v=await formSheet('Add knockouts',[{name:'ko',label:'Format',type:'select',value:'sf',options:[['final','Final only (top 2)'],['sf','Semi-finals + final (top 4)'],['sf3','Semi-finals + third place + final'],['qf','Quarter-finals onward (top 8)']]}],{submit:'Add knockouts',note:'The teams fill in by themselves once the league finishes, and again after each round.'});
+  if(!v)return;
+  const size={final:2,sf:4,sf3:4,qf:8}[v.ko],groups=t.groups?.length||1;
+  if(t.teamIds.length<size)return notice(`Not enough teams for a ${size}-team knockout`,'bad');
+  t.knockout={size,perGroup:Math.ceil(size/groups),thirdPlace:v.ko==='sf3'};
+  S.db.fixtures.push(...buildKnockout(t,{size,thirdPlace:v.ko==='sf3'}));resolveBracket(S.db,t);save();notice('Knockout fixtures added','ok');
+ },
+ updatebracket(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
+  const n=resolveBracket(S.db,t).length;save();notice(n?`${n} team${n===1?'':'s'} placed in the bracket`:'Nothing new to place yet — the league or an earlier round is still open');
+ },
+ async kowinner(el){
+  const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f||!f.home||!f.away)return;
+  const v=await formSheet(`Who won ${fxName(f)}?`,[{name:'w',label:'Winner',type:'select',options:[[f.home,name(f.home)],[f.away,name(f.away)]],required:true},{name:'r',label:'How was it decided?',value:'Super over',required:true,maxlength:150}],{submit:'Confirm winner',note:'The match was level. Your answer is kept in the audit log.'});
+  if(!v)return;
+  try{setKnockoutWinner(S.db,f.id,v.w,v.r);const t=S.db.tournaments.find(x=>x.id===f.tournamentId);if(t)resolveBracket(S.db,t);save();notice('Winner recorded','ok')}catch(err){notice(err.message,'bad')}
+ },
  async deltour(el){
   const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
   const hasPlayed=S.db.fixtures.some(f=>f.tournamentId===t.id&&f.status==='played');
@@ -803,8 +914,8 @@ const A={
    {name:'venue',label:'Venue (optional)',maxlength:80,placeholder:'e.g. Sector 21 Ground'},
   ],{submit:'Add fixture'});
   if(!v)return;if(v.home===v.away)return notice('Home and away must be different teams','bad');
-  S.db.fixtures.push({id:uid(),tournamentId:t.id,home:v.home,away:v.away,status:'scheduled',startsAt:v.d||'',venue:v.venue||'',matchId:null,history:[]});
-  save();notice('Fixture added','ok')},
+  const nf=newFixture(t,{home:v.home,away:v.away,startsAt:v.d||'',venue:v.venue||''});S.db.fixtures.push(nf);
+  save();const cl=tourClashes(S.db,t).find(c=>c.fixtureIds.includes(nf.id));notice(cl?'Added — but there is a clash: '+clashText(cl):'Fixture added',cl?'bad':'ok')},
  async swapfix(el){
   const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f||f.matchId)return notice('Cannot swap — match already started','bad');
   [f.home,f.away]=[f.away,f.home];

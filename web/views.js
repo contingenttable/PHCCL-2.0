@@ -2,7 +2,7 @@
 import {canWipeData} from './perms.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
-import {project,isFinal,isNR} from './engine.js';
+import {project,isFinal,isNR,canRedo,oversFor,ballsFor} from './engine.js';
 import {assignedCard} from './assign-ui.js';
 import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults,careerFor} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
@@ -34,8 +34,8 @@ export function home(){
  <div>${t0?`<div class="sect"><h2>${esc(t0.name)}</h2><a class="more" href="#/tournaments">Open ${icon('next')}</a></div><div class="card flush">${pointsTable(t0.id,true)}</div>`:''}
  ${up.length?`<div class="sect"><h2>Upcoming fixtures</h2></div><div class="card flush">${up.map(f=>`<div class="fx"><span>${av(f.home,'sm')}${esc(name(f.home))}</span><small>vs</small><span>${av(f.away,'sm')}${esc(name(f.away))}</span><em>${esc(f.startsAt||'Date TBD')}</em></div>`).join('')}</div>`:''}</div></div>`;
 }
-export function pointsTable(tid,compact=false){
- const rows=standings(S.db,tid);if(!rows.length)return '<p class="muted pad">No teams.</p>';
+export function pointsTable(tid,compact=false,groupId=null){
+ const rows=standings(S.db,tid,groupId);if(!rows.length)return '<p class="muted pad">No teams.</p>';
  const hd=compact?['#','Team','P','W','Pts','NRR']:['#','Team','P','W','L','T','Pts','NRR','Form'];
  return tbl(hd,rows.map((z,i)=>{const f=teamResults(S.db,z.id).slice(-5).map(x=>x.r);return compact?[i+1,tl(z.id),z.p,z.w,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3))]:[i+1,`<span class="tcell">${av(z.id,'sm')}${tl(z.id)}</span>`,z.p,z.w,z.l,z.t,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3)),formChips(f)]}),'pts');
 }
@@ -51,12 +51,12 @@ export function score(){
  const prog=cs?`<div class="chase"><div class="bar"><i style="width:${cs.pct.toFixed(1)}%"></i></div><div class="cinfo"><span>Target <b>${cs.target}</b></span><span>Need <b>${cs.need}</b> from <b>${cs.left}</b></span><span>RRR <b>${fx(cs.rrr,2)}</b></span></div></div>`:`<div class="cinfo"><span>CRR <b>${fx(p.runRate,2)}</b></span><span>Projected <b>${projected(m,p)||'—'}</b></span><span>Extras <b>${Object.values(p.extras).reduce((a,b)=>a+b,0)}</b></span></div>`;
  const o=outcome(m),pom=playerOfMatch(m);
  const bdy=boundaries(p.batters),part=currentPartnership(partnerships(inn));
- const cm=cs?chaseMeter({target:cs.target,runs:p.runs,balls:p.balls,total:m.overs*bp,wickets:p.wickets,maxWickets:m.rules.maxWickets||10,bp}):null;
+ const cm=cs?chaseMeter({target:cs.target,runs:p.runs,balls:p.balls,total:ballsFor(m,inn),wickets:p.wickets,maxWickets:m.rules.maxWickets||10,bp}):null;
  const meter=cm?`<div class="meter ${cm.tone}" role="img" aria-label="Chase meter: chasing side ${cm.pct} percent"><div class="mt-h"><span>Chase meter</span><b>${cm.pct}%</b></div><div class="mt-bar"><i style="--w:${cm.pct}%"></i></div><small>${esc(cm.label)}</small></div>`:'';
  return `<div class="phead tight"><div class="pt"><h1>Live scoring</h1></div><div class="pactions">${sel}</div></div>
  <div class="scoregrid"><div class="col main">
  <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
-  <div class="bd-main"><div class="bd-team">${av(inn.batting,'lg')}<div><small class="muted">Batting</small><b>${esc(name(inn.batting))}</b></div></div><div class="bd-score"><span class="big" id="scoreTotal">${p.runs}<i>/</i>${p.wickets}</span><small>${p.overs} <em>/ ${m.overs} ov</em></small></div></div>
+  <div class="bd-main"><div class="bd-team">${av(inn.batting,'lg')}<div><small class="muted">Batting</small><b>${esc(name(inn.batting))}</b></div></div><div class="bd-score"><span class="big" id="scoreTotal">${p.runs}<i>/</i>${p.wickets}</span><small>${p.overs} <em>/ ${oversFor(m,inn)} ov</em></small></div></div>
   ${prog}
   ${meter}
   <div class="sc-strip" aria-label="Innings snapshot"><span><b>${bdy.fours}</b><small>${bdy.fours===1?'Four':'Fours'}</small></span><span><b>${bdy.sixes}</b><small>${bdy.sixes===1?'Six':'Sixes'}</small></span><span><b>${part?part.runs:'—'}${part?`<em>(${part.balls})</em>`:''}</b><small>Partnership</small></span><span><b>${fx(p.runRate,2)}</b><small>Run rate</small></span></div>
@@ -72,7 +72,7 @@ export function score(){
    ${[0,1,2,3,4,5,6].map(n=>`<button class="padb${n===4?' four':n===6?' six':''}" data-act="run" data-v="${n}" aria-label="${n} run${n===1?'':'s'}"><span class="pk-n">${n}</span><span class="pk-s">${n===0?'dot':n===4?'four':n===6?'six':n===1?'single':''}</span></button>`).join('')}<button class="padb wk" data-act="wicket" aria-label="Wicket"><span class="pk-n">W</span><span class="pk-s">out</span></button>
   </div>
   <div class="pad2${locked?' locked':''}"><button class="btn" data-act="overthrow">OT</button><button class="btn" data-act="extra" data-v="wide">Wide</button><button class="btn" data-act="extra" data-v="noBall">No ball</button><button class="btn" data-act="extra" data-v="bye">Bye</button><button class="btn" data-act="extra" data-v="legBye">Leg bye</button></div>
-  <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button><button class="btn" data-act="noresult" data-id="${esc(m.id)}"${locked?' disabled':''}>${icon('info')}No result</button></div>
+  <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button>${canRedo(m)?`<button class="btn" data-act="redo">${icon('next')}Redo</button>`:''}<button class="btn" data-act="more"${locked?' disabled':''}>${icon('info')}More</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button><button class="btn" data-act="noresult" data-id="${esc(m.id)}"${locked?' disabled':''}>${icon('info')}No result</button></div>
  </div></div></div>`;
 }
 
