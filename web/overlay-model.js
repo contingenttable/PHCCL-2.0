@@ -4,7 +4,7 @@ import {winProbability} from './winprob.js';
 const oversOf=(balls,bp)=>`${Math.floor(balls/bp)}.${balls%bp}`;
 export function overlayModel(snap,{wp=true}={}){
  if(!snap||!snap.innings?.length)return null;
- const bp=snap.bp||6,total=(snap.overs||0)*bp,cur=snap.innings.at(-1),first=snap.innings[0],done=snap.status==='completed';
+ const bp=snap.bp||6,cur=snap.innings.at(-1),total=(cur.ovs||snap.overs||0)*bp,first=snap.innings[0],done=snap.status==='completed';
  const bats=[cur.striker&&{name:cur.striker,star:true},cur.nonStriker&&{name:cur.nonStriker,star:false}].filter(Boolean).map(x=>{
   const b=cur.batters.find(z=>z.name===x.name&&!z.out)||cur.batters.find(z=>z.name===x.name);return {name:x.name,star:x.star,runs:b?.runs??0,balls:b?.balls??0}});
  const bw=cur.bowlers.find(z=>z.name===cur.bowler);

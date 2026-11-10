@@ -1,5 +1,5 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR} from './engine.js';
+import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR,carryPenalties,retire,timedOut,awardPenalty,substitute,cantPlay,reviseTarget,clearRevisedTarget,inningsState,oversFor,ballsFor,undoBall,redoBall,canRedo} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
@@ -33,7 +33,7 @@ import * as C2 from './cloud.js';
 import {openWizard} from './qm-wizard.js';
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
-import {normalizeRules,toEngineRules,wideEvent,noBallEvent} from './qm-config.js';
+import {normalizeRules,toEngineRules,wideEvent,noBallEvent,mayRetire} from './qm-config.js';
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
@@ -409,14 +409,14 @@ async function pickRole(role){
  const other=role==='striker'?p.nonStriker:role==='nonStriker'?p.striker:null;
  const prevBowler=p.balls>0&&p.balls%bp===0?commentary(inn,m.rules).at(-1)?.e.bowlerId:null,max=m.rules.maxOversPerBowler;
  const cands=rosterOf(isBowl?inn.bowling:inn.batting).map(id=>{
-  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}
+  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}else if(cantPlay(m,id,'bowl')){dis=true;note=cantPlay(m,id,'bowl')}
    return{id,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
-  const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}
+  const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}else if(cantPlay(m,id,'bat')){dis=true;note=cantPlay(m,id,'bat')}else if(z?.retired){note='Retired hurt · may return'}
   return{id,sub:z?`${z.runs} (${z.balls})`:'Yet to bat',disabled:dis,note}});
  const label={striker:'Select striker',nonStriker:'Select non-striker',bowler:'Select bowler'}[role];
  const r=await pickPlayer(label,cands,{hint:`${isBowl?name(inn.bowling):name(inn.batting)} squad`});
  if(!r)return false;let id=r.id;if(r.newName){id=player(S.db,r.newName,isBowl?inn.bowling:inn.batting);addToRoster(isBowl?inn.bowling:inn.batting,id)}
- try{setPosition(inn,role,id)}catch(err){notice(err.message,'bad');return false}
+ try{setPosition(inn,role,id,m)}catch(err){notice(err.message,'bad');return false}
  persist();render();return true;
 }
 async function ensurePlayers(){
@@ -424,15 +424,15 @@ async function ensurePlayers(){
 }
 function closeInnings(){
  const c=current();if(!c)return;const{m,inn}=c;
- if(m.innings.length===1){inn.status='completed';const s=project(inn,m.rules),nx=emptyInnings(inn.bowling,inn.batting);nx.target=s.runs+1;m.innings.push(nx);save();notice(`Innings break · ${name(inn.batting)} ${s.runs}/${s.wickets} · target ${nx.target}`);setTimeout(()=>A.setup(),350)}
+ if(m.innings.length===1){inn.status='completed';const s=project(inn,m.rules),nx=emptyInnings(inn.bowling,inn.batting);nx.target=s.runs+1;m.innings.push(nx);carryPenalties(m,nx);save();notice(`Innings break · ${name(inn.batting)} ${s.runs}/${s.wickets} · target ${nx.target}`);setTimeout(()=>A.setup(),350)}
  else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='played';save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');FX.burst({big:true})}
 }
 async function addBall(d){
  const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
  if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
  let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
- try{record(inn,d,{...m.rules,maxBalls:m.overs*bpOf(m)})}catch(err){return notice(err.message,'bad')}
- const q=project(inn,m.rules),bp=bpOf(m),end=q.balls>=m.overs*bp||q.wickets>=m.rules.maxWickets||(inn.target&&q.runs>=inn.target);
+ try{record(inn,d,{...m.rules,maxBalls:ballsFor(m,inn)})}catch(err){return notice(err.message,'bad')}
+ const q=project(inn,m.rules),bp=bpOf(m),end=inningsState(m,inn).over;
  if(end){persist();return closeInnings()}
  const legal=!d.wide&&!d.noBall,overDone=legal&&q.balls%bp===0;
  if(overDone)inn.events.push({id:uid(),type:'set_bowler',position:'bowler',playerId:''});
@@ -557,8 +557,55 @@ const A={
   const last=[...inn.events].reverse().find(e=>e.type==='ball');if(!last)return notice('No delivery to undo');
   const v=await formSheet('Undo last ball',[{name:'reason',label:'Why? (kept in the audit log)',type:'select',value:'Wrong runs entered',options:['Wrong runs entered','Wrong batter or bowler','Mis-tap','Umpire changed the decision','Other'].map(x=>[x,x])}],{submit:'Undo ball',danger:true,note:`Removes: ${last.wicket?'wicket':last.wide?'wide':last.noBall?'no ball':(last.bat||0)+' run(s)'} · ${name(last.bowlerId)} to ${name(last.strikerId)}`});
   if(!v)return;
-  try{if(ix<m.innings.length-1){m.innings.splice(ix+1)}inn.status='live';if(isFinal(m)){m.status='live';m.result='';const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}
-   correct(S.db,m.id,ix,last.id,v.reason);save();notice('Ball removed · original kept in audit log')}catch(err){notice(err.message,'bad')}
+  try{const r=undoBall(S.db,m,v.reason);if(r.reopened){const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}save();notice('Ball removed · original kept in audit log')}catch(err){notice(err.message,'bad')}
+ },
+
+ /* Redo: puts back the ball the last Undo removed (only until something else changes). */
+ async redo(){
+  const c=current();if(!c)return;const{m,inn}=c;
+  try{redoBall(S.db,m)}catch(err){return notice(err.message,'bad')}
+  if(inningsState(m,inn).over){persist();return closeInnings()}
+  save();notice('Ball restored');
+ },
+ /* Retirements, timed out, penalty runs, substitutes and a manual revised target. */
+ async more(){
+  const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
+  const chasing=m.innings.length>1&&inn===m.innings[1];
+  const opts=[['retire_hurt','Batter retired hurt'],['retire_out','Batter retired out'],['timed_out','Batter timed out'],['penalty','Penalty runs'],['sub','Substitute player']];
+  if(chasing){opts.push(['revise',inn.revised?'Change revised target':'Revised target (rain / DLS)']);if(inn.revised)opts.push(['unrevise','Remove revised target'])}
+  const v=await formSheet('More scoring options',[{name:'what',label:'What happened?',type:'select',options:opts}],{submit:'Next'});if(!v)return;
+  const done=async()=>{if(inningsState(m,inn).over){persist();return closeInnings()}save();const q=project(inn,m.rules),role=!q.striker?'striker':!q.nonStriker?'nonStriker':null;if(role)await pickRole(role)};
+  const teams=[[m.teamA,name(m.teamA)],[m.teamB,name(m.teamB)]];
+  try{
+   if(['retire_hurt','retire_out','timed_out'].includes(v.what)){
+    const p=project(inn,m.rules),at=[p.striker,p.nonStriker].filter(Boolean);if(!at.length)return notice('No batter at the crease','bad');
+    const kind=v.what==='retire_out'?'out':'hurt';
+    if(v.what!=='timed_out'&&!mayRetire(m.permissions,kind))return notice('Retirements are switched off for this match','bad');
+    const w=await formSheet(v.what==='timed_out'?'Who is timed out?':'Who is retiring?',[{name:'who',label:'Batter',type:'select',options:at.map(id=>[id,name(id)])}],{submit:'Confirm',danger:true,note:v.what==='retire_hurt'?'Not a wicket. He may come back later.':'This counts as a wicket (no credit to the bowler).'});if(!w)return;
+    if(v.what==='timed_out')timedOut(inn,{playerId:w.who},m.rules);else retire(inn,{playerId:w.who,kind},m.rules);
+    return done();
+   }
+   if(v.what==='penalty'){
+    const w=await formSheet('Penalty runs',[{name:'team',label:'Runs awarded to',type:'select',options:teams},{name:'runs',label:'Runs',type:'number',value:5,min:1,max:20,inputmode:'numeric',required:true},{name:'reason',label:'Reason',maxlength:120}],{submit:'Add penalty',note:'Added to the team total. Not credited to any batter or bowler.'});if(!w)return;
+    awardPenalty(m,{teamId:w.team,runs:w.runs,reason:w.reason});notice(`${w.runs} penalty runs to ${name(w.team)}`,'ok');return done();
+   }
+   if(v.what==='sub'){
+    const w=await formSheet('Substitute',[{name:'team',label:'Team',type:'select',options:teams},{name:'kind',label:'Type',type:'select',options:[['fielding','Fielding only (cannot bat, bowl or keep)'],['concussion','Concussion replacement (can bat and bowl)']]}],{submit:'Next'});if(!w)return;
+    const cands=rosterOf(w.team).map(id=>({id,sub:'',disabled:!!cantPlay(m,id,'field'),note:cantPlay(m,id,'field')}));
+    const r=await pickPlayer('Who is coming on?',cands,{hint:`${name(w.team)} squad`});if(!r)return;
+    const inId=r.id||player(S.db,r.newName,w.team);let outId='';
+    if(w.kind==='concussion'){const o=await pickPlayer('Who is he replacing?',rosterOf(w.team).filter(x=>x!==inId).map(id=>({id,sub:''})),{allowNew:false});if(!o)return;outId=o.id}
+    substitute(S.db,m,{teamId:w.team,inId,outId,kind:w.kind});save();return notice(`${name(inId)} is a ${w.kind==='concussion'?'concussion replacement':'substitute fielder'} for ${name(w.team)}`,'ok');
+   }
+   if(v.what==='revise'){
+    const w=await formSheet('Revised target',[{name:'target',label:'New target (runs to win)',type:'number',value:inn.target||'',min:1,inputmode:'numeric',required:true},{name:'overs',label:'Overs available to the chasing side',type:'number',value:oversFor(m,inn),min:1,max:m.overs,inputmode:'numeric',required:true},{name:'reason',label:'Reason (kept in the audit log)',value:'Rain',required:true,maxlength:150}],{submit:'Set revised target',note:'Enter the figures the umpires or committee worked out. The app does not calculate DLS.'});if(!w)return;
+    reviseTarget(S.db,m,{target:w.target,overs:w.overs,reason:w.reason});notice(`Revised target ${w.target} from ${w.overs} overs`,'ok');return done();
+   }
+   if(v.what==='unrevise'){
+    if(!(await confirmSheet('Remove revised target?','The original target and overs will be used again.',{ok:'Remove'})))return;
+    clearRevisedTarget(S.db,m);save();return notice('Original target restored','ok');
+   }
+  }catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
   const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});

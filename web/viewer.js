@@ -27,7 +27,7 @@ const matchTeamAvatar=(s,name,size='sm')=>{
 };
 const bpOf=s=>s.bp||6;
 const oversOf=(balls,bp=6)=>`${Math.floor(balls/bp)}.${balls%bp}`;
-const KIND={bowled:'bowled',caught:'caught',lbw:'lbw',stumped:'stumped',run_out:'run out',hit_wicket:'hit wicket',retired_out:'retired'};
+const KIND={bowled:'bowled',caught:'caught',lbw:'lbw',stumped:'stumped',run_out:'run out',hit_wicket:'hit wicket',retired_out:'retired',timed_out:'timed out',obstructing:'obstructing the field',handled_ball:'handled the ball',hit_twice:'hit the ball twice'};
 export const ago=at=>{if(!at)return 'just now';const s=Math.max(0,Math.round((Date.now()-at)/1000));return s<5?'just now':s<60?`${s}s ago`:`${Math.round(s/60)}m ago`};
 
 /* Rolling counter: every digit is a 0-9 barrel that slides to its value (slot-machine style). */
@@ -51,12 +51,12 @@ const vhead=(eyebrow,title,sub='')=>`<div class="vhead"><div><span class="eyebro
 const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(S.pub.err)}</small></div></div>`
  :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches saved on this device only. Live sharing for everyone starts once the league goes online.</small></div></div>`:'';
 
-const chaseText=(s,i)=>{if(!i.target)return '';const need=i.target-i.runs,left=s.overs*bpOf(s)-i.balls;
+const chaseText=(s,i)=>{if(!i.target)return '';const need=i.target-i.runs,left=(i.ovs||s.overs)*bpOf(s)-i.balls;
  return need>0?`Need <b>${need}</b> from <b>${Math.max(0,left)}</b> balls`:'Target reached'};
 const inningsOf=(s,team)=>s.innings.find(i=>i.batting===team);
 /* Progress of the innings in play: chase → runs vs target (+ required rate); first innings → overs bowled. */
 function progOf(s,i){
- if(!i)return null;const bp=bpOf(s),total=s.overs*bp,left=Math.max(0,total-i.balls);
+ if(!i)return null;const bp=bpOf(s),total=(i.ovs||s.overs)*bp,left=Math.max(0,total-i.balls);
  if(i.target){const need=Math.max(0,i.target-i.runs),rrr=left?need*bp/left:0,pct=Math.min(100,Math.round(i.runs/i.target*100));
   return {kind:'chase',pct,l:`Target ${i.target}`,r:need>0?`RRR ${rrr.toFixed(2)}`:'Target reached'}}
  return {kind:'bat',pct:Math.min(100,Math.round(i.balls/Math.max(1,total)*100)),l:`${oversOf(i.balls,bp)} / ${s.overs} ov`,r:`CRR ${i.runRate.toFixed(2)}`};

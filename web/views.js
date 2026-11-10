@@ -2,7 +2,7 @@
 import {canWipeData} from './perms.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
-import {project,isFinal,isNR} from './engine.js';
+import {project,isFinal,isNR,canRedo} from './engine.js';
 import {assignedCard} from './assign-ui.js';
 import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults,careerFor} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
@@ -72,7 +72,7 @@ export function score(){
    ${[0,1,2,3,4,5,6].map(n=>`<button class="padb${n===4?' four':n===6?' six':''}" data-act="run" data-v="${n}" aria-label="${n} run${n===1?'':'s'}"><span class="pk-n">${n}</span><span class="pk-s">${n===0?'dot':n===4?'four':n===6?'six':n===1?'single':''}</span></button>`).join('')}<button class="padb wk" data-act="wicket" aria-label="Wicket"><span class="pk-n">W</span><span class="pk-s">out</span></button>
   </div>
   <div class="pad2${locked?' locked':''}"><button class="btn" data-act="overthrow">OT</button><button class="btn" data-act="extra" data-v="wide">Wide</button><button class="btn" data-act="extra" data-v="noBall">No ball</button><button class="btn" data-act="extra" data-v="bye">Bye</button><button class="btn" data-act="extra" data-v="legBye">Leg bye</button></div>
-  <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button><button class="btn" data-act="noresult" data-id="${esc(m.id)}"${locked?' disabled':''}>${icon('info')}No result</button></div>
+  <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button>${canRedo(m)?`<button class="btn" data-act="redo">${icon('next')}Redo</button>`:''}<button class="btn" data-act="more"${locked?' disabled':''}>${icon('info')}More</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button><button class="btn" data-act="noresult" data-id="${esc(m.id)}"${locked?' disabled':''}>${icon('info')}No result</button></div>
  </div></div></div>`;
 }
 
