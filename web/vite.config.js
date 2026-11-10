@@ -1,6 +1,6 @@
 import {copyFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs';
 /* Static files that must stay un-hashed at the site root (service worker, manifest, theme bootstrap). */
-const STATIC=['theme-boot.js','sw.js','manifest.webmanifest','icon.svg','robots.txt','llms.txt'];
+const STATIC=['theme-boot.js','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','og.png','robots.txt','llms.txt'];
 /* public-config.js is generated at build time from Vercel Environment Variables, so no key is ever committed:
      SUPABASE_URL        https://PROJECT.supabase.co
      SUPABASE_ANON_KEY   publishable / anon key (NEVER the service_role / secret key)

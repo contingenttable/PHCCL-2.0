@@ -16,11 +16,13 @@ export const G={tab:'pw',sentTo:'',pin:'',resetTo:'',noMail:'',_cachedRole:'',_r
 const ss=()=>{try{return sessionStorage}catch{return null}};
 
 /* ── PIN helpers (unchanged) ── */
-const DEFAULT_PIN='7258';
+/* No factory PIN any more: on first use the owner CREATES a PIN. Devices that already hold the old factory-PIN record (d:true) keep working but are nagged to change it. */
+const OLD_FACTORY_PIN='7258';
+export const weakPin=p=>{p=String(p||'');return p===OLD_FACTORY_PIN||/^(\d)\1+$/.test(p)||'0123456789'.includes(p)||'9876543210'.includes(p)||['1212','2121','1122','2580','1004','2000','2001','1111'].includes(p)};
 const rec=()=>{try{return JSON.parse(localStorage.getItem(PIN)||'null')}catch{return null}};
 export const pinSet=()=>!!rec();
 export const pinIsDefault=()=>{const r=rec();return !r||!!r.d};
-export const pinLen=()=>rec()?.n||DEFAULT_PIN.length;
+export const pinLen=()=>rec()?.n||4;
 export const unlocked=()=>ss()?.getItem(OPEN)==='1';
 /* "Signed in" is NOT "scorer". Being signed in only gets you into the account shell (#/me); what you may do is decided by the
    roles the DATABASE reports (phccl_my_roles). isScorer() is true only for a role that may score (scorer / team_admin / admin /
@@ -51,8 +53,9 @@ async function matches(pin,r){const h=await derive(String(pin),unb64(r.s),r.i),w
 let fails=0,until=0;
 const guard=()=>{if(Date.now()<until)throw Error(`Too many attempts — wait ${Math.ceil((until-Date.now())/1000)}s`)};
 const miss=()=>{fails++;until=Date.now()+Math.min(60000,1000*2**fails);throw Error('Wrong PIN')};
-export async function checkPin(pin){guard();let r=rec();if(!r){r=await makeRec(DEFAULT_PIN,true);localStorage.setItem(PIN,JSON.stringify(r))}if(!(await matches(pin,r)))miss();fails=0;ss()?.setItem(OPEN,'1');return 'This device';}
-export async function changePin(cur,next,again){guard();let r=rec();if(!r){r=await makeRec(DEFAULT_PIN,true)}if(!(await matches(cur,r)))miss();if(!okPin(next))throw Error('New PIN must be 4 to 8 digits');if(next!==again)throw Error('The two new PINs do not match');if(next===String(cur))throw Error('Choose a PIN different from the current one');if(next===DEFAULT_PIN)throw Error('Choose a PIN other than the factory default');fails=0;localStorage.setItem(PIN,JSON.stringify(await makeRec(next,false)));return true;}
+export async function setupPin(next,again){if(rec())throw Error('A PIN is already set on this device');if(!okPin(String(next||'')))throw Error('PIN must be 4 to 8 digits');if(next!==again)throw Error('The two PINs do not match');if(weakPin(next))throw Error('That PIN is too easy to guess - avoid repeats like 1111 and runs like 1234');localStorage.setItem(PIN,JSON.stringify(await makeRec(next,false)));ss()?.setItem(OPEN,'1');return 'This device';}
+export async function checkPin(pin){guard();const r=rec();if(!r)throw Error('Create a PIN first');if(!(await matches(pin,r)))miss();fails=0;ss()?.setItem(OPEN,'1');return 'This device';}
+export async function changePin(cur,next,again){guard();const r=rec();if(!r)throw Error('Create a PIN first');if(!(await matches(cur,r)))miss();if(!okPin(next))throw Error('New PIN must be 4 to 8 digits');if(next!==again)throw Error('The two new PINs do not match');if(next===String(cur))throw Error('Choose a PIN different from the current one');if(weakPin(next))throw Error('That PIN is too easy to guess - avoid repeats like 1111 and runs like 1234');fails=0;localStorage.setItem(PIN,JSON.stringify(await makeRec(next,false)));return true;}
 
 /* ── Form dispatcher ── */
 export async function submit(kind,d){
@@ -74,6 +77,7 @@ export async function submit(kind,d){
    catch(e){throw Error('Code accepted, but the new password was not saved ('+(e.message||'error')+'). Open My account → Change password.')}
    G.resetTo='';G.noMail='';G.tab='pw';return u}
   if(kind==='pin')return checkPin(d.pin);
+  if(kind==='setpin')return setupPin(String(d.pin1||''),String(d.pin2||''));
   throw Error('Unknown form');
 }
 
@@ -98,6 +102,10 @@ export function gateView(){
     `<label for="${id}">${esc(label)}${hint?`<span class="gate-field-hint">${esc(hint)}</span>`:''}</label><input id="${id}" ${attrs}>`;
 
   /* ── PIN fallback (no Supabase) ── */
+  if(!cloud&&!pinSet()){
+    const f=(id,l)=>`<label for="${id}">${esc(l)}</label><input id="${id}" name="${id}" type="password" inputmode="numeric" maxlength="8" required autocomplete="new-password">`;
+    return _gateShell({tag:'PIN',title:'Create your PIN',sub:'First time on this device: choose a 4 to 8 digit PIN. It unlocks the scorer studio here.',body:`<form class="form gate-form" data-form="setpin" autocomplete="off">${f('pin1','New PIN')}${f('pin2','Repeat PIN')}<button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Create PIN</button></form>`,note:'Nobody gets a default PIN. Connect Supabase in Settings for cloud sign-in with roles.'});
+  }
   if(!cloud){
     const n=pinLen(),keys=[1,2,3,4,5,6,7,8,9].map(k=>`<button type="button" class="pk" data-act="pinkey" data-v="${k}" aria-label="${k}">${k}</button>`).join('');
     const pinBody=`<div class="pinpad" data-n="${n}" role="group" aria-label="Enter PIN">

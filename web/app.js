@@ -1,6 +1,7 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
 import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer} from './engine.js';
-import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb} from './state.js';
+import {initI18n,getLang,setLang} from './i18n.js';
+import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
@@ -30,7 +31,7 @@ import * as C2 from './cloud.js';
 import {openWizard} from './qm-wizard.js';
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
-import {normalizeRules,toEngineRules} from './qm-config.js';
+import {normalizeRules,toEngineRules,wideEvent,noBallEvent} from './qm-config.js';
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
@@ -43,7 +44,7 @@ const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test
 const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/008_owner_player_roles.sql in the Supabase SQL Editor first'):err;
 const need009=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/009_player_portal_link_safety.sql in the Supabase SQL Editor first'):err;
 const UM={sheet:null};
-import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinIsDefault,changePin,portalFromHash} from './gate.js';
+import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinSet,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
 /* ---------- theme ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
@@ -428,7 +429,7 @@ async function addBall(d){
  const c=current();if(!c)return;const{m,inn}=c;if(m.status==='completed'||inn.status!=='live')return notice('Scoring is locked for this match');
  if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
  let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
- try{record(inn,d,m.rules)}catch(err){return notice(err.message,'bad')}
+ try{record(inn,d,{...m.rules,maxBalls:m.overs*bpOf(m)})}catch(err){return notice(err.message,'bad')}
  const q=project(inn,m.rules),bp=bpOf(m),end=q.balls>=m.overs*bp||q.wickets>=m.rules.maxWickets||(inn.target&&q.runs>=inn.target);
  if(end){persist();return closeInnings()}
  const legal=!d.wide&&!d.noBall,overDone=legal&&q.balls%bp===0;
@@ -535,7 +536,7 @@ const A={
  pick(el){return pickRole(el.dataset.role)},
  run(el){if(+el.dataset.v===6&&el.getBoundingClientRect){FX.burstAt(el);FX.floatAt(el,'+6');FX.flash('six')}else if(+el.dataset.v===4&&el.getBoundingClientRect){FX.floatAt(el,'+4');FX.flash('four')}else if(+el.dataset.v>0){FX.floatAt(el,'+'+el.dataset.v)}return addBall({bat:+el.dataset.v})},
  async extra(el){const d=await extrasSheet(el.dataset.v);if(d)await addBall(d)},
- async overthrow(el){const d=await overthrowSheet();if(d)await addBall(d)},
+ async overthrow(el){const d=await overthrowSheet(current()?.m.rules);if(d)await addBall(d)},
  async wicket(){
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
   const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
@@ -543,7 +544,7 @@ const A={
   FX.flash('wicket');
   let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder,c.inn.bowling);addToRoster(c.inn.bowling,fid)}
   const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
-  if(r.kind==='run_out'){if(r.delivery==='wide'){d.wide=1;d.completed=r.runs}else if(r.delivery==='noBall'){d.noBall=1;d.bat=r.runs}else d.bat=r.runs}
+  {const rl=c.m.rules,n=r.kind==='run_out'?(r.runs||0):0;if(r.delivery==='wide')Object.assign(d,wideEvent(rl,n));else if(r.delivery==='noBall')Object.assign(d,noBallEvent(rl,n));else if(n)d.bat=n}
   await addBall(d);
  },
  swap(){const c=current();if(c&&c.inn.status==='live'&&c.m.status!=='completed'){c.inn.events.push({id:uid(),type:'swap'});save()}},
@@ -673,10 +674,14 @@ const A={
    {name:'overs',label:'Default overs per innings',type:'number',value:10,min:1,max:50,required:true},
    {name:'players',label:'Default players per side',type:'number',value:11,min:2,max:15,required:true},
    {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'},
+  {name:'pw',label:'Points for a win',type:'number',value:2,min:1,max:10,required:true},
+  {name:'pt',label:'Points each for a tie',type:'number',value:1,min:0,max:10,required:true},
+  {name:'pn',label:'Points each for no result',type:'number',value:1,min:0,max:10,required:true},
   ],{submit:'Create & generate fixtures',note:'Overs and player rules are defaults shown when starting each fixture — override per fixture anytime.'});
   if(!v)return;if(!v.n||v.ids.length<2)return notice('Enter a name and choose 2+ teams','bad');
   const t={id:uid(),name:v.n,teamIds:v.ids,format:v.fmt==='double'?'double-round-robin':'round-robin',
-   defaultRules:{overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})}};
+   defaultRules:{overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})},
+  points:{win:Math.max(1,+v.pw||2),tie:Math.max(0,Number.isFinite(+v.pt)?+v.pt:1),noResult:Math.max(0,Number.isFinite(+v.pn)?+v.pn:1)}};
   S.db.tournaments.push(t);
   const mk=(h,a)=>S.db.fixtures.push({id:uid(),tournamentId:t.id,home:h,away:a,status:'scheduled',startsAt:'',venue:'',matchId:null,history:[]});
   for(let i=0;i<v.ids.length;i++)for(let j=i+1;j<v.ids.length;j++){mk(v.ids[i],v.ids[j]);if(v.fmt==='double')mk(v.ids[j],v.ids[i])}
@@ -799,6 +804,7 @@ const A={
  },
  export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
+ langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
   if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();
   const r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y)),root=document.documentElement;
@@ -1132,7 +1138,8 @@ document.addEventListener('input',e=>{if(e.target.dataset.input==='playerQ'){S.u
 document.addEventListener('submit',async e=>{const f=e.target.closest('[data-form]');if(!f)return;e.preventDefault();const d=Object.fromEntries(new FormData(f)),kind=f.dataset.form;
  try{
   if(kind==='cloud'){putCloud({url:d.url,key:d.key});S.pub.rows=null;notice('Cloud connection saved','ok');render();hydrateLeague({announce:true})}
-  else if(['signin','sendcode','verify','pin','setpin','resetsend','resetverify'].includes(kind)){
+  else if(kind==='setpin'){await gateSubmit('setpin',d);notice('PIN created - keep it safe','ok');FX.burst();const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home'}
+else if(['signin','sendcode','verify','pin','resetsend','resetverify'].includes(kind)){
    const btn=e.submitter;if(btn){const r=btn.getBoundingClientRect();origin={x:r.left+r.width/2,y:r.top+r.height/2};btn.disabled=true}
    try{const label=await gateSubmit(kind,d);
     if(!label){notice(kind==='resetsend'&&G.noMail?'Ask your Super Admin to reset this account':'Code sent — check your email',kind==='resetsend'&&G.noMail?'':'ok');render();return}
@@ -1162,9 +1169,9 @@ async function pinTry(){
   await new Promise(r=>setTimeout(r,reduced()?0:420));const n=S.next;S.next='';location.hash=n&&!/^#\/(login|studio)/.test(n)?n:'#/home'}
  catch(err){G.pin='';dots?.classList.remove('bad');void dots?.offsetWidth;dots?.classList.add('bad');navigator.vibrate?.([30,40,30]);notice(err.message,'bad');setTimeout(()=>{dots?.classList.remove('bad');pinDots()},520)}
  finally{G.busy=false}}
-document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||e.ctrlKey||e.metaKey||e.altKey)return;
+document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||!pinSet()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-FX.init();TOUCH.init();wireAccountUi();restoreSession();load();applyTheme();render();if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+initI18n();FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});

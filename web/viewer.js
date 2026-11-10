@@ -64,7 +64,7 @@ const progHtml=(id,s,i)=>{const g=progOf(s,i);if(!g)return '';
  return `<div class="lc-prog ${g.kind}" data-k="${esc(id)}:prog" data-sig="${g.kind}${g.pct}${esc(g.r)}"><div class="lp-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${g.pct}"><i style="--w:${g.pct}%"></i></div><div class="lp-t"><span>${esc(g.l)}</span><span>${esc(g.r)}</span></div></div>`};
 const curInn=s=>[...s.innings].reverse().find(i=>i.live)||s.innings.at(-1);
 /* Hidden delivery marker: lets lux-pro.js announce exactly ONE new ball (4 / 6 / wicket) instead of guessing from a 5-second score delta. */
-const nbHtml=(id,i)=>{if(!i||!i.nb)return '';const e=i.recent?.at(-1),ev=!e?'':e.wicket?'wicket':e.bat===6?'six':e.bat===4?'four':'run';
+const nbHtml=(id,i)=>{if(!i||!i.nb)return '';const e=i.recent?.at(-1),ev=!e?'':e.wicket?'wicket':e.bat===6&&!e.ot?'six':e.bat===4&&!e.ot?'four':'run';
  return `<i class="px-nb" hidden data-k="${esc(id)}:nb" data-sig="${i.nb}"><b data-nb="${i.nb}" data-ev="${ev}"></b></i>`};
 /* Chase meter (second innings only) — rule-of-thumb estimate, see lux-math.js. data-k + data-sig let patch() update it in place. */
 const meterHtml=(id,s,i)=>{if(!i||!i.target||!s.mw||!isLive(s))return '';

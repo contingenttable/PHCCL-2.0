@@ -19,8 +19,8 @@ export function buildSnapshot(m,db,project){
    striker:p.striker?nm(p.striker):'',nonStriker:p.nonStriker?nm(p.nonStriker):'',bowler:p.bowler?nm(p.bowler):'',
    batters:Object.entries(p.batters).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,runs:v.runs,balls:v.balls,fours:v.fours,sixes:v.sixes,out:v.out?v.out.kind:null}}),
    bowlers:Object.entries(p.bowlers).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,balls:v.balls,runs:v.runs,wickets:v.wickets}}),
-   recent:p.recent.map(x=>({bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
-   thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
+   recent:p.recent.map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
+   thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    commentary:p.commentary.slice(-20).map(x=>({ball:x.ball,text:x.text}))};
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:m.status,result:m.result||'',venue:m.venue||'',
@@ -40,8 +40,8 @@ export function normalizeRow(row){
    extras:{wide:num(i?.extras?.wide),noBall:num(i?.extras?.noBall),bye:num(i?.extras?.bye),legBye:num(i?.extras?.legBye)},
    batters:ints(i?.batters,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),
    bowlers:ints(i?.bowlers,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
-   recent:ints(i?.recent,r=>({bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
-   thisOver:ints(i?.thisOver,r=>({bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
+   recent:ints(i?.recent,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
+   thisOver:ints(i?.thisOver,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200)}))}))}};
 }
 
@@ -56,9 +56,9 @@ export function ballFace(e){
  if(e.noBall)return{t:e.bat?`Nb+${e.bat}`:'Nb',c:'x'};
  if(e.bye)return{t:'B'+e.bye,c:'x'};
  if(e.legBye)return{t:'Lb'+e.legBye,c:'x'};
- if(e.bat===6)return{t:'6',c:'six'};
- if(e.bat===4)return{t:'4',c:'four'};
- if(e.bat>0)return{t:String(e.bat),c:'r'};
+ if(e.bat===6&&!e.ot)return{t:'6',c:'six'};
+ if(e.bat===4&&!e.ot)return{t:'4',c:'four'};
+ if(e.bat>0)return{t:e.ot?e.bat+'ot':String(e.bat),c:'r'};
  return{t:'•',c:'dot'};
 }
 

@@ -80,9 +80,15 @@ export function updateTeam(db,id,fields){
  return t;
 }
 export function match(db,a,b,overs=10,rules={}){if(!a||!b||a===b)throw Error('Select two different teams');if(!db.teams.some(t=>t.id===a)||!db.teams.some(t=>t.id===b))throw Error('Select registered teams');if(!Number.isInteger(Number(overs))||Number(overs)<1||Number(overs)>99)throw Error('Overs must be between 1 and 99');let m={id:uid(),teamA:a,teamB:b,overs:Number(overs)||10,rules:{ballsPerOver:6,wideRuns:1,noBallRuns:1,freeHit:true,maxWickets:10,...rules},innings:[emptyInnings(a,b)],status:'live',createdAt:new Date().toISOString(),result:'',tournamentId:null};db.matches.push(m);return m}
-export function delivery({bat=0,wide=0,noBall=0,bye=0,legBye=0,completed=null,wicket=null,comment=''}){return {id:uid(),type:'ball',bat:+bat,wide:+wide,noBall:+noBall,bye:+bye,legBye:+legBye,completed:completed===null?+bat+(+bye)+(+legBye):+completed,wicket,comment,at:new Date().toISOString()}}
+export function delivery({bat=0,wide=0,noBall=0,bye=0,legBye=0,completed=null,wicket=null,comment='',overthrow=0}){return {...(+overthrow>0?{overthrow:+overthrow}:{}),id:uid(),type:'ball',bat:+bat,wide:+wide,noBall:+noBall,bye:+bye,legBye:+legBye,completed:completed===null?+bat+(+bye)+(+legBye):+completed,wicket,comment,at:new Date().toISOString()}}
 const isLegal=e=>e.type==='ball'&&!e.wide&&!e.noBall;
+/* A FOUR / SIX is a boundary hit by the bat. Runs that came from overthrows (event.overthrow > 0) are runs, never a boundary in the batter's 4s/6s column. */
+export const isFour=e=>e?.bat===4&&!e.overthrow;
+export const isSix=e=>e?.bat===6&&!e.overthrow;
 const bowlerWicket=['bowled','caught','lbw','stumped','hit_wicket'];
+/* Laws 21/22: on a no-ball only run-out / obstructing / handled-ball / hit-twice are possible; on a wide also stumped and hit-wicket. */
+export const NOBALL_WICKETS=['run_out','retired_out','obstructing','handled_ball','hit_twice'];
+export const WIDE_WICKETS=[...NOBALL_WICKETS,'stumped','hit_wicket'];
 export function project(inn,rules={}){
  let bp=rules.ballsPerOver||6, score={runs:0,wickets:0,balls:0,extras:{wide:0,noBall:0,bye:0,legBye:0},batters:{},bowlers:{},fielders:{},fow:[],commentary:[],recent:[],striker:inn.striker,nonStriker:inn.nonStriker,bowler:inn.bowler,freeHit:false,fallOfWickets:[]};
  const batter=id=>score.batters[id]??={runs:0,balls:0,fours:0,sixes:0,out:null};
@@ -92,7 +98,7 @@ export function project(inn,rules={}){
   const s=e.strikerId||score.striker,n=e.nonStrikerId||score.nonStriker,b=e.bowlerId||score.bowler;
   let runs=(e.bat||0)+(e.wide||0)+(e.noBall||0)+(e.bye||0)+(e.legBye||0);score.runs+=runs;
   for(let k of ['wide','noBall','bye','legBye'])score.extras[k]+=(e[k]||0);
-  if(s){let z=batter(s);z.runs+=e.bat||0;if(!e.wide)z.balls++;if(e.bat===4)z.fours++;if(e.bat===6)z.sixes++}
+  if(s){let z=batter(s);z.runs+=e.bat||0;if(!e.wide)z.balls++;if(isFour(e))z.fours++;if(isSix(e))z.sixes++}
   if(b){let z=bowl(b);z.runs+=(e.bat||0)+(e.wide||0)+(e.noBall||0);z.wides+=e.wide||0;z.noBalls+=e.noBall||0;if(isLegal(e))z.balls++}
   if(isLegal(e))score.balls++;
   if(e.wicket){const w=e.wicket;score.wickets++;if(w.playerId){batter(w.playerId).out={kind:w.kind,bowlerId:bowlerWicket.includes(w.kind)?b:null,fielderId:w.fielderId||null,assistId:w.assistId||null}};
@@ -108,9 +114,36 @@ export function project(inn,rules={}){
  }
  score.overs=`${Math.floor(score.balls/bp)}.${score.balls%bp}`;score.runRate=score.balls?score.runs*bp/score.balls:0;score.recent=score.recent.slice(-8);return score;
 }
-export function record(inn,details,rules){if(inn.status!=='live')throw Error('Innings ended');let p=project(inn,rules);if(!p.striker||!p.nonStriker||!p.bowler)throw Error('Select striker, non-striker and bowler');if(details.wide&&details.noBall)throw Error('Wide and no-ball together not supported');if([details.bat,details.wide,details.noBall,details.bye,details.legBye].some(v=>v!==undefined&&(!Number.isInteger(Number(v))||Number(v)>100)))throw Error('Runs must be valid nonnegative integers below 101');if(details.wicket?.playerId&&![p.striker,p.nonStriker].includes(details.wicket.playerId))throw Error('Dismissed player must be on field');if(p.striker===p.nonStriker)throw Error('Select two distinct batters');if(details.wide<0||details.noBall<0||details.bat<0||details.bye<0||details.legBye<0)throw Error('Negative runs');if(details.bye&&details.legBye)throw Error('Choose either byes or leg-byes');if(details.wicket?.kind==='caught'&&!details.wicket.fielderId)throw Error('Catcher required');if(details.wicket?.kind==='run_out'&&!details.wicket.fielderId)throw Error('Run-out fielder required');if(details.wicket&&p.freeHit&&bowlerWicket.includes(details.wicket.kind))throw Error('That dismissal is disallowed on free hit');let e=delivery(details);e.strikerId=p.striker;e.nonStrikerId=p.nonStriker;e.bowlerId=p.bowler;inn.events.push(e);return e}
+export function record(inn,details,rules){if(inn.status!=='live')throw Error('Innings ended');let p=project(inn,rules);if(!p.striker||!p.nonStriker||!p.bowler)throw Error('Select striker, non-striker and bowler');if(details.wide&&details.noBall)throw Error('Wide and no-ball together not supported');if([details.bat,details.wide,details.noBall,details.bye,details.legBye].some(v=>v!==undefined&&(!Number.isInteger(Number(v))||Number(v)>100)))throw Error('Runs must be valid nonnegative integers below 101');if(details.wicket?.playerId&&![p.striker,p.nonStriker].includes(details.wicket.playerId))throw Error('Dismissed player must be on field');if(p.striker===p.nonStriker)throw Error('Select two distinct batters');if(details.wide<0||details.noBall<0||details.bat<0||details.bye<0||details.legBye<0)throw Error('Negative runs');if(details.bye&&details.legBye)throw Error('Choose either byes or leg-byes');if(details.wicket?.kind==='caught'&&!details.wicket.fielderId)throw Error('Catcher required');if(details.wicket?.kind==='run_out'&&!details.wicket.fielderId)throw Error('Run-out fielder required');if(details.wicket&&p.freeHit&&bowlerWicket.includes(details.wicket.kind))throw Error('That dismissal is disallowed on free hit');if(details.wicket){const k=details.wicket.kind;if(details.noBall&&!NOBALL_WICKETS.includes(k))throw Error('That dismissal is not possible on a no-ball');if(details.wide&&!WIDE_WICKETS.includes(k))throw Error('That dismissal is not possible on a wide')}
+ if(rules?.maxWickets&&p.wickets>=rules.maxWickets)throw Error('All out - the innings is over');
+ if(rules?.maxBalls&&p.balls>=rules.maxBalls)throw Error('Overs are complete - the innings is over');
+ if(details.completed!==undefined&&details.completed!==null&&(!Number.isInteger(Number(details.completed))||Number(details.completed)<0||Number(details.completed)>100))throw Error('Completed runs must be a whole number from 0 to 100');
+ if(details.overthrow!==undefined){const o=Number(details.overthrow),tot=(+details.bat||0)+(+details.wide||0)+(+details.bye||0)+(+details.legBye||0);if(!Number.isInteger(o)||o<0||o>100)throw Error('Overthrow runs must be a whole number from 0 to 100');if(o>tot)throw Error('Overthrow runs cannot exceed the runs on the delivery')}
+ let e=delivery(details);e.strikerId=p.striker;e.nonStrikerId=p.nonStriker;e.bowlerId=p.bowler;inn.events.push(e);return e}
 export function correct(db,matchId,innNo,eventId,reason){if(!reason?.trim())throw Error('Correction reason required');let m=db.matches.find(x=>x.id===matchId),inn=m.innings[innNo];let at=inn.events.findIndex(x=>x.id===eventId);if(at<0)throw Error('Event not found');let original=inn.events[at];inn.events.splice(at,1);db.audit.push({id:uid(),matchId,eventId,original,action:'correction',reason,at:new Date().toISOString()});return original}
 export function setPosition(inn,position,playerId){if(inn.status!=='live')throw Error('Innings is completed');if(!playerId)throw Error('Select a player');if(!['striker','nonStriker','bowler'].includes(position))throw Error('Invalid position');if(position!=='bowler'&&playerId===(position==='striker'?project(inn).nonStriker:project(inn).striker))throw Error('Same batter twice');inn.events.push({id:uid(),type:position==='bowler'?'set_bowler':'set_batter',position,playerId})}
 export function inningsStats(m){return m.innings.map(i=>project(i,m.rules))}
-export function standings(db,tournamentId){let t=db.tournaments.find(x=>x.id===tournamentId);if(!t)return[];let tab={};for(let id of t.teamIds){tab[id]={id,p:0,w:0,l:0,t:0,pts:0,for:0,against:0,ballsFor:0,ballsAgainst:0,nrr:0,bp:6}}for(let m of db.matches.filter(x=>x.tournamentId===tournamentId&&x.status==='completed'&&x.innings.length>1)){let a=project(m.innings[0],m.rules),b=project(m.innings[1],m.rules),x=tab[m.innings[0].batting],y=tab[m.innings[1].batting];if(!x||!y)continue;let bp=m.rules.ballsPerOver||6;x.bp=y.bp=bp;let ba=(a.wickets>=m.rules.maxWickets?m.overs*bp:a.balls),bb=(b.wickets>=m.rules.maxWickets?m.overs*bp:b.balls);for(let row of [x,y])row.p++;x.for+=a.runs;x.against+=b.runs;x.ballsFor+=ba;x.ballsAgainst+=bb;y.for+=b.runs;y.against+=a.runs;y.ballsFor+=bb;y.ballsAgainst+=ba;if(a.runs===b.runs){x.t++;y.t++;x.pts++;y.pts++}else{let win=a.runs>b.runs?x:y,lose=win===x?y:x;win.w++;win.pts+=2;lose.l++}}return Object.values(tab).map(z=>({...z,nrr:z.ballsFor&&z.ballsAgainst?(z.for*(z.bp||6)/z.ballsFor-z.against*(z.bp||6)/z.ballsAgainst):0})).sort((a,b)=>b.pts-a.pts||b.nrr-a.nrr)}
+/* Points: tournament.points = {win,tie,noResult} (defaults 2 / 1 / 1; a loss is always 0). A match whose status is 'no_result' or 'abandoned'
+   (rain, walkover-less wash-out) counts as played for both sides and gives each `noResult` points; it adds no runs/balls to NRR.
+   Order: points, wins, net run rate, then head-to-head wins between the tied teams. */
+export const DEFAULT_POINTS={win:2,tie:1,noResult:1};
+export function standings(db,tournamentId){
+ const t=db.tournaments.find(x=>x.id===tournamentId);if(!t)return[];
+ const P={...DEFAULT_POINTS,...(t.points||{})},tab={},h2h={};
+ for(const id of t.teamIds)tab[id]={id,p:0,w:0,l:0,t:0,nr:0,pts:0,for:0,against:0,ballsFor:0,ballsAgainst:0,nrr:0,bp:6};
+ const beat=(a,b)=>{(h2h[a]||(h2h[a]={}))[b]=(h2h[a][b]||0)+1};
+ for(const m of db.matches.filter(x=>x.tournamentId===tournamentId)){
+  if(m.status==='no_result'||m.status==='abandoned'){const x=tab[m.teamA],y=tab[m.teamB];if(!x||!y)continue;for(const r of[x,y]){r.p++;r.nr++;r.pts+=P.noResult}continue}
+  if(m.status!=='completed'||m.innings.length<2)continue;
+  const a=project(m.innings[0],m.rules),b=project(m.innings[1],m.rules),x=tab[m.innings[0].batting],y=tab[m.innings[1].batting];
+  if(!x||!y)continue;
+  const bp=m.rules.ballsPerOver||6;x.bp=y.bp=bp;
+  const ba=(a.wickets>=m.rules.maxWickets?m.overs*bp:a.balls),bb=(b.wickets>=m.rules.maxWickets?m.overs*bp:b.balls);
+  x.p++;y.p++;x.for+=a.runs;x.against+=b.runs;x.ballsFor+=ba;x.ballsAgainst+=bb;y.for+=b.runs;y.against+=a.runs;y.ballsFor+=bb;y.ballsAgainst+=ba;
+  if(a.runs===b.runs){x.t++;y.t++;x.pts+=P.tie;y.pts+=P.tie}
+  else{const win=a.runs>b.runs?x:y,lose=win===x?y:x;win.w++;win.pts+=P.win;lose.l++;beat(win.id,lose.id)}
+ }
+ return Object.values(tab).map(z=>({...z,nrr:z.ballsFor&&z.ballsAgainst?(z.for*(z.bp||6)/z.ballsFor-z.against*(z.bp||6)/z.ballsAgainst):0}))
+  .sort((a,b)=>b.pts-a.pts||b.w-a.w||b.nrr-a.nrr||((h2h[b.id]?.[a.id]||0)-(h2h[a.id]?.[b.id]||0)));
+}
 export function career(db){let stats={};const row=id=>stats[id]??={id,runs:0,balls:0,fours:0,sixes:0,outs:0,wickets:0,bowlingRuns:0,bowlingBalls:0,catches:0,stumpings:0,runOuts:0,assists:0,matches:new Set()};for(let m of db.matches)for(let inn of m.innings){let p=project(inn,m.rules);for(let[id,z]of Object.entries(p.batters)){let r=row(id);r.runs+=z.runs;r.balls+=z.balls;r.fours+=z.fours;r.sixes+=z.sixes;r.outs+=+!!z.out;r.matches.add(m.id)}for(let[id,z]of Object.entries(p.bowlers)){let r=row(id);r.wickets+=z.wickets;r.bowlingRuns+=z.runs;r.bowlingBalls+=z.balls;r.matches.add(m.id)}for(let[id,z]of Object.entries(p.fielders)){let r=row(id);r.catches+=z.catches;r.stumpings+=z.stumpings;r.runOuts+=z.runOuts;r.assists+=z.assists;r.matches.add(m.id)}}return Object.values(stats).map(z=>({...z,matches:z.matches.size,average:z.outs?z.runs/z.outs:null,strikeRate:z.balls?100*z.runs/z.balls:0,economy:z.bowlingBalls?6*z.bowlingRuns/z.bowlingBalls:0}))}

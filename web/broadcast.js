@@ -220,7 +220,7 @@ export function reactToUpdate(id, snap) {
 
   if (newBall && lb) {
     /* ── 6 ── */
-    if (lb.bat === 6 && !lb.wide && !lb.noBall) {
+    if (lb.bat === 6 && !lb.ot && !lb.wide && !lb.noBall) {
       shake(12, 500);
       confetti(true);
       floatText('MAXIMUM!', innerWidth/2, innerHeight*.26, '#c8f169');
@@ -232,7 +232,7 @@ export function reactToUpdate(id, snap) {
          </div>`, 2200);
     }
     /* ── 4 ── */
-    else if (lb.bat === 4 && !lb.wide && !lb.noBall) {
+    else if (lb.bat === 4 && !lb.ot && !lb.wide && !lb.noBall) {
       const strikerName = inn.striker;
       const el = document.querySelector(`.bc-batter-row[data-name="${CSS.escape(strikerName)}"]`);
       const bc = document.querySelector('.bc-batter-card');
