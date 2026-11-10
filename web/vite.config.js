@@ -6,7 +6,7 @@ const STATIC=['theme-boot.js','sw.js','manifest.webmanifest','icon.svg','icon-19
      SUPABASE_ANON_KEY   publishable / anon key (NEVER the service_role / secret key)
      PHCCL_USER_DOMAIN   optional, default phccl.example  (username "vikash" → vikash@phccl.example)
    Without env vars the committed public-config.js is copied as-is. */
-export default {base:'./',plugins:[{name:'copy-static',closeBundle(){
+export default {base:'./',build:{rollupOptions:{input:{main:'index.html',overlay:'overlay.html'}}},plugins:[{name:'copy-static',closeBundle(){
  mkdirSync('dist',{recursive:true});for(const f of STATIC)if(existsSync(f))copyFileSync(f,'dist/'+f);
  const url=(process.env.SUPABASE_URL||'').trim(),key=(process.env.SUPABASE_ANON_KEY||process.env.SUPABASE_PUBLISHABLE_KEY||'').trim(),dom=(process.env.PHCCL_USER_DOMAIN||'').trim();
  if(url||key){

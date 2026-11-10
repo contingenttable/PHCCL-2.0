@@ -187,7 +187,7 @@ export function tournaments(){
     </div>
    </div>
    <div class="grid2">
-    <div><h3>Points table</h3>${pointsTable(t.id)}</div>
+    <div><h3>Points table <button class="btn sm" data-act="standingscsv" data-id="${esc(t.id)}" aria-label="Download points table as CSV">CSV</button></h3>${pointsTable(t.id)}</div>
     <div><h3>Leaders</h3><div class="stack">
      ${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${av(r.id,'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}
      ${w?`<a class="perf card in" href="#/player/${esc(w.id)}"><span class="eyebrow">Purple cap</span><div class="pf-main">${av(w.id,'sm')}<div><b>${esc(name(w.id))}</b><small>${esc(w.sub)}</small></div><strong>${w.value}</strong></div></a>`:''}
@@ -244,7 +244,7 @@ export function stats(){
   const r=records(db,tid),row=(k,v,s,href)=>`<a class="rec card" href="${href}"><span class="eyebrow">${k}</span><b>${v}</b><small>${s}</small></a>`;
   body=`<div class="grid3">${r.hi?row('Highest team total',`${r.hi.runs}/${r.hi.wickets}`,`${esc(name(r.hi.team))} · ${r.hi.overs} ov`,'#/match/'+esc(r.hi.m)):''}${r.ind?row('Highest individual score',`${r.ind.runs} (${r.ind.balls})`,`${esc(name(r.ind.id))} vs ${esc(name(r.ind.vs))}`,'#/player/'+esc(r.ind.id)):''}${r.bowl?row('Best bowling figures',`${r.bowl.wickets}/${r.bowl.runs}`,`${esc(name(r.bowl.id))} vs ${esc(name(r.bowl.vs))}`,'#/player/'+esc(r.bowl.id)):''}${r.six?row('Most sixes in an innings',r.six.sixes,esc(name(r.six.id)),'#/player/'+esc(r.six.id)):''}${r.win?row('Biggest win (runs)',r.win.margin,esc(name(r.win.team)),'#/match/'+esc(r.win.m)):''}</div>${!r.hi?empty('No records yet','Records are created as soon as the first match is scored.'):''}`;
  }else body=db.tournaments.filter(t=>!tid||t.id===tid).map(t=>`<div class="card flush"><div class="pad"><h3>${esc(t.name)}</h3></div>${pointsTable(t.id)}</div>`).join('')||empty('No tournaments','Create a tournament to get a points table.');
- return head('Statistics',{eyebrow:'Numbers that matter',actions:filter})+tabs([['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']],tab,'stab')+`<div class="mt stack">${body}</div>`;
+ return head('Statistics',{eyebrow:'Numbers that matter',actions:filter+`<button class="btn sm" data-act="playerscsv" data-id="${esc(tid||'')}" aria-label="Download player stats as CSV">Export CSV</button>`})+tabs([['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']],tab,'stab')+`<div class="mt stack">${body}</div>`;
 }
 
 /* ---------- LIVE CENTRE (public, Supabase) ---------- */

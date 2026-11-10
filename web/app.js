@@ -10,6 +10,8 @@ import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 import {demoDb} from './demo.js';
 import {openUltimateCard} from './ultimate-card.js';
+import {shareResultCard} from './resultcard.js';
+import {scorecardCsv,ballByBallCsv,standingsCsv,playersCsv,scorecardHtml,downloadText,openPrint} from './exporter.js';
 import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
@@ -597,6 +599,26 @@ const A={
   if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
   location.hash='#/matches';
   save(); // also pushes updated league backup to Supabase (match now absent)
+ },
+ async resultcard(el){const m=matchById(el.dataset.id);if(!m)return;if(!isFinal(m))return notice('Result card is available after the match ends','bad');
+  try{await shareResultCard(m,S.db,notice)}catch(e){notice('Could not make the card: '+(e?.message||e),'bad')}
+ },
+ async matchexport(el){
+  const m=matchById(el.dataset.id);if(!m)return;
+  const v=await formSheet('Export match',[{name:'k',label:'Format',type:'select',value:'scorecard',options:[['scorecard','Scorecard (CSV, opens in Excel)'],['bbb','Ball-by-ball (CSV)'],['pdf','Print / save as PDF']]}],{submit:'Export'});
+  if(!v)return;
+  const slug=(name(m.teamA)+'-vs-'+name(m.teamB)).replace(/[^\w\u0900-\u097F]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'match';
+  if(v.k==='bbb')downloadText(`${slug}-ball-by-ball.csv`,ballByBallCsv(m,S.db));
+  else if(v.k==='pdf'){if(!openPrint(`${name(m.teamA)} vs ${name(m.teamB)}`,scorecardHtml(m,S.db)))notice('Allow pop-ups to print or save as PDF','bad')}
+  else downloadText(`${slug}-scorecard.csv`,scorecardCsv(m,S.db));
+ },
+ standingscsv(el){const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;downloadText(`${t.name.replace(/[^\w\u0900-\u097F]+/g,'-')}-points-table.csv`,standingsCsv(S.db,t.id))},
+ playerscsv(el){const tid=el.dataset.id||'';downloadText(`phccl-players${tid?'-'+tid.slice(0,6):''}.csv`,playersCsv(S.db,tid))},
+ async overlaylink(el){
+  const m=matchById(el.dataset.id);if(!m)return;
+  const url=new URL('overlay.html?m='+encodeURIComponent(m.id),location.href).href;
+  try{await navigator.clipboard.writeText(url);notice('Overlay link copied. In OBS add a Browser Source with this link (1280x720). Start Go live so scores publish.','ok')}
+  catch{await formSheet('Overlay link',[{name:'u',label:'Copy this link into an OBS Browser Source',value:url}],{submit:'Done'})}
  },
  async noresult(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
