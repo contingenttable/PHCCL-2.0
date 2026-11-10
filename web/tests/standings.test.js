@@ -33,3 +33,9 @@ test('head-to-head decides when points, wins and NRR are identical',()=>{
  const r=E.standings(db([mkMatch('1','A','B',5,4),mkMatch('2','B','C',5,4),mkMatch('3','C','A',5,4)]),'T');
  assert.equal(r.length,3);assert.ok(r.every(z=>z.w===1&&z.pts===2));
 });
+
+test('isFinal / isNR treat no_result and abandoned as finished, live and postponed as open',()=>{
+ for(const s of['completed','no_result','abandoned'])assert.equal(E.isFinal({status:s}),true,s);
+ for(const s of['live','postponed'])assert.equal(E.isFinal({status:s}),false,s);
+ assert.equal(E.isNR({status:'no_result'}),true);assert.equal(E.isNR({status:'completed'}),false);
+});

@@ -148,6 +148,7 @@ export function buildScheduleSnapshot(db){
  const fixMatchIds=new Set(db.fixtures.map(f=>f.matchId).filter(Boolean));
  for(const m of db.matches){
   if(m.innings.some(inn=>inn.events.some(e=>e.type==='ball')))continue; // started
+  if(m.status==='no_result'||m.status==='abandoned')continue; // finished without a ball
   const tour=db.tournaments.find(t=>t.id===m.tournamentId);
   upcoming.push({kind:'match',home:nm(m.teamA),homeLogo:logo(m.teamA),away:nm(m.teamB),awayLogo:logo(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
  }

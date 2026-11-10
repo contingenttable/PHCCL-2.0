@@ -23,7 +23,7 @@ export function buildSnapshot(m,db,project){
    thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    commentary:p.commentary.slice(-20).map(x=>({ball:x.ball,text:x.text}))};
  });
- return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:m.status,result:m.result||'',venue:m.venue||'',
+ return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',venue:m.venue||'',
   tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
 }
 

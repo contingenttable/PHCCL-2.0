@@ -1,5 +1,5 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
-import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer} from './engine.js';
+import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
 import {$,esc,icon,oversStr} from './util.js';
@@ -246,7 +246,7 @@ function updateGoLive(){
 async function pushNow(){
  const m=matchById(bcId);if(!m){setBc('');return setSync('off')}
  if(!navigator.onLine)return setSync('syncing','Offline — will sync when back online');
- try{await publish(m,S.db,project);setSync('live');if(m.status==='completed'){setBc('');setTimeout(()=>setSync('off'),2500)}}
+ try{await publish(m,S.db,project);setSync('live');if(isFinal(m)){setBc('');setTimeout(()=>setSync('off'),2500)}}
  catch(err){const c=classify(err);
   if(stopsBroadcast(c.kind)){                                      // not ours any more / finished / another device took over → stop publishing, keep scoring locally
    clearTimeout(bcTimer);setBc('');setSync('off');
@@ -426,7 +426,7 @@ function closeInnings(){
  else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='played';save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');FX.burst({big:true})}
 }
 async function addBall(d){
- const c=current();if(!c)return;const{m,inn}=c;if(m.status==='completed'||inn.status!=='live')return notice('Scoring is locked for this match');
+ const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
  if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
  let p=project(inn,m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return;p=project(inn,m.rules)}
  try{record(inn,d,{...m.rules,maxBalls:m.overs*bpOf(m)})}catch(err){return notice(err.message,'bad')}
@@ -496,12 +496,12 @@ async function syncEvents(){
  if(evBusy)return;evBusy=true;
  try{
   for(const m of S.db.matches){
-   if(!m.scorerEmail||m.status==='completed'&&m.qmSynced)continue;
+   if(!m.scorerEmail||isFinal(m)&&m.qmSynced)continue;
    const ack=m.qmAck||{};let seq=m.qmSeq||0;
    const ops=diffOps(m,ack,seq);if(!ops.length)continue;
    let acked=ack;
    for(const b of batches(ops)){await C2.pushEvents(m.id,toWire(b));acked=ackOps(acked,b);seq=b.at(-1).seq}
-   m.qmAck=acked;m.qmSeq=seq;if(m.status==='completed')m.qmSynced=true;persist({touch:false});
+   m.qmAck=acked;m.qmSeq=seq;if(isFinal(m))m.qmSynced=true;persist({touch:false});
   }
  }catch(err){if(!/Could not find the function|schema cache|not the assigned|Another device|final and locked/i.test(String(err?.message)))console.warn('event sync',err.message)}
  finally{evBusy=false}
@@ -547,7 +547,7 @@ const A={
   {const rl=c.m.rules,n=r.kind==='run_out'?(r.runs||0):0;if(r.delivery==='wide')Object.assign(d,wideEvent(rl,n));else if(r.delivery==='noBall')Object.assign(d,noBallEvent(rl,n));else if(n)d.bat=n}
   await addBall(d);
  },
- swap(){const c=current();if(c&&c.inn.status==='live'&&c.m.status!=='completed'){c.inn.events.push({id:uid(),type:'swap'});save()}},
+ swap(){const c=current();if(c&&c.inn.status==='live'&&!isFinal(c.m)){c.inn.events.push({id:uid(),type:'swap'});save()}},
  async endinn(){const c=current();if(!c)return;const last=c.m.innings.length>1;if(await confirmSheet(last?'End the match?':'End this innings?',last?'The result will be calculated from the current scores.':`${name(c.inn.batting)} will stop batting and ${name(c.inn.bowling)} will chase.`,{ok:last?'End match':'End innings'}))closeInnings()},
  async undo(){
   const c=current();if(!c)return;const{m}=c;let ix=c.idx,inn=c.inn;
@@ -555,7 +555,7 @@ const A={
   const last=[...inn.events].reverse().find(e=>e.type==='ball');if(!last)return notice('No delivery to undo');
   const v=await formSheet('Undo last ball',[{name:'reason',label:'Why? (kept in the audit log)',type:'select',value:'Wrong runs entered',options:['Wrong runs entered','Wrong batter or bowler','Mis-tap','Umpire changed the decision','Other'].map(x=>[x,x])}],{submit:'Undo ball',danger:true,note:`Removes: ${last.wicket?'wicket':last.wide?'wide':last.noBall?'no ball':(last.bat||0)+' run(s)'} · ${name(last.bowlerId)} to ${name(last.strikerId)}`});
   if(!v)return;
-  try{if(ix<m.innings.length-1){m.innings.splice(ix+1)}inn.status='live';if(m.status==='completed'){m.status='live';m.result='';const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}
+  try{if(ix<m.innings.length-1){m.innings.splice(ix+1)}inn.status='live';if(isFinal(m)){m.status='live';m.result='';const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='live'}
    correct(S.db,m.id,ix,last.id,v.reason);save();notice('Ball removed · original kept in audit log')}catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
@@ -570,7 +570,7 @@ const A={
  async delmatch(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
   const wasPublished=cloudReady()&&loggedIn()&&(S.pub.rows||[]).some(r=>r.id===id);
-  const live=m.status!=='completed';
+  const live=!isFinal(m);
   const serverLine=wasPublished?' It is currently published — it will also be removed from the live scoreboard for all viewers.':'';
   const msg=(live?'This match is still in progress. Deleting it will remove all ball-by-ball data from this device.':'The scorecard and all ball-by-ball data will be removed from this device.')+serverLine;
   if(!await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true}))return;
@@ -598,9 +598,30 @@ const A={
   location.hash='#/matches';
   save(); // also pushes updated league backup to Supabase (match now absent)
  },
+ async noresult(el){
+  const id=el.dataset.id;const m=matchById(id);if(!m)return;
+  if(isFinal(m))return notice('This match is already finished','bad');
+  if(m.status==='postponed')return notice('Match is postponed. Start it first','bad');
+  const v=await formSheet('Mark as No result',[{name:'k',label:'Outcome',type:'select',value:'no_result',options:[['no_result','No result (rain / light / ground)'],['abandoned','Abandoned']]},{name:'r',label:'Reason (kept in audit log)',required:true,maxlength:160,placeholder:'e.g. Rain stopped play, ground unfit…'}],{submit:'Mark no result',danger:true,note:'Both teams get the tournament\u2019s "no result" points. No runs or balls count towards NRR. You can reopen the match later from its match page.'});
+  if(!v)return;if(!v.r)return notice('Reason is required','bad');
+  const kind=v.k==='abandoned'?'abandoned':'no_result';
+  m.status=kind;m.result=(kind==='abandoned'?'Match abandoned':'No result')+' \u00b7 '+v.r;m.noResultAt=new Date().toISOString();
+  S.db.audit.push({id:uid(),matchId:id,action:kind,reason:v.r,at:new Date().toISOString()});
+  for(const f of S.db.fixtures)if(f.matchId===id){f.status='played';(f.history=f.history||[]).push({at:new Date().toISOString(),reason:v.r,old:{status:'live'}})}
+  save();notice(m.result,'ok')
+ },
+ async reopenmatch(el){
+  const id=el.dataset.id;const m=matchById(id);if(!m)return;
+  if(!isNR(m))return notice('Only no-result / abandoned matches can be reopened','bad');
+  if(!await confirmSheet('Reopen this match?','The no-result mark will be removed and the match goes back to live scoring. Points table will update.',{ok:'Reopen'}))return;
+  m.status='live';m.result='';delete m.noResultAt;
+  S.db.audit.push({id:uid(),matchId:id,action:'reopen',reason:'No-result mark removed',at:new Date().toISOString()});
+  for(const f of S.db.fixtures)if(f.matchId===id)f.status='live';
+  save();notice('Match reopened','ok')
+ },
  async postponematch(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
-  if(m.status==='completed')return notice('Cannot postpone a completed match','bad');
+  if(isFinal(m))return notice('Cannot postpone a finished match','bad');
   const v=await formSheet('Postpone match',[{name:'r',label:'Reason (kept in audit log)',required:true,maxlength:160,placeholder:'e.g. Rain, ground not available…'},{name:'d',label:'New date / time (optional)',placeholder:'e.g. 2026-11-15 10:00'}],{submit:'Postpone',note:'The match will appear as Postponed on the upcoming fixtures board.'});
   if(!v)return;if(!v.r)return notice('Reason is required','bad');
   m.status='postponed';m.postponedAt=new Date().toISOString();m.postponedReason=v.r;

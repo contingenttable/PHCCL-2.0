@@ -151,3 +151,27 @@ img,svg{max-width:100%}img{height:auto}
 .btn[data-busy]::after{display:none}
 /* the sync pill and live chip keep a fixed footprint so their label can change without a jump */
 .sync-pill{min-width:92px;justify-content:center}
+
+/* ───────── Viewer header: never spill past the screen on narrow phones ─────────
+   Brand + Hindi toggle + theme + Sign in + Register were wider than a 360px screen.
+   Fix: let the brand shrink, compact the buttons, and show Register as an icon on phones. */
+.vtop-in{min-width:0}
+.vtop .brand{min-width:0;flex:0 1 auto}
+.vtop .brand .bt{min-width:0}
+.vtop .brand .bt b,.vtop .brand .bt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtop-r{flex:0 0 auto}
+body[data-mode=viewer]{overflow-x:clip}
+@media(max-width:699px){
+ body[data-mode=viewer] .vtop-in{padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));gap:8px}
+ body[data-mode=viewer] .vtop-r{gap:6px}
+ body[data-mode=viewer] .vtop-r .icon-btn{width:38px;height:38px;min-width:38px!important}
+ body[data-mode=viewer] .vtop-r .btn.sm{min-height:38px;padding:0 11px}
+ body[data-mode=viewer] .vtop-r a[href="#/v/register"] span{display:none}
+ body[data-mode=viewer] .vtop .brand{gap:9px}
+ body[data-mode=viewer] .vtop .brand .logo{width:36px;height:36px;border-radius:11px}
+}
+@media(max-width:380px){
+ body[data-mode=viewer] .vtop .brand .bt small{display:none}
+ body[data-mode=viewer] .vtop .brand .bt b{font-size:14px}
+ body[data-mode=viewer] .vtop-r{gap:4px}
+}

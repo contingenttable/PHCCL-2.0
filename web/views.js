@@ -2,7 +2,7 @@
 import {canWipeData} from './perms.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
-import {project} from './engine.js';
+import {project,isFinal,isNR} from './engine.js';
 import {assignedCard} from './assign-ui.js';
 import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults,careerFor} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
@@ -16,7 +16,7 @@ const totalOf=db=>{let r=0,w=0;for(const m of db.matches)for(const i of m.inning
 
 /* ---------- HOME ---------- */
 export function home(){
- const db=S.db,live=db.matches.filter(m=>m.status!=='completed').reverse(),done=db.matches.filter(m=>m.status==='completed').reverse();
+ const db=S.db,live=db.matches.filter(m=>!isFinal(m)).reverse(),done=db.matches.filter(m=>isFinal(m)).reverse();
  const tot=totalOf(db),board=leaderboards(db),top=k=>board.find(b=>b.key===k)?.rows[0];
  const BOARD={runs:['Orange cap','Most runs','runs'],wickets:['Purple cap','Most wickets','wkts'],mvp:['MVP','Match impact','pts']};
  const brow=k=>{const r=top(k),[t,s,u]=BOARD[k];return r?`<a class="brow" href="#/player/${esc(r.id)}">${av(r.id,'md')}<div class="bname"><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><div class="bn"><strong>${esc(r.value)}<em>${u}</em></strong><small>${t} · ${s}</small></div></a>`:''};
@@ -45,7 +45,7 @@ export function score(){
  const c=current();
  const sel=S.db.matches.length?`<select class="sel" data-change="selectMatch" aria-label="Choose match">${S.db.matches.slice().reverse().map(m=>`<option value="${esc(m.id)}"${m.id===S.selected?' selected':''}>${esc(name(m.teamA))} vs ${esc(name(m.teamB))} · ${esc(m.status)}</option>`).join('')}</select>`:'';
  if(!c)return head('Live scoring',{eyebrow:'Scorer console'})+assignedCard()+empty('No match yet','Create a match in seconds — team names and overs are all you need.',`<button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`);
- const {m,inn}=c,p=project(inn,m.rules),bp=bpOf(m),done=m.status==='completed',postponed=m.status==='postponed',locked=done||postponed||inn.status!=='live',cs=chase(m,inn),thisOver=lastOver(inn,m.rules);
+ const {m,inn}=c,p=project(inn,m.rules),bp=bpOf(m),done=isFinal(m),postponed=m.status==='postponed',locked=done||postponed||inn.status!=='live',cs=chase(m,inn),thisOver=lastOver(inn,m.rules);
  const need=!p.striker||!p.nonStriker||!p.bowler,bz=p.bowlers[p.bowler];
  const bat=(id,star)=>{const z=p.batters[id]||{runs:0,balls:0,fours:0,sixes:0};return `<button class="oc" data-act="pick" data-role="${star}" ${locked?'disabled':''}><span class="oc-l">${star==='striker'?'Striker':'Non-striker'}</span>${id?`<b>${esc(name(id))}${star==='striker'?' <span class="cap">*</span>':''}</b><small>${z.runs} (${z.balls}) · ${z.fours}×4 ${z.sixes}×6</small>`:'<b class="pending">Select batter</b>'}</button>`};
  const prog=cs?`<div class="chase"><div class="bar"><i style="width:${cs.pct.toFixed(1)}%"></i></div><div class="cinfo"><span>Target <b>${cs.target}</b></span><span>Need <b>${cs.need}</b> from <b>${cs.left}</b></span><span>RRR <b>${fx(cs.rrr,2)}</b></span></div></div>`:`<div class="cinfo"><span>CRR <b>${fx(p.runRate,2)}</b></span><span>Projected <b>${projected(m,p)||'—'}</b></span><span>Extras <b>${Object.values(p.extras).reduce((a,b)=>a+b,0)}</b></span></div>`;
@@ -72,13 +72,13 @@ export function score(){
    ${[0,1,2,3,4,5,6].map(n=>`<button class="padb${n===4?' four':n===6?' six':''}" data-act="run" data-v="${n}" aria-label="${n} run${n===1?'':'s'}"><span class="pk-n">${n}</span><span class="pk-s">${n===0?'dot':n===4?'four':n===6?'six':n===1?'single':''}</span></button>`).join('')}<button class="padb wk" data-act="wicket" aria-label="Wicket"><span class="pk-n">W</span><span class="pk-s">out</span></button>
   </div>
   <div class="pad2${locked?' locked':''}"><button class="btn" data-act="overthrow">OT</button><button class="btn" data-act="extra" data-v="wide">Wide</button><button class="btn" data-act="extra" data-v="noBall">No ball</button><button class="btn" data-act="extra" data-v="bye">Bye</button><button class="btn" data-act="extra" data-v="legBye">Leg bye</button></div>
-  <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button></div>
+  <div class="pad3"><button class="btn" data-act="undo">${icon('undo')}Undo</button><button class="btn" data-act="swap"${locked?' disabled':''}>${icon('swap')}Swap strike</button><button class="btn" data-act="endinn"${locked?' disabled':''}>${icon('flag')}${m.innings.length>1?'End match':'End innings'}</button><button class="btn" data-act="noresult" data-id="${esc(m.id)}"${locked?' disabled':''}>${icon('info')}No result</button></div>
  </div></div></div>`;
 }
 
 /* ---------- MATCH LIST ---------- */
 export function matches(){
- const f=S.ui.matchFilter,all=S.db.matches.slice().reverse(),list=all.filter(m=>f==='all'||(f==='live'?m.status!=='completed':m.status==='completed'));
+ const f=S.ui.matchFilter,all=S.db.matches.slice().reverse(),list=all.filter(m=>f==='all'||(f==='live'?!isFinal(m):isFinal(m)));
  return head('Matches',{eyebrow:'Fixtures & results',actions:`<button class="btn primary show-s" data-act="quick">${icon('zap')}Quick match</button>`})
   +tabs([['all','All'],['live','Live & Upcoming'],['done','Completed']],f,'mfilter')
   +(list.length?`<div class="grid3 mt">${list.map(matchCard).join('')}</div>`:empty('No matches here','Matches you create will appear in this list.',`<button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>`));
@@ -88,7 +88,7 @@ export function matches(){
 function inningsCard(m,inn){
  const p=project(inn,m.rules),bp=bpOf(m),team=teamById(inn.batting),order=battingOrder(inn);
  for(const id of [p.striker,p.nonStriker])if(id&&!order.includes(id))order.push(id);
- const live=inn.status==='live'&&m.status!=='completed';
+ const live=inn.status==='live'&&!isFinal(m);
  const rows=order.map(id=>{const z=p.batters[id]||{runs:0,balls:0,fours:0,sixes:0,out:null};
   const how=z.out?dismissal(z.out.kind,z.out):(live?'batting':'not out');
   return [`${pl(id)}${id===p.striker&&live?' <span class="cap">*</span>':''}<small class="how">${esc(how)}</small>`,`<b>${z.runs}</b>`,z.balls,z.fours,z.sixes,z.balls?fx(100*z.runs/z.balls):'—']});
@@ -107,11 +107,11 @@ function topPerformers(m,inn){
 }
 export function match(id){
  const m=matchById(id);if(!m)return head('Match',{back:'#/matches'})+empty('Match not found','It may have been removed or restored from another backup.');
- const tab=S.ui.matchTab,done=m.status==='completed',o=outcome(m),pom=playerOfMatch(m),last=m.innings.at(-1),cs=last?.target?chase(m,last):null;
+ const tab=S.ui.matchTab,done=isFinal(m),o=outcome(m),pom=playerOfMatch(m),last=m.innings.at(-1),cs=last?.target?chase(m,last):null;
  const side=tid=>{const inn=m.innings.find(i=>i.batting===tid),has=inn&&inn.events.some(e=>e.type==='ball'),p=has?project(inn,m.rules):null;
   return `<a class="mh-t${o&&o.winner===tid?' win':''}" href="#/team/${esc(tid)}">${av(tid,'xl')}<b>${esc(name(tid))}</b>${p?`<strong>${p.runs}<i>/</i>${p.wickets}</strong><small>${p.overs} ov</small>`:'<strong class="dim">—</strong><small>Yet to bat</small>'}</a>`};
- const status=o?resultText(m,name):cs?`${name(last.batting)} need ${cs.need} from ${cs.left} balls`:done?'Match completed':'Live';
- const hero=`<section class="mhero card"><div class="mh-top"><span class="chip ${done?'done':m.status==='postponed'?'warn':'live'}">${done?'RESULT':m.status==='postponed'?'POSTPONED':'LIVE'}</span><small>${esc(S.db.tournaments.find(t=>t.id===m.tournamentId)?.name||'Friendly')} · ${m.overs} overs · ${esc(dateStr(m.createdAt))}${m.venue?' · '+esc(m.venue):''}</small></div><div class="mh-row">${side(m.teamA)}<span class="vs">VS</span>${side(m.teamB)}</div><p class="mh-res">${esc(status)}</p>${m.toss?`<p class="mini c">${esc(name(m.toss.winner))} won the toss and chose to ${esc(m.toss.elected)}</p>`:''}<div class="row c">${!done&&m.status!=='postponed'?`<a class="btn primary" href="#/score" data-act="openscorer" data-id="${esc(m.id)}">${icon('pulse')}Open scorer</a>`:''}<button class="btn" data-act="share" data-id="${esc(m.id)}">${icon('share')}Share</button>${!done&&m.status!=='postponed'?`<button class="btn" data-act="postponematch" data-id="${esc(m.id)}">${icon('clock')}Postpone</button>`:''}<button class="btn danger" data-act="delmatch" data-id="${esc(m.id)}">${icon('trash')}Delete</button></div></section>`;
+ const status=o?resultText(m,name):isNR(m)?(m.result||'No result'):cs?`${name(last.batting)} need ${cs.need} from ${cs.left} balls`:done?'Match completed':'Live';
+ const hero=`<section class="mhero card"><div class="mh-top"><span class="chip ${done?'done':m.status==='postponed'?'warn':'live'}">${isNR(m)?'NO RESULT':done?'RESULT':m.status==='postponed'?'POSTPONED':'LIVE'}</span><small>${esc(S.db.tournaments.find(t=>t.id===m.tournamentId)?.name||'Friendly')} · ${m.overs} overs · ${esc(dateStr(m.createdAt))}${m.venue?' · '+esc(m.venue):''}</small></div><div class="mh-row">${side(m.teamA)}<span class="vs">VS</span>${side(m.teamB)}</div><p class="mh-res">${esc(status)}</p>${m.toss?`<p class="mini c">${esc(name(m.toss.winner))} won the toss and chose to ${esc(m.toss.elected)}</p>`:''}<div class="row c">${!done&&m.status!=='postponed'?`<a class="btn primary" href="#/score" data-act="openscorer" data-id="${esc(m.id)}">${icon('pulse')}Open scorer</a>`:''}<button class="btn" data-act="share" data-id="${esc(m.id)}">${icon('share')}Share</button>${!done&&m.status!=='postponed'?`<button class="btn" data-act="postponematch" data-id="${esc(m.id)}">${icon('clock')}Postpone</button><button class="btn" data-act="noresult" data-id="${esc(m.id)}">${icon('info')}No result</button>`:''}${isNR(m)?`<button class="btn" data-act="reopenmatch" data-id="${esc(m.id)}">${icon('undo')}Reopen</button>`:''}<button class="btn danger" data-act="delmatch" data-id="${esc(m.id)}">${icon('trash')}Delete</button></div></section>`;
  const t=tabs([['summary','Summary'],['scorecard','Scorecard'],['commentary','Commentary'],['analysis','Analysis'],['squads','Squads']],tab,'mtab');
  let body='';
  if(tab==='summary'){

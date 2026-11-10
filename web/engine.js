@@ -126,6 +126,8 @@ export function inningsStats(m){return m.innings.map(i=>project(i,m.rules))}
 /* Points: tournament.points = {win,tie,noResult} (defaults 2 / 1 / 1; a loss is always 0). A match whose status is 'no_result' or 'abandoned'
    (rain, walkover-less wash-out) counts as played for both sides and gives each `noResult` points; it adds no runs/balls to NRR.
    Order: points, wins, net run rate, then head-to-head wins between the tied teams. */
+export const isNR=m=>m.status==='no_result'||m.status==='abandoned';
+export const isFinal=m=>m.status==='completed'||isNR(m);
 export const DEFAULT_POINTS={win:2,tie:1,noResult:1};
 export function standings(db,tournamentId){
  const t=db.tournaments.find(x=>x.id===tournamentId);if(!t)return[];

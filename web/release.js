@@ -8,7 +8,7 @@
    - A player who is mid-innings in an unfinished match of that team is LOCKED. Team Admin cannot release him; Super Admin can force it.
    - Upcoming matches / fixtures only produce a warning (the squad is read at match time).
    - Restore (undo) puts the player back into the same team and brings back the Captain / Vice-Captain tag. */
-import {uid,teamsOf} from './engine.js';
+import {uid,teamsOf,isFinal} from './engine.js';
 
 export const REASONS=[
  ['left','Left the club'],
@@ -21,7 +21,7 @@ export const REASONS=[
 const REASON_LABEL=Object.fromEntries(REASONS);
 export const reasonLabel=k=>REASON_LABEL[k]||REASON_LABEL.other;
 
-const isOpen=m=>m.status!=='completed'&&m.status!=='cancelled';
+const isOpen=m=>!isFinal(m)&&m.status!=='cancelled';
 const touches=(e,id)=>e.strikerId===id||e.nonStrikerId===id||e.bowlerId===id||e.playerId===id||e.wicket?.playerId===id||e.wicket?.fielderId===id||e.wicket?.assistId===id;
 const hasBalls=m=>m.innings.some(i=>i.events.some(e=>e.type==='ball'));
 
