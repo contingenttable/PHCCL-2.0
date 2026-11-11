@@ -157,3 +157,74 @@ export function statTables(db,tid=''){
   bowl:c.filter(r=>r.bowlingBalls>0).map(r=>({...r,...(bowl[r.id]||{}),avg:r.wickets?r.bowlingRuns/r.wickets:null,sr:r.wickets?r.bowlingBalls/r.wickets:null})).sort((a,b)=>b.wickets-a.wickets||a.economy-b.economy)
  };
 }
+
+/* Player comparison - detailed head-to-head comparison */
+export function playerComparison(db,idA,idB,tid=''){
+ const stats=careerFor(db,tid);
+ const a=stats.find(x=>x.id===idA)||{id:idA,runs:0,balls:0,fours:0,sixes:0,outs:0,wickets:0,bowlingRuns:0,bowlingBalls:0,catches:0,stumpings:0,runOuts:0,assists:0,matches:0};
+ const b=stats.find(x=>x.id===idB)||{id:idB,runs:0,balls:0,fours:0,sixes:0,outs:0,wickets:0,bowlingRuns:0,bowlingBalls:0,catches:0,stumpings:0,runOuts:0,assists:0,matches:0};
+ 
+ const metrics=['runs','average','strikeRate','fours','sixes','wickets','economy','catches','matches'];
+ const comparison={};
+ 
+ for(const m of metrics){
+  const va=a[m]||0;
+  const vb=b[m]||0;
+  const reversed=['economy'].includes(m);
+  let winner='equal';
+  if(va>vb)winner=reversed?'b':'a';
+  else if(vb>va)winner=reversed?'a':'b';
+  comparison[m]={a:va,b:vb,winner};
+ }
+ 
+ return {playerA:a,playerB:b,comparison};
+}
+
+/* Head-to-head between two teams */
+export function headToHead(db,teamA,teamB){
+ const matches=db.matches.filter(m=>(m.teamA===teamA&&m.teamB===teamB)||(m.teamA===teamB&&m.teamB===teamA));
+ const results={total:0,aWins:0,bWins:0,ties:0,noResults:0};
+ 
+ for(const m of matches){
+  results.total++;
+  if(m.status==='no_result'||m.status==='abandoned'){results.noResults++;continue}
+  if(m.status!=='completed'||m.innings.length<2)continue;
+  
+  const o=outcome(m);
+  if(!o)continue;
+  if(o.tie)results.ties++;
+  else if(o.winner===teamA)results.aWins++;
+  else if(o.winner===teamB)results.bWins++;
+ }
+ 
+ return results;
+}
+
+/* Awards calculation - top performers */
+export function matchAwards(m,db){
+ const points=matchPoints(m);
+ const sorted=Object.values(points).sort((a,b)=>b.total-a.total);
+ 
+ return {
+  playerOfMatch:sorted[0]||null,
+  topBatter:sorted.sort((a,b)=>b.bat-a.bat)[0]||null,
+  topBowler:sorted.sort((a,b)=>b.bowl-a.bowl)[0]||null,
+  topFielder:sorted.sort((a,b)=>b.field-a.field)[0]||null
+ };
+}
+
+/* Tournament awards */
+export function tournamentAwards(db,tid){
+ const stats=careerFor(db,tid).filter(s=>s.matches>0);
+ const players=db.players.filter(p=>stats.some(s=>s.id===p.id));
+ 
+ return {
+  orangeCap:stats.sort((a,b)=>b.runs-a.runs)[0]||null, // Most runs
+  purpleCap:stats.sort((a,b)=>b.wickets-a.wickets)[0]||null, // Most wickets
+  bestAverage:stats.filter(s=>s.outs>=3).sort((a,b)=>b.average-a.average)[0]||null,
+  bestStrikeRate:stats.filter(s=>s.balls>=30).sort((a,b)=>b.strikeRate-a.strikeRate)[0]||null,
+  bestEconomy:stats.filter(s=>s.bowlingBalls>=12).sort((a,b)=>a.economy-b.economy)[0]||null,
+  mostSixes:stats.sort((a,b)=>b.sixes-a.sixes)[0]||null,
+  mostCatches:stats.sort((a,b)=>b.catches-a.catches)[0]||null
+ };
+}

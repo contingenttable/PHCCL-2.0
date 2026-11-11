@@ -2,6 +2,7 @@
    CSV cells that start with = + - @ are prefixed with an apostrophe so a player named "=HYPERLINK(...)" cannot run in Excel. */
 import {project,standings,isNR} from './engine.js';
 import {careerFor} from './insights.js';
+import {phaseStats as getPhaseStats} from './winprob-calc.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const cell=v=>{
  if(v===null||v===undefined)return '';
@@ -49,6 +50,60 @@ export function playersCsv(db,tid=''){
  for(const r of careerFor(db,tid).sort((a,b)=>b.runs-a.runs||b.wickets-a.wickets)){
   const nm=db.players.find(p=>p.id===r.id)?.name;if(!nm)continue;
   rows.push([nm,teamOf(r.id),r.matches?.size??r.matches??0,r.runs,r.balls,r.balls?f2(r.runs*100/r.balls):'',r.fours,r.sixes,r.outs,r.outs?f2(r.runs/r.outs):'',r.wickets,r.bowlingRuns,oversOf(r.bowlingBalls,6),r.bowlingBalls?f2(r.bowlingRuns*6/r.bowlingBalls):'',r.catches,r.stumpings,r.runOuts]);
+ }
+ return toCsv(rows);
+}
+/* Phase-wise stats export (powerplay / middle / death) */
+export function phaseStatsCsv(m,db){
+ const rows=[['Innings','Team','Phase','Runs','Wickets','Balls','Overs','Run rate','4s','6s']];
+ m.innings.forEach((inn,i)=>{
+  const phases=getPhaseStats(inn,m.rules);
+  for(const [name,stats] of Object.entries(phases)){
+   const bp=m.rules?.ballsPerOver||6;
+   rows.push([
+    i+1,
+    pname(db,inn.batting),
+    name.charAt(0).toUpperCase()+name.slice(1),
+    stats.runs,
+    stats.wickets,
+    stats.balls,
+    oversOf(stats.balls,bp),
+    f2(stats.runRate),
+    stats.fours,
+    stats.sixes
+   ]);
+  }
+ });
+ return toCsv([[`${pname(db,m.teamA)} vs ${pname(db,m.teamB)} - Phase-wise Statistics`],[],...rows]);
+}
+/* Match summary CSV - comprehensive single-row export */
+export function matchSummaryCsv(db,tournamentId=''){
+ const matches=tournamentId?db.matches.filter(m=>m.tournamentId===tournamentId):db.matches;
+ const rows=[['Match ID','Date','Team A','Team B','Overs','Team A Runs','Team A Wickets','Team A Overs','Team B Runs','Team B Wickets','Team B Overs','Result','Winner','Tournament']];
+ for(const m of matches){
+  const stats=m.innings.map(i=>project(i,m.rules));
+  const a=stats[0]||{runs:0,wickets:0,balls:0};
+  const b=stats[1]||{runs:0,wickets:0,balls:0};
+  const bp=m.rules?.ballsPerOver||6;
+  const winner=m.result.includes(pname(db,m.teamA))?pname(db,m.teamA):
+               m.result.includes(pname(db,m.teamB))?pname(db,m.teamB):'';
+  const t=db.tournaments.find(x=>x.id===m.tournamentId);
+  rows.push([
+   m.id,
+   m.createdAt?.slice(0,10)||'',
+   pname(db,m.teamA),
+   pname(db,m.teamB),
+   m.overs,
+   a.runs,
+   a.wickets,
+   oversOf(a.balls,bp),
+   b.runs,
+   b.wickets,
+   oversOf(b.balls,bp),
+   m.result||m.status,
+   winner,
+   t?.name||''
+  ]);
  }
  return toCsv(rows);
 }

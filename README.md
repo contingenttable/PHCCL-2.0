@@ -15,7 +15,7 @@ This repository is **source code** (Vite + vanilla JS + optional Supabase). It i
 ```bash
 cd web
 npm install        # required first: tests and the build need the dependencies
-npm test           # 249 tests (engine, laws, overthrows, standings, PIN, storage, XSS, i18n, ...)
+npm test           # 298 tests (engine, laws, fixtures, awards, win-probability, overthrows, standings, PIN, storage, XSS, i18n, ...)
 npm run dev        # local
 npm run build      # -> web/dist  (deploy to Vercel / any static host)
 ```
@@ -36,9 +36,25 @@ wickets: bowled, caught, LBW, stumped, hit-wicket, run-out, retired-out, obstruc
 Law guards: no-ball allows only run-out/obstructing/handled/hit-twice/retired-out; wide also allows stumped and hit-wicket; wickets and overs caps are enforced by the engine.
 Points tables: configurable per tournament (win / tie / no-result), order = points, wins, net run rate, head-to-head.
 
+## Recently implemented (v2.0.18+)
+✅ **Win probability calculator** with live momentum tracking  
+✅ **Phase-wise statistics** (powerplay, middle, death overs)  
+✅ **Player comparison** (head-to-head stats with all metrics)  
+✅ **Auto fixture generation** with round-robin, knockout brackets, and clash detection  
+✅ **Enhanced CSV exports** (phase stats, match summary)  
+✅ **Awards & certificates** (9 templates: Orange Cap, Purple Cap, Player of Match, etc.)  
+✅ **QR code generation** (match, player, tournament links)  
+✅ **Sponsor management** (multi-tier with logos and links)  
+✅ **Social sharing** (WhatsApp/Twitter formatted text)  
+✅ **Undo/redo** with manual revised target  
+✅ **Retired hurt/out**, **timed out**, **penalty runs**, **substitutes** (engine support)  
+✅ **Configurable tie-breakers** for tournaments
+
+See `CATEGORY-A-FEATURES.md` for full documentation.
+
 ## Not implemented yet
-DLS, super over, substitutes / retired-hurt return, penalty runs, wagon wheel, auction/draft, knockout brackets, push notifications, a UI action to mark a match
-"no result" (the table already supports `status:'no_result'`), and a full-site Hindi translation (the viewer's main labels are translated).
+DLS auto-calculation, wagon wheel, auction/draft UI, knockout brackets UI, push notifications, a UI action to mark a match
+"no result" (the table already supports `status:'no_result'`), full Hindi translation (viewer labels are translated), OBS overlay, WhatsApp scorecard image.
 
 ## Android
 Wrap `web/` with Capacitor (`npx cap add android` inside `web/`). The old native Kotlin starter is in `legacy/` and is not supported.

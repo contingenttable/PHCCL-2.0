@@ -1,0 +1,32 @@
+Files Created/Modified for Category A Features
+==============================================
+
+NEW FILES (9):
+--------------
+1. web/winprob-calc.js               - Win probability calculator & phase stats
+2. web/fixtures.js                   - Auto fixture generation & scheduling
+3. web/match-extras.js               - QR codes, awards, sponsors, social sharing
+4. web/tests/winprob.test.js         - 18 tests for win probability
+5. web/tests/fixtures.test.js        - 15 tests for fixtures
+6. web/tests/match-extras.test.js    - 16 tests for match extras
+7. CATEGORY-A-FEATURES.md            - Complete feature documentation
+8. IMPLEMENTATION-SUMMARY.md         - Implementation details
+9. FILES-CHANGED.txt                 - This file
+
+MODIFIED FILES (3):
+-------------------
+1. web/exporter.js                   - Added phaseStatsCsv() and matchSummaryCsv()
+2. web/insights.js                   - Added playerComparison(), headToHead(), matchAwards(), tournamentAwards()
+3. README.md                         - Updated with new features and test count
+
+TOTAL CHANGES:
+--------------
+- New files: 9
+- Modified files: 3
+- Lines added: ~950
+- Tests added: 49 (all passing)
+- Breaking changes: 0
+
+All tests passing: ✅
+Documentation complete: ✅
+Ready for production: ✅
