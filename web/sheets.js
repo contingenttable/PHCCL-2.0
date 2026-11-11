@@ -7,13 +7,15 @@ import {hue,roleOf} from './playercard.js';
 import {careerFor} from './insights.js';
 import {project} from './engine.js';
 
+let sheetSeq=0;
 export function openSheet(title,html,{cls=''}={}){
- const root=document.getElementById('sheetRoot'),prev=document.activeElement,wrap=document.createElement('div');
+ const root=document.getElementById('sheetRoot'),prev=document.activeElement,wrap=document.createElement('div'),titleId=`sheet-title-${++sheetSeq}`;
  wrap.className='sheet-wrap';
- wrap.innerHTML=`<div class="sheet-bg" data-close></div><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab" aria-hidden="true"></div><header class="sheet-head"><h2>${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">${icon('x')}</button></header><div class="sheet-body">${html}</div></section>`;
+ wrap.innerHTML=`<div class="sheet-bg" data-close></div><section class="sheet ${cls}" role="dialog" aria-modal="true" aria-labelledby="${titleId}"><div class="grab" aria-hidden="true"></div><header class="sheet-head"><h2 id="${titleId}">${esc(title)}</h2><button class="icon-btn" data-close aria-label="Close">${icon('x')}</button></header><div class="sheet-body">${html}</div></section>`;
  root.appendChild(wrap);document.body.classList.add('no-scroll');
  let resolve;const done=new Promise(r=>resolve=r);let closed=false;
- const key=e=>{if(e.key==='Escape'&&wrap===root.lastElementChild)close(null)};
+ const focusable=()=>[...wrap.querySelectorAll('button:not([disabled]),[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);
+ const key=e=>{if(wrap!==root.lastElementChild)return;if(e.key==='Escape'){e.preventDefault();close(null);return}if(e.key!=='Tab')return;const els=focusable();if(!els.length){e.preventDefault();return}const first=els[0],last=els[els.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}};
  const close=(v=null)=>{if(closed)return;closed=true;document.removeEventListener('keydown',key);wrap.classList.remove('in');wrap.classList.add('out');
   setTimeout(()=>{wrap.remove();if(!root.children.length)document.body.classList.remove('no-scroll');try{prev?.focus?.()}catch{}},170);resolve(v)};
  document.addEventListener('keydown',key);

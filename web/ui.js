@@ -5,7 +5,13 @@ import {project,isFinal,isNR} from './engine.js';
 import {outcome,resultText,chase} from './insights.js';
 import {ballFace} from './snapshot.js';
 
-export const tabs=(items,active,act,cls='')=>`<div class="seg${cls?' '+cls:''}" role="tablist"${cls.includes('fit')?` style="--n:${items.length}"`:''}>${items.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" class="${k===active?'on':''}" data-act="${act}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+export const tabs=(items,active,act,cls='')=>`<div class="seg${cls?' '+cls:''}" role="tablist"${cls.includes('fit')?` style="--n:${items.length}"`:''}>${items.map(([k,l])=>`<button role="tab" tabindex="${k===active?'0':'-1'}" aria-selected="${k===active}" class="${k===active?'on':''}" data-act="${act}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+
+/* WAI-ARIA tablist keyboard behavior for every shared tab strip. */
+if(typeof document!=='undefined'){
+ document.addEventListener('click',e=>{const t=e.target.closest('[role="tab"]');if(!t)return;const list=t.closest('[role="tablist"]');list?.querySelectorAll('[role="tab"]').forEach(x=>x.setAttribute('tabindex',x===t?'0':'-1'))});
+ document.addEventListener('keydown',e=>{const t=e.target.closest?.('[role="tab"]');if(!t||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;const list=t.closest('[role="tablist"]');const els=list?[...list.querySelectorAll('[role="tab"]:not([disabled])')]:[];if(!els.length)return;let i=els.indexOf(t);if(e.key==='ArrowLeft')i=(i-1+els.length)%els.length;else if(e.key==='ArrowRight')i=(i+1)%els.length;else i=e.key==='Home'?0:els.length-1;e.preventDefault();els.forEach((x,n)=>x.setAttribute('tabindex',n===i?'0':'-1'));els[i].focus();els[i].click()});
+}
 export const tile=(l,v,s='')=>`<div class="tile"><span class="tl">${esc(l)}</span><b class="tv">${esc(v)}</b>${s?`<small>${esc(s)}</small>`:''}</div>`;
 export const head=(title,{back='',actions='',sub='',eyebrow=''}={})=>`<div class="phead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div class="pt">${eyebrow?`<span class="eyebrow">${esc(eyebrow)}</span>`:''}<h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><div class="pactions">${actions}</div></div>`;
 export const empty=(title,msg,cta='')=>`<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>${esc(title)}</h3><p class="muted">${esc(msg)}</p>${cta?`<div class="row c">${cta}</div>`:''}</div>`;
