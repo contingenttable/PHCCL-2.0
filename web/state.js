@@ -2,7 +2,7 @@ import {blank} from './engine.js';
 import {idbAvailable,idbGet,idbSet,idbDel} from './idb.js';
 export const KEY='phccl2-data';
 export const S={db:blank(),selected:'',ui:{matchTab:'summary',teamTab:'overview',playerTab:'overview',statsTab:'leaders',statsT:'',matchFilter:'all',playerQ:'',playerTeam:'all',playerSort:'name',playerRole:'all',playerView:(()=>{try{return localStorage.getItem('phccl-pview')==='list'?'list':'grid'}catch{return'grid'}})()},
- pub:{rows:null,err:'',at:0,src:'cloud',tab:'bat',schedule:null}, // viewer arena data (published snapshots + schedule)
+ pub:{rows:null,err:'',at:0,src:'cloud',tab:'bat',schedule:null,viewerTab:'live'}, // viewer arena data (published snapshots + schedule)
  sync:{state:'off',at:0,err:''},                   // scorer broadcast: off | live | syncing | error
  league:{state:'off',at:0,err:''},                 // private Supabase backup of the full league
  myTeamIds:[],myAdminTeamIds:null,myTeamRows:[],profile:null,playerPortal:null,pendingRegs:undefined,dirErr:'',dirState:''}; // account identity + published player stats

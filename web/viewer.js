@@ -5,6 +5,7 @@ import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady} from './cloud.js';
 import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
+import {tabs} from './ui.js';
 
 /* ---------- data ---------- */
 export function snaps(){
@@ -216,59 +217,117 @@ function liveCard({id,snap:s}){
   ${progHtml(id,s,i)}${meterHtml(id,s,i)}${nbHtml(id,i)}
   <div class="lc-over" data-k="${esc(id)}:over" data-sig="${esc(over.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${over.map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
   ${i&&(i.striker||i.bowler)?`<p class="lc-crease" data-k="${esc(id)}:crease" data-sig="${esc(i.striker+i.nonStriker+i.bowler)}">${i.striker?`<span>${esc(i.striker)} <em>*</em></span>`:''}${i.nonStriker?`<span>${esc(i.nonStriker)}</span>`:''}${i.bowler?`<span class="bw">${icon('ball')}${esc(i.bowler)}</span>`:''}</p>`:''}
-  <div class="lc-foot">
-    <span>Match centre</span>${icon('next','chev')}
-    <button type="button" class="lc-broadcast-btn" data-act="openbc" data-id="${esc(id)}" title="Premium broadcast view" aria-label="Open broadcast view">${icon('radio')}<span>Broadcast</span></button>
-  </div></a>`;
+  <div class="lc-foot"><span>Match centre</span>${icon('next','chev')}</div></a>`;
 }
 function miniResult({id,snap:s}){
  const sc=t=>{const i=inningsOf(s,t);return i?`${i.runs}/${i.wickets}`:'–'};
  return `<a class="vrow vcard" href="#/v/match/${esc(id)}" data-vt="${esc(id)}"><span class="vr-t">${matchTeamAvatar(s,s.teamA,'sm')}<b>${esc(s.teamA)}</b><em>${sc(s.teamA)}</em></span><span class="vr-t">${matchTeamAvatar(s,s.teamB,'sm')}<b>${esc(s.teamB)}</b><em>${sc(s.teamB)}</em></span><small>${esc(s.result||'Result pending')}</small></a>`;
 }
+
+// Clean result card for completed matches - similar to scorer's matchCard but viewer-styled
+function resultCard({id,snap:s}){
+ const sc=t=>{const i=inningsOf(s,t);return i?`<b>${i.runs}/${i.wickets}</b><small>(${i.overs})</small>`:'<small>–</small>'};
+ const meta=[s.tournament||'Friendly',s.venue,`${s.overs} ov`].filter(Boolean).join(' · ');
+ // Find player of match if available
+ let pom='';
+ if(s.playerOfMatch){
+  pom=`<p class="vr-pom">${icon('award')} Player of Match: <b>${esc(s.playerOfMatch)}</b></p>`;
+ }
+ return `<a class="vcard vresult" href="#/v/match/${esc(id)}" data-vt="${esc(id)}">
+  <div class="lc-top"><span class="chip done">RESULT</span><small>${esc(meta)}</small></div>
+  <div class="vr-teams">
+   <div class="vr-team${s.winner===s.teamA?' win':''}">${matchTeamAvatar(s,s.teamA,'sm')}<b>${esc(s.teamA)}</b>${sc(s.teamA)}</div>
+   <div class="vr-team${s.winner===s.teamB?' win':''}">${matchTeamAvatar(s,s.teamB,'sm')}<b>${esc(s.teamB)}</b>${sc(s.teamB)}</div>
+  </div>
+  <p class="vr-result">${esc(s.result||'Match completed')}</p>
+  ${pom}
+  <div class="vr-foot"><span>Full scorecard</span>${icon('next','chev')}</div>
+ </a>`;
+}
+
+// Simplified upcoming card - no hero, no live countdown
+function upcomingCardSimple(item){
+ const chipCls=item.postponed?' warn':'';
+ const chipLabel=item.postponed?'POSTPONED':'UPCOMING';
+ const meta=[item.tournament||'Friendly',item.venue,item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
+ 
+ // Format date nicely if available
+ let dateStr='Date TBD';
+ if(item.startsAt){
+  try{
+   const d=new Date(item.startsAt);
+   const opts={weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'};
+   dateStr=d.toLocaleString('en-US',opts);
+  }catch{}
+ }
+ 
+ return `<div class="vcard vupcoming">
+  <div class="lc-top"><span class="chip${chipCls}">${chipLabel}</span><small>${esc(meta)}</small></div>
+  <div class="vup-vs-simple">
+   <div class="vup-team-simple">${teamAvatar(item.home,'md',item.homeLogo||'')}<b>${esc(item.home)}</b></div>
+   <em class="vup-vs">VS</em>
+   <div class="vup-team-simple">${teamAvatar(item.away,'md',item.awayLogo||'')}<b>${esc(item.away)}</b></div>
+  </div>
+  ${item.postponed
+   ?`<p class="vup-note">${icon('clock')} ${esc(item.postponedReason||'Match postponed')}</p>`
+   :`<p class="vup-when">${icon('cal')} ${esc(dateStr)}</p>`}
+ </div>`;
+}
 export function live(){
- const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap));
- const upcoming=upcomingItems();
- const hasLive=lv.length>0;
-
- // When nothing is live, upcoming takes the hero position at the top
- let upcomingSection='';
- if(upcoming.length){
-  const heroCard=upcomingCard(upcoming[0],0,true);
-  const restCards=upcoming.slice(1).map((x,k)=>upcomingCard(x,k+1,false)).join('');
-  upcomingSection=`<div class="vsect vup-sect"><h2>${icon('cal','vup-sect-ic')}Upcoming matches</h2></div>
-   <div class="vup-hero-wrap">${heroCard}</div>
-   ${restCards?`<div class="vup-grid">${restCards}</div>`:''}`;
+ const all=snaps(),lv=all.filter(x=>isLive(x.snap));
+ const tab=S.pub.viewerTab||'live';
+ 
+ // Tab content
+ let content='';
+ if(tab==='live'){
+  if(loading()){
+   content=skelLive();
+  }else if(lv.length){
+   content=`<div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
+  }else{
+   content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.</p></div>`;
+  }
  }
-
- let liveSection='';
- if(loading()){
-  liveSection=skelLive();
- }else if(hasLive){
-  liveSection=`<div class="vsect"><h2>${icon('radio','vup-sect-ic')}Live now</h2></div>
-   <div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
- }else if(!upcoming.length){
-  liveSection=`<div class="vcard idle stg"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.</p></div>`;
+ else if(tab==='recent'){
+  const done=all.filter(x=>isDone(x.snap));
+  if(loading()){
+   content=`<div class="lgrid">${skel(6)}</div>`;
+  }else if(done.length){
+   content=`<div class="lgrid stg">${done.map((x,k)=>resultCard(x)).join('')}</div>`;
+  }else{
+   content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No matches completed yet</h3><p class="muted">Finished matches will be collected here.</p></div>`;
+  }
  }
-
- const resultsSection=done.length
-  ?`<div class="vsect"><h2>Latest results</h2><a class="more" href="#/v/recent">All results ${icon('next')}</a></div><div class="vlist stg">${done.slice(0,3).map(miniResult).join('')}</div>`
-  :'';
-
- // Status ribbon: what is on right now at a glance
- const ribbon=`<div class="vribbon stg" role="list"><div class="vr-k${hasLive?' on':''}" role="listitem"><i></i><b>${lv.length}</b><small>Live now</small></div><div class="vr-k" role="listitem"><i></i><b>${upcoming.length}</b><small>Upcoming</small></div><div class="vr-k" role="listitem"><i></i><b>${done.length}</b><small>Finished</small></div></div>`;
- // Layout: if live → live first, then upcoming, then results
- //         if no live → upcoming hero first, then results
- const body=hasLive
-  ?liveSection+upcomingSection+resultsSection
-  :upcomingSection+liveSection+resultsSection;
-
- return vhead('Live scores',hasLive?'Happening now':'Live scores',
-  hasLive?`${lv.length} match${lv.length>1?'es':''} in play · ${cloudReady()?'refreshes every few seconds':'saved on this device'}`
-  :upcoming.length?`${upcoming.length} match${upcoming.length>1?'es':''} coming up`:'Follow every ball as it happens')
-  +banner()+(loading()?'':ribbon)+body;
+ else if(tab==='upcoming'){
+  const upcoming=upcomingItems();
+  if(upcoming.length){
+   content=`<div class="lgrid stg">${upcoming.map((x,k)=>upcomingCardSimple(x)).join('')}</div>`;
+  }else{
+   content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No upcoming matches scheduled</h3><p class="muted">Scheduled fixtures will appear here.</p></div>`;
+  }
+ }
+ 
+ return vhead('Live scores','PHCCL Live',`Follow every ball · ${cloudReady()?'Live updates':'Offline preview'}`)
+  +banner()
+  +tabs([['live','Live'],['recent','Recent'],['upcoming','Upcoming']],tab,'vtab')
+  +`<div class="mt">${content}</div>`;
 }
 
 /* ---------- RECENT gallery ---------- */
+// Legacy route redirect - now handled by live() with tabs
+export function recent(){
+ S.pub.viewerTab='recent';
+ return live();
+}
+
+/* ---------- UPCOMING fixtures ---------- */
+// New upcoming route - handled by live() with tabs
+export function upcoming(){
+ S.pub.viewerTab='upcoming';
+ return live();
+}
+
+/* ---------- Legacy functions (can be removed after testing) ---------- */
 function topLine(s){let b=null,w=null;for(const i of s.innings){for(const x of i.batters)if(!b||x.runs>b.runs)b={...x,team:i.batting};for(const x of i.bowlers)if(!w||x.wickets>w.wickets||(x.wickets===w.wickets&&x.runs<w.runs))w={...x,team:i.bowling}}return{b,w}}
 function ccard({id,snap:s},k){
  const {b,w}=topLine(s);
@@ -343,8 +402,8 @@ export function stats(){
   <div class="vcard vstat" key="${tab}">${content}</div>`;
 }
 
-export const PAGES={live,recent,stats,match};
-export const TITLES={live:'Live scores',recent:'Recent matches',stats:'Statistics',match:'Match'};
+export const PAGES={live,recent,upcoming,stats,match};
+export const TITLES={live:'Live scores',recent:'Recent matches',upcoming:'Upcoming fixtures',stats:'Statistics',match:'Match'};
 
 /* In-place update used by polling: rolls slide to the new value, changed blocks swap, and cards flash on gains / wickets. */
 export function patch(page,arg,prev){

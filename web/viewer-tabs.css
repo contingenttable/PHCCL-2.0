@@ -1,0 +1,163 @@
+/* Viewer tabs redesign - additional styles for result and upcoming cards */
+
+/* Result card (completed matches) */
+.vresult {
+  display: flex;
+  flex-direction: column;
+  min-height: 180px;
+}
+
+.vr-teams {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 0;
+  flex: 1;
+}
+
+.vr-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface-2) 40%, transparent);
+  transition: background 0.2s;
+}
+
+.vr-team.win {
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--acc) 25%, transparent);
+}
+
+.vr-team b {
+  flex: 1;
+  font-size: 14px;
+}
+
+.vr-team b strong {
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.vr-team small {
+  color: var(--muted);
+  font-size: 12px;
+  margin-left: 4px;
+}
+
+.vr-result {
+  padding: 8px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  border-radius: 6px;
+}
+
+.vr-pom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 12px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--acc-text);
+  background: color-mix(in srgb, var(--acc) 8%, transparent);
+  border-radius: 6px;
+}
+
+.vr-pom b {
+  color: var(--text);
+}
+
+.vr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 0;
+  margin-top: auto;
+  font-size: 13px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+}
+
+/* Upcoming card (scheduled/postponed) */
+.vupcoming {
+  display: flex;
+  flex-direction: column;
+  min-height: 160px;
+}
+
+.vup-vs-simple {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 16px;
+  padding: 20px 12px;
+  flex: 1;
+}
+
+.vup-team-simple {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  text-align: center;
+}
+
+.vup-team-simple b {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.vup-vs {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--dim);
+  padding: 4px 8px;
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+
+.vup-when, .vup-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 50%, transparent);
+  border-radius: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.vup-note {
+  color: var(--warn-text);
+  background: color-mix(in srgb, var(--warn) 8%, transparent);
+}
+
+/* Responsive grid adjustments */
+@media (max-width: 640px) {
+  .lgrid {
+    grid-template-columns: 1fr;
+  }
+  
+  .vr-team b {
+    font-size: 13px;
+  }
+  
+  .vr-team b strong {
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .lgrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

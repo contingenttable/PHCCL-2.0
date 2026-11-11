@@ -1166,7 +1166,18 @@ const A={
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else{G.tab=v;if(v==='forgot'){G.resetTo='';G.noMail=''}}render()},
  acctmenu(){openSheet('Account',accountMenuHtml({canSettings:canAccessPage('settings')}),{cls:'sm acct'})},
  vinn(el){S.pub.inn=+el.dataset.v;render()},
- vtab(el){S.pub.tab=el.dataset.v;render()},
+ vtab(el){
+  const v=el.dataset.v;
+  // Handle match centre tabs (batting/bowling stats)
+  if(['bat','bowl'].includes(v)){
+   S.pub.tab=v;
+  }
+  // Handle viewer main tabs (live/recent/upcoming)
+  else if(['live','recent','upcoming'].includes(v)){
+   S.pub.viewerTab=v;
+  }
+  render();
+ },
  toviewer(){location.hash='#/v/live'},
  signout(){lock();S.next='';notice('Signed out');location.hash='#/v/live'},
  /* ═══ one assigned scorer per match (migration 010) ═══ */

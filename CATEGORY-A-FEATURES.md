@@ -380,6 +380,34 @@ npm test
 
 ---
 
+## 🎨 UI/UX Improvement Suggestions
+
+### Live Viewer Page Redesign
+**Current State:**
+- `live()` function in `viewer.js` shows live matches + upcoming matches
+- Public viewer experience with broadcast buttons and complex layout
+- Less organized than the matches tab
+
+**Suggestion:**
+- Model the public live viewer page after the **Matches tab** (`matches()` in `views.js`)
+- Cleaner, simpler layout like matches page which has better visual hierarchy
+- Remove scorer-specific facilities (not needed for public viewers)
+- Keep the tab structure: Live / Recent / Upcoming (similar to All/Live/Completed)
+- Maintain the card-based layout but with better organization
+
+**Benefits:**
+- Consistent experience between scorer and viewer interfaces
+- Cleaner presentation for general public
+- Better information hierarchy
+- Matches tab already proven to work well
+
+**Files to modify:**
+- `web/viewer.js` - `live()` and `recent()` functions
+- `web/luxe-ultimate.css` - viewer card styles
+- Consider reusing components from `views.js` matches page
+
+---
+
 ## 🚀 Features NOT Yet Implemented (Category B/C)
 
 These need browser/Supabase testing:
@@ -402,7 +430,40 @@ These need browser/Supabase testing:
 
 ---
 
+---
+
 ## 📝 Next Steps for UI Integration
+
+### ✅ Viewer Page Redesign - COMPLETED!
+
+**Status**: Fully implemented and ready for testing
+
+**What was done**:
+1. ✅ Live viewer page redesigned with 3-tab interface (Live/Recent/Upcoming)
+2. ✅ Removed broadcast buttons from live cards
+3. ✅ Created clean result cards for completed matches
+4. ✅ Created simplified upcoming cards (no hero, no countdown)
+5. ✅ Added tab navigation with state management
+6. ✅ Added new CSS file for result and upcoming cards
+7. ✅ Updated routing to support upcoming tab
+
+**Files modified**:
+- `web/state.js` - Added viewerTab state
+- `web/viewer.js` - New functions and tab system
+- `web/app.js` - Updated vtab handler  
+- `web/viewer-tabs.css` - New styles (created)
+- `web/index.html` - Added new CSS
+
+**Documentation**:
+- Full spec: `docs/VIEWER-REDESIGN-SPEC.md`
+- Implementation guide: `docs/VIEWER-REDESIGN-IMPLEMENTATION.md`
+- Completion summary: `docs/VIEWER-REDESIGN-COMPLETE.md`
+
+**Testing**: Start `npm run dev` and test `#/v/live`, `#/v/recent`, `#/v/upcoming`
+
+---
+
+### Other UI Integration Tasks
 
 1. **Win Probability Bar**:
    - Add to `viewer.js` and `views.js`
