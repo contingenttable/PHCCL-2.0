@@ -434,32 +434,54 @@ These need browser/Supabase testing:
 
 ## 📝 Next Steps for UI Integration
 
-### ✅ Viewer Page Redesign - COMPLETED!
+### ✅ Viewer Page Redesign - COMPLETED! (Matches Tab Style)
 
-**Status**: Fully implemented and ready for testing
+**Status**: Fully implemented with matches tab features
 
 **What was done**:
-1. ✅ Live viewer page redesigned with 3-tab interface (Live/Recent/Upcoming)
-2. ✅ Removed broadcast buttons from live cards
-3. ✅ Created clean result cards for completed matches
-4. ✅ Created simplified upcoming cards (no hero, no countdown)
-5. ✅ Added tab navigation with state management
-6. ✅ Added new CSS file for result and upcoming cards
-7. ✅ Updated routing to support upcoming tab
+1. ✅ 3-tab interface (Live/Recent/Upcoming) - Clean organization
+2. ✅ Removed broadcast buttons - Public-focused
+3. ✅ **NEW: Matches tab style cards** - Consistent design
+4. ✅ **NEW: Current batting indicator** (.cur class - blue highlight)
+5. ✅ **NEW: Winner highlighting** (.win class + 🏆 trophy)
+6. ✅ **NEW: Smart footer messages** ("Team need X from Y balls")
+7. ✅ **NEW: Better date formatting** ("Today · 2:30 PM")
+8. ✅ Responsive grid layout (1-3 columns)
 
 **Files modified**:
 - `web/state.js` - Added viewerTab state
-- `web/viewer.js` - New functions and tab system
+- `web/viewer.js` - Matches tab style integration
+  - `liveCard()` - Added .cur indicator, smart footer, .mc class
+  - `resultCard()` - Added .win highlighting, trophy icon
+  - `upcomingCardSimple()` - Better date format, .mc structure
+  - `formatUpcomingDate()` - NEW function for smart dates
 - `web/app.js` - Updated vtab handler  
-- `web/viewer-tabs.css` - New styles (created)
+- `web/viewer-tabs.css` - Matches tab styles (.cur, .win, .mc-sched)
 - `web/index.html` - Added new CSS
+
+**Key Features from Matches Tab**:
+- ✅ Card structure (.mc class) - Same design as scorer interface
+- ✅ Current batting indicator - Blue highlight for active team
+- ✅ Winner badge - Trophy + green highlight
+- ✅ Smart messages - Context-aware footer text
+- ✅ Better dates - "Today", "Tomorrow", "Sat"
+- ✅ Visual hierarchy - Proven, tested layout
+
+**Result**: 
+Live page ab **bilkul matches tab jaisa** dikhta hai! Same UI, same UX, same features! 🎉
 
 **Documentation**:
 - Full spec: `docs/VIEWER-REDESIGN-SPEC.md`
-- Implementation guide: `docs/VIEWER-REDESIGN-IMPLEMENTATION.md`
-- Completion summary: `docs/VIEWER-REDESIGN-COMPLETE.md`
+- Implementation: `docs/VIEWER-REDESIGN-IMPLEMENTATION.md`
+- Completion: `docs/VIEWER-REDESIGN-COMPLETE.md`
+- Matches analysis: `docs/MATCHES-TAB-FEATURES-ANALYSIS.md`
 
-**Testing**: Start `npm run dev` and test `#/v/live`, `#/v/recent`, `#/v/upcoming`
+**Testing**: 
+```bash
+cd web
+npm run dev
+# Test: #/v/live, #/v/recent, #/v/upcoming
+```
 
 ---
 

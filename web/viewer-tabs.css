@@ -1,158 +1,87 @@
-/* Viewer tabs redesign - additional styles for result and upcoming cards */
+/* Viewer tabs redesign - matches tab style integration */
 
-/* Result card (completed matches) */
-.vresult {
-  display: flex;
-  flex-direction: column;
-  min-height: 180px;
+/* Apply .mc (match card) styles to viewer cards */
+.mc.vcard {
+  /* Inherits from premium.css .mc styles */
 }
 
-.vr-teams {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 0;
-  flex: 1;
-}
-
-.vr-team {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 12px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--surface-2) 40%, transparent);
-  transition: background 0.2s;
-}
-
-.vr-team.win {
-  background: color-mix(in srgb, var(--acc) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--acc) 25%, transparent);
-}
-
-.vr-team b {
-  flex: 1;
-  font-size: 14px;
-}
-
-.vr-team b strong {
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.vr-team small {
-  color: var(--muted);
-  font-size: 12px;
-  margin-left: 4px;
-}
-
-.vr-result {
-  padding: 8px 12px;
-  margin: 0;
-  font-size: 13px;
-  color: var(--muted);
-  text-align: center;
-  background: color-mix(in srgb, var(--surface) 50%, transparent);
-  border-radius: 6px;
-}
-
-.vr-pom {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 12px;
-  margin: 8px 0 0;
-  font-size: 12px;
-  color: var(--acc-text);
+/* Current batting team indicator (matches tab feature) */
+.mc-row.cur {
   background: color-mix(in srgb, var(--acc) 8%, transparent);
-  border-radius: 6px;
+  border-left: 3px solid var(--acc);
+  padding-left: 9px; /* Compensate for border */
 }
 
-.vr-pom b {
-  color: var(--text);
+/* Winner highlighting (matches tab feature) */
+.mc-row.win {
+  background: color-mix(in srgb, var(--acc) 12%, transparent);
 }
 
-.vr-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 12px 0;
-  margin-top: auto;
-  font-size: 13px;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
+.win-badge {
+  color: var(--acc);
+  margin-left: auto;
+  font-size: 16px;
 }
 
-/* Upcoming card (scheduled/postponed) */
-.vupcoming {
-  display: flex;
-  flex-direction: column;
-  min-height: 160px;
-}
-
-.vup-vs-simple {
-  display: flex;
-  align-items: center;
-  justify-content: space-around;
-  gap: 16px;
-  padding: 20px 12px;
-  flex: 1;
-}
-
-.vup-team-simple {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-  text-align: center;
-}
-
-.vup-team-simple b {
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.vup-vs {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
-  color: var(--dim);
-  padding: 4px 8px;
-  background: var(--surface-2);
-  border-radius: 4px;
-}
-
-.vup-when, .vup-note {
+/* Scheduled match date display (matches tab feature) */
+.mc-sched {
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 10px 12px;
-  margin: 0;
+  margin-top: 8px;
   font-size: 13px;
   color: var(--muted);
-  background: color-mix(in srgb, var(--surface) 50%, transparent);
-  border-radius: 6px;
+  background: color-mix(in srgb, var(--surface-2) 50%, transparent);
+  border-radius: 8px;
   border-top: 1px solid var(--line);
 }
 
-.vup-note {
-  color: var(--warn-text);
-  background: color-mix(in srgb, var(--warn) 8%, transparent);
+.mc-sched-ic {
+  color: var(--dim);
+  flex-shrink: 0;
 }
 
-/* Responsive grid adjustments */
+/* Live card specific - keep chase meter and this over */
+.lcard.mc .lc-over {
+  padding: 10px 12px;
+  margin-top: 8px;
+  background: color-mix(in srgb, var(--surface-2) 40%, transparent);
+  border-radius: 8px;
+  border-top: 1px solid var(--line);
+}
+
+.lcard.mc .lc-crease {
+  display: flex;
+  gap: 12px;
+  padding: 8px 12px;
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 30%, transparent);
+  border-radius: 6px;
+}
+
+.lcard.mc .lc-crease span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lcard.mc .lc-crease .bw {
+  color: var(--acc-text);
+  margin-left: auto;
+}
+
+/* Responsive: matches tab grid */
+.lgrid {
+  display: grid;
+  gap: 16px;
+}
+
 @media (max-width: 640px) {
   .lgrid {
     grid-template-columns: 1fr;
-  }
-  
-  .vr-team b {
-    font-size: 13px;
-  }
-  
-  .vr-team b strong {
-    font-size: 16px;
   }
 }
 
@@ -160,4 +89,21 @@
   .lgrid {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+@media (min-width: 1025px) {
+  .lgrid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+/* Keep original viewer styles for elements not using .mc */
+.vcard.idle {
+  /* Keep as is */
+}
+
+/* Legacy styles - can be cleaned up later */
+.vresult,
+.vupcoming {
+  /* Replaced by .mc styles */
 }
