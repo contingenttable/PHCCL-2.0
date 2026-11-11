@@ -1,0 +1,70 @@
+/* match-tabs.css — loaded LAST. Shared by the scorer's match centre and the public match centre.
+   1) .seg.fit  = equal-width tab bar that always fits the screen (no sideways scrolling, no clipped tab on phones)
+   2) compact hero actions on phones so the five tabs sit on screen instead of far below the fold
+   3) public-page header with a back button, tab-bar rhythm and card alignment shared by every viewer page */
+
+.seg.fit{display:grid;grid-template-columns:repeat(var(--n,5),minmax(0,1fr));gap:2px;width:100%;max-width:100%;
+ overflow:visible;padding:4px;scroll-snap-type:none;box-sizing:border-box}
+.seg.fit button{min-width:0;min-height:42px;padding:9px 0;font-size:clamp(9px,2.65vw,13px);letter-spacing:-.02em;
+ text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;scroll-snap-align:none;touch-action:manipulation}
+.seg.fit.stick{position:sticky;top:calc(var(--toph,0px) + 8px);z-index:30;margin:16px 0 14px;background:var(--tray);
+ box-shadow:inset 0 2px 6px var(--tray-lo),0 12px 18px -16px rgba(0,0,0,.45)}
+.seg.fit:not(.stick){margin:0 0 14px}
+/* the tab bar was the only thing moving on tap: never animate the swapped-in content */
+#view[data-stable] .mt,#view[data-stable] .mt>*,#view[data-stable] .mt .card>*{animation:none!important}
+.mt{contain:layout style}
+
+/* Viewer pages: the old .vseg skin is gone, make every bar inside the arena match the app's .seg */
+body[data-mode=viewer] .seg:not(.fit){max-width:100%}
+body[data-mode=viewer] .seg.fit.on,body[data-mode=viewer] .seg.fit button.on{color:var(--acc-ink)}
+
+/* Hero (scorer + viewer): compact action rows */
+.mhero>.row.c{gap:8px;margin-top:14px}
+@media(max-width:560px){
+ .mhero{padding:16px 12px 14px}
+ .mhero>.row.c .btn{padding:8px 12px;font-size:13px;min-height:38px}
+ .mhero>.row.c .btn.primary{flex:1 1 100%;justify-content:center}
+ .mhero>.row.c .btn.danger{flex:1 1 100%;justify-content:center}
+ .mh-row{gap:6px}
+}
+.mhero>.row.c.mh-act .btn{flex:1 1 0;max-width:220px;justify-content:center}
+.mhero .roll{vertical-align:baseline}
+.mh-t strong i{font-style:normal;opacity:.45;margin:0 1px}
+.mhero .lc-prog,.mhero .lc-meter{max-width:420px;margin-inline:auto;text-align:left}
+
+/* Public page header with back button */
+.vhead:has(>.icon-btn){align-items:center;flex-wrap:wrap;gap:6px 12px;justify-content:flex-start}
+.vhead:has(>.icon-btn)>.icon-btn{flex:none}
+.vhead:has(>.icon-btn)>div{flex:1 1 0;min-width:0}
+.vhead:has(>.icon-btn) h1{font-size:clamp(21px,5.6vw,34px);overflow-wrap:anywhere}
+.vhead:has(>.icon-btn) .sync-pill{flex:0 0 auto;max-width:100%}
+
+/* One rhythm for every viewer page: same gutter, same gap between stacked blocks, same card inset */
+body[data-mode=viewer] #view>.vhead{margin:4px 0 14px;padding-bottom:12px}
+body[data-mode=viewer] .mt{display:grid;gap:14px;align-content:start}
+body[data-mode=viewer] .mt>*{margin:0;min-width:0}
+body[data-mode=viewer] .lgrid,body[data-mode=viewer] .vgrid{gap:14px}
+body[data-mode=viewer] .vcard.mc,body[data-mode=viewer] .card{padding:16px}
+body[data-mode=viewer] .card.inn,body[data-mode=viewer] .card.comm{padding:16px}
+body[data-mode=viewer] .card.comm.full{padding:6px 16px 12px}
+body[data-mode=viewer] .pmini .pm-id{flex:1}
+body[data-mode=viewer] .tp{gap:12px}
+
+/* Rolling score digits live inside .mh-t, whose `b` rule (team-name font) must not leak into the digit barrels */
+.mhero .rs b{font:inherit;letter-spacing:inherit;max-width:none;overflow:visible;text-overflow:clip;color:inherit}
+
+/* Scorecard tables: fit a 360–390px phone without sideways scrolling for the usual 6 columns */
+@media(max-width:480px){
+ .card.inn .tbl th,.card.inn .tbl td{padding:10px 7px}
+ .card.inn .tbl th{letter-spacing:.04em}
+ .card.inn .tbl td:first-child,.card.inn .tbl th:first-child{padding-left:10px;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+ .card.inn .tbl td{font-size:13.5px}
+ .card.inn .tbl .how{font-size:11px;white-space:normal}
+}
+
+/* Win-probability bar (markup existed, styles had gone missing) */
+.wpb{padding:14px 16px;display:grid;gap:8px}
+.wpb-l{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;line-height:1.25}
+.wpb-l span{min-width:0;overflow-wrap:anywhere}.wpb-l span:last-child{text-align:right}
+.wpb-bar{height:10px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,#ff5d73 42%,var(--tray))}
+.wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#2fd6a3));transition:width .6s cubic-bezier(.2,.8,.2,1)}

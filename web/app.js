@@ -116,7 +116,7 @@ const route=()=>{
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* --navh = real height of the fixed bottom bar (0 when the nav is a rail / tray), so the scoring dock can pin right above it. */
 {const nav=document.getElementById('nav'),set=()=>{const bar=nav&&getComputedStyle(nav).position==='fixed'&&nav.offsetWidth>=innerWidth-1;document.documentElement.style.setProperty('--navh',(bar?nav.offsetHeight:0)+'px')};
- set();addEventListener('resize',set,{passive:true});addEventListener('orientationchange',set);if(window.ResizeObserver&&nav)new ResizeObserver(set).observe(nav);document.fonts?.ready?.then(set)}
+ const toph=()=>{const h=document.querySelector(document.body.dataset.mode==='viewer'?'.vtop':'.top');document.documentElement.style.setProperty('--toph',(h?h.offsetHeight:0)+'px')};toph();addEventListener('resize',toph,{passive:true});new MutationObserver(toph).observe(document.body,{attributes:true,attributeFilter:['data-mode']});set();addEventListener('resize',set,{passive:true});addEventListener('orientationchange',set);if(window.ResizeObserver&&nav)new ResizeObserver(set).observe(nav);document.fonts?.ready?.then(set)}
 let origin={x:innerWidth/2,y:innerHeight};
 addEventListener('pointerdown',e=>{origin={x:e.clientX,y:e.clientY}},{capture:true,passive:true});
 
@@ -134,6 +134,30 @@ function transition(fn,r){
  if(kind==='morph')t.ready.then(()=>{const{x,y}=origin,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
   root.animate({clipPath:[`circle(0px at ${x}px ${y}px)`,`circle(${rad}px at ${x}px ${y}px)`]},{duration:760,easing:'cubic-bezier(.7,0,.2,1)',pseudoElement:'::view-transition-new(root)'})}).catch(()=>{});
  t.finished.catch(()=>{}).finally(()=>{delete root.dataset.vt;delete root.dataset.dir;document.querySelectorAll('[data-vt]').forEach(el=>{el.style.viewTransitionName=''})});
+}
+
+/* In-place tab switch. Re-rendering the whole page for every tab tap rebuilt the hero (logos reloaded, layout jumped, the tab bar
+   lost its scroll position) and that is what made tabs feel laggy on phones. Here only the content area (.mt) is swapped and the
+   other tab bars just get their active state copied, so the hero, scroll position and bar stay exactly where they are. */
+function swapTab(el){
+ const r=route(),view=$('#view'),mt=view?.querySelector('.mt');
+ const page=r.mode==='viewer'?VW.PAGES[r.page]:r.mode==='scorer'?PAGES[r.page]:null;
+ if(!mt||!page||!el?.isConnected){render();return}
+ let tmp,nmt;
+ try{tmp=document.createElement('div');tmp.innerHTML=page(r.arg);nmt=tmp.querySelector('.mt')}catch(err){console.error(err);render();return}
+ if(!nmt){render();return}
+ const barsOld=[...view.querySelectorAll('.seg,.vseg')].filter(b=>!mt.contains(b)),barsNew=[...tmp.querySelectorAll('.seg,.vseg')].filter(b=>!nmt.contains(b));
+ if(barsOld.length!==barsNew.length){render();return}
+ view.setAttribute('data-stable','');
+ const sy=window.scrollY;
+ mt.replaceWith(nmt);
+ barsOld.forEach((b,i)=>{const nb=barsNew[i],ob=[...b.children],nn=[...nb.children];
+  if(ob.length!==nn.length){b.innerHTML=nb.innerHTML;return}
+  ob.forEach((x,k)=>{x.className=nn[k].className;x.setAttribute('aria-selected',nn[k].getAttribute('aria-selected'))})});
+ const on=el.closest('.seg,.vseg')?.querySelector('[aria-selected="true"]');
+ if(on&&on.scrollIntoView){const bar=on.parentElement,left=on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2;bar.scrollTo?.({left,behavior:'smooth'})}
+ if(r.mode==='viewer')VW.initRolls(view);
+ window.scrollTo(0,sy);
 }
 
 export function render(){
@@ -190,7 +214,7 @@ export function render(){
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
  if(r.mode==='viewer'||r.mode==='broadcast'){
-  VW.initRolls(view);VW.mountCarousel();badge();
+  VW.initRolls(view);badge();
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  }
@@ -974,8 +998,8 @@ const A={
  more(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}</div>`,{cls:'sm'})},
  /* tabs & filters */
- mtab:el=>{S.ui.matchTab=el.dataset.v;render()},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
- mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;render()},cfilter:el=>{S.ui.cFilter=el.dataset.v;render()},
+ mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
+ mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;swapTab(el)},cfilter:el=>{S.ui.cFilter=el.dataset.v;swapTab(el)},
  /* admin: approve / revoke scorers (database enforces that only admins can do this) */
  async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});
   if(!v)return;try{await grantScorer(v.e,v.r);notice('Approved','ok');FX.burst()}catch(err){notice(err.message,'bad')}},
@@ -1165,18 +1189,17 @@ const A={
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else{G.tab=v;if(v==='forgot'){G.resetTo='';G.noMail=''}}render()},
  acctmenu(){openSheet('Account',accountMenuHtml({canSettings:canAccessPage('settings')}),{cls:'sm acct'})},
- vinn(el){S.pub.inn=+el.dataset.v;render()},
+ vinn(el){S.pub.inn=+el.dataset.v;swapTab(el)},
+ vmtab(el){S.pub.mtab=el.dataset.v;swapTab(el)},
+ vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
+ vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
+ vshare(el){VW.shareMatch(el.dataset.id)},
+ vexport(el){VW.exportMatch(el.dataset.id)},
  vtab(el){
   const v=el.dataset.v;
-  // Handle match centre tabs (batting/bowling stats)
-  if(['bat','bowl'].includes(v)){
-   S.pub.tab=v;
-  }
-  // Handle viewer main tabs (live/recent/upcoming)
-  else if(['live','recent','upcoming'].includes(v)){
-   S.pub.viewerTab=v;
-  }
-  render();
+  if(['live','recent','upcoming'].includes(v))S.pub.viewerTab=v;
+  else S.pub.tab=v; // stats leaderboards: bat | bowl | six | team
+  swapTab(el);
  },
  toviewer(){location.hash='#/v/live'},
  signout(){lock();S.next='';notice('Signed out');location.hash='#/v/live'},

@@ -5,7 +5,11 @@ import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady} from './cloud.js';
 import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
-import {tabs} from './ui.js';
+import {tabs,tile,tbl} from './ui.js';
+import {openSheet} from './sheets.js';
+import {toCsv,downloadText,openPrint} from './exporter.js';
+import {worm,manhattan,donut} from './charts.js';
+const notice=(m,k='')=>{const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.className='toast show '+k;setTimeout(()=>t.classList.remove('show'),3600)};
 
 /* ---------- data ---------- */
 export function snaps(){
@@ -62,7 +66,7 @@ const skA11y=label=>`role="status" aria-live="polite" aria-label="${label}"`;
 export const skelLive=()=>`<div class="sk-wrap" ${skA11y('Loading live matches')}><div class="sk-sect sk"></div><div class="lgrid">${Array.from({length:2},()=>`<div class="vcard sk-live" aria-hidden="true"><div class="sk-row"><i class="sk sk-pill"></i><i class="sk w40"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w40 h"></i><i class="sk sk-score"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w55 h"></i><i class="sk sk-score"></i></div><i class="sk sk-bar"></i></div>`).join('')}</div><div class="sk-sect sk"></div><div class="vcard sk-sched" aria-hidden="true"><i class="sk w40"></i><div class="sk-row sp"><i class="sk sk-logo lg"></i><i class="sk sk-pill w40"></i><i class="sk sk-logo lg"></i></div><i class="sk w55"></i></div></div>`;
 export const skelBoard=()=>`<div class="sk-wrap" ${skA11y('Loading leaderboards')}><div class="sk-podium" aria-hidden="true"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>${Array.from({length:7},(_,i)=>`<div class="sk-lrow" aria-hidden="true"><i class="sk sk-rank"></i><i class="sk sk-avatar"></i><i class="sk w40"></i><i class="sk sk-bar" style="--w:${92-i*10}%"></i></div>`).join('')}</div>`;
 export const skelSquad=(n=6)=>`<div class="sk-wrap" ${skA11y('Loading squads')}><div class="pdir-grid">${Array.from({length:n},()=>`<div class="pcd sk-pcd" aria-hidden="true"><div class="sk-row"><i class="sk sk-avatar lg"></i><div class="sk-col"><i class="sk w70"></i><i class="sk w40"></i></div></div><i class="sk sk-pill w40"></i><i class="sk sk-bar"></i></div>`).join('')}</div></div>`;
-const vhead=(eyebrow,title,sub='')=>`<div class="vhead"><div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
+const vhead=(eyebrow,title,sub='',back='')=>`<div class="vhead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
 const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(S.pub.err)}</small></div></div>`
  :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches saved on this device only. Live sharing for everyone starts once the league goes online.</small></div></div>`:'';
 
@@ -254,7 +258,7 @@ function liveCard({id,snap:s}){
   ${progHtml(id,s,i)}${meterHtml(id,s,i)}${nbHtml(id,i)}
   <div class="lc-over" data-k="${esc(id)}:over" data-sig="${esc(over.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${over.map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
   ${i&&(i.striker||i.bowler)?`<p class="lc-crease" data-k="${esc(id)}:crease" data-sig="${esc(i.striker+i.nonStriker+i.bowler)}">${i.striker?`<span>${esc(i.striker)} <em>*</em></span>`:''}${i.nonStriker?`<span>${esc(i.nonStriker)}</span>`:''}${i.bowler?`<span class="bw">${icon('ball')}${esc(i.bowler)}</span>`:''}</p>`:''}
-  <div class="mc-foot"><span class="res">${esc(footerMsg)}</span><a class="btn sm" href="#/v/match/${esc(id)}" title="Match centre">${icon('next','chev')}</a></div></a>`;
+  <div class="mc-foot"><span class="res">${esc(footerMsg)}</span><span class="btn sm" aria-hidden="true">${icon('next','chev')}</span></div></a>`;
 }
 function miniResult({id,snap:s}){
  const sc=t=>{const i=inningsOf(s,t);return i?`${i.runs}/${i.wickets}`:'–'};
@@ -287,7 +291,7 @@ function resultCard({id,snap:s}){
   ${teamRows}
   <div class="mc-foot">
    <span class="res">${esc(s.result||'Match completed')}</span>
-   <a class="btn sm" href="#/v/match/${esc(id)}" title="Full scorecard">${icon('next','chev')}</a>
+   <span class="btn sm" aria-hidden="true">${icon('next','chev')}</span>
   </div>
  </a>`;
 }
@@ -352,9 +356,10 @@ export function live(){
   }
  }
  
- return vhead('Live scores','PHCCL Live',`Follow every ball · ${cloudReady()?'Live updates':'Offline preview'}`)
+ const H={live:['Live scores','PHCCL Live','Follow every ball'],recent:['Recent matches','Match results','Tap a result to open the match centre'],upcoming:['Upcoming','Fixtures','Scheduled matches and countdowns']}[tab]||['Live scores','PHCCL Live',''];
+ return vhead(H[0],H[1],`${H[2]} · ${cloudReady()?'Live updates':'Offline preview'}`)
   +banner()
-  +tabs([['live','Live'],['recent','Recent'],['upcoming','Upcoming']],tab,'vtab')
+  +tabs([['live','Live'],['recent','Recent'],['upcoming','Upcoming']],tab,'vtab','fit')
   +`<div class="mt">${content}</div>`;
 }
 
@@ -372,81 +377,130 @@ export function upcoming(){
  return live();
 }
 
-/* ---------- MATCH detail (full screen) ---------- */
-export function match(id){
- const row=snaps().find(x=>x.id===id);
- if(loading())return `<a class="crumb" href="#/v/live">${icon('back')}Live scores</a>`+vhead('Match centre','Loading...')+`<div class="vcard vmh">${skel(1)}</div>`;
- if(!row)return `<a class="crumb" href="#/v/live">${icon('back')}Live scores</a><div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>Match not found</h3><p class="muted">It may not be published yet or was removed.</p><a class="btn primary" href="#/v/live">Live scores</a></div>`;
- 
- const s=row.snap,sel=Math.min(S.pub.inn??s.innings.length-1,s.innings.length-1),inn=s.innings[sel]||s.innings[0],bp=bpOf(s);
- const liveNow=isLive(s),isDoneMatch=isDone(s);
- const meta=[s.tournament||'Friendly',s.venue,`${s.overs} overs`].filter(Boolean).join(' · ');
- 
- // Hero card - matches tab style
- const heroTeamRows=[s.teamA,s.teamB].map(team=>{
-  const i=inningsOf(s,team);
-  const n=s.innings.indexOf(i);
-  const isWinner=s.winner===team;
-  const isCurrent=liveNow&&inn?.batting===team;
-  
-  return `<div class="mc-row${isWinner?' win':''}${isCurrent?' cur':''}">
-   <span class="mc-team">
-    ${matchTeamAvatar(s,team,'md')}
-    <b>${esc(team)}</b>
-    ${isWinner?`<em class="win-badge" title="Winner">${icon('award')}</em>`:''}
-   </span>
-   <span class="mc-sc mc-sc-hero">
-    ${i&&i.balls>0?`${roll(i.runs,`${id}:${n}:r`)}<span class="sl">/</span>${roll(i.wickets,`${id}:${n}:w`)} <small>(${esc(i.overs)})</small>`:`<small>Yet to bat</small>`}
-   </span>
-  </div>`;
- }).join('');
- 
- // Smart footer for hero
- let heroFooter='';
- if(s.result){
-  heroFooter=s.result;
- }else if(liveNow&&inn){
-  if(inn.target){
-   const need=Math.max(0,inn.target-inn.runs);
-   const left=Math.max(0,(s.overs*bp)-inn.balls);
-   heroFooter=need>0?`${inn.batting} need ${need} from ${left} balls`:'Target reached';
-  }else{
-   heroFooter=`${inn.batting} batting · CRR ${inn.runRate.toFixed(2)}`;
-  }
- }
- 
- const hero=`<div class="vcard mc vmh" data-live="${esc(id)}">
-  <div class="mc-top">
-   <span class="chip ${isDoneMatch?'done':liveNow?'live':''}">${isDoneMatch?'RESULT':liveNow?'LIVE':'UPCOMING'}</span>
-   <small>${esc(meta)}</small>
-  </div>
-  ${heroTeamRows}
-  ${liveNow&&inn?progHtml(id,s,inn)+meterHtml(id,s,inn)+nbHtml(id,inn):''}
-  ${heroFooter?`<div class="mc-foot"><span class="res">${esc(heroFooter)}</span></div>`:''}
- </div>`;
- 
- // Tabs for innings
- const innTabs=s.innings.length>1?tabs(s.innings.map((i,k)=>[k,i.batting]),sel,'vinn'):'';
- 
- // Innings cards
- const batT=inn?`<div class="vcard flushc"><div class="vt-h"><h3>${icon('bat')} ${esc(inn.batting)} batting</h3><small>${inn.runs}/${inn.wickets} · ${esc(inn.overs)} ov · RR ${inn.runRate.toFixed(2)}</small></div><div class="tscroll"><table class="tbl"><thead><tr><th>Batter</th><th class="n">R</th><th class="n">B</th><th class="n">4s</th><th class="n">6s</th><th class="n">SR</th></tr></thead><tbody>${inn.batters.map(x=>`<tr><td><b>${esc(x.name)}</b><small class="how">${x.out?esc(KIND[x.out]||x.out):inn.live?'batting':'not out'}</small></td><td class="n"><b>${x.runs}</b></td><td class="n">${x.balls}</td><td class="n">${x.fours}</td><td class="n">${x.sixes}</td><td class="n">${x.balls?(x.runs*100/x.balls).toFixed(0):'–'}</td></tr>`).join('')}</tbody></table></div>
-  <p class="vx">Extras <b>${inn.extras.wide+inn.extras.noBall+inn.extras.bye+inn.extras.legBye}</b> <small>(w ${inn.extras.wide}, nb ${inn.extras.noBall}, b ${inn.extras.bye}, lb ${inn.extras.legBye})</small></p></div>`:'';
- 
- const bowlT=inn?`<div class="vcard flushc"><div class="vt-h"><h3>${icon('ball')} ${esc(inn.bowling)} bowling</h3></div><div class="tscroll"><table class="tbl"><thead><tr><th>Bowler</th><th class="n">O</th><th class="n">R</th><th class="n">W</th><th class="n">Eco</th></tr></thead><tbody>${inn.bowlers.map(x=>`<tr><td><b>${esc(x.name)}</b></td><td class="n">${oversOf(x.balls,bp)}</td><td class="n">${x.runs}</td><td class="n"><b>${x.wickets}</b></td><td class="n">${x.balls?(x.runs*bp/x.balls).toFixed(1):'–'}</td></tr>`).join('')}</tbody></table></div></div>`:'';
- 
- const comm=inn&&inn.commentary.length?`<div class="vcard"><div class="vt-h"><h3>${icon('message')} Commentary</h3></div><div data-k="${esc(id)}:comm" data-sig="${esc(inn.commentary.length+inn.commentary.at(-1).text)}">${inn.commentary.slice().reverse().slice(0,12).map(c=>`<div class="vcm"><span class="vcm-over">${esc(c.ball)}</span><p>${esc(c.text)}</p></div>`).join('')}</div></div>`:'';
- 
+/* ---------- MATCH centre (public) ----------
+   Same layout as the scorer's match centre: hero card (Share / Export only) → five tabs
+   (Summary · Scorecard · Commentary · Analysis · Squads) → tab content. Read-only, built from the published snapshot. */
+const hueOf=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))%360;return h};
+const totalExtras=x=>(x?.wide||0)+(x?.noBall||0)+(x?.bye||0)+(x?.legBye||0);
+const slugOf=s=>(`${s.teamA}-vs-${s.teamB}`).replace(/[^\wऀ-ॿ]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'match';
+const howOut=(inn,x)=>x.out?esc(KIND[x.out]||x.out):inn.live?'batting':'not out';
+
+function statusLine(s,liveNow){
+ if(s.result)return s.result;
+ const i=curInn(s);
+ if(liveNow&&i){const c=chaseText(s,i);return c?c.replace(/<\/?b>/g,''):`${i.batting} batting · CRR ${i.runRate.toFixed(2)}`}
+ return isDone(s)?'Match completed':started(s)?'Live':'Match not started yet';
+}
+function matchHero(id,s){
+ const liveNow=isLive(s),done=isDone(s),cur=curInn(s),res=statusLine(s,liveNow);
+ const meta=[s.tournament||'Friendly',`${s.overs} overs`,s.venue].filter(Boolean).join(' · ');
+ const side=team=>{const i=inningsOf(s,team),n=s.innings.indexOf(i),win=s.winner===team;
+  return `<div class="mh-t${win?' win':''}">${matchTeamAvatar(s,team,'xl')}<b>${esc(team)}</b>${i&&i.balls>0
+   ?`<strong>${roll(i.runs,`${id}:${n}:r`)}<i>/</i>${roll(i.wickets,`${id}:${n}:w`)}</strong><small>${esc(i.overs)} ov</small>`
+   :`<strong class="dim">—</strong><small>Yet to bat</small>`}</div>`};
+ const toss=s.toss&&s.toss.winner?`<p class="mini c">${esc(s.toss.winner)} won the toss and chose to ${s.toss.elected==='bowl'?'bowl':'bat'}</p>`:'';
+ return `<section class="mhero card" data-live="${esc(id)}">
+  <div class="mh-top"><span class="chip ${done?'done':liveNow?'live':''}">${done?'RESULT':liveNow?'LIVE':'UPCOMING'}</span><small>${esc(meta)}</small></div>
+  <div class="mh-row">${side(s.teamA)}<span class="vs">VS</span>${side(s.teamB)}</div>
+  <p class="mh-res" data-k="${esc(id)}:res" data-sig="${esc(res)}">${esc(res)}</p>${toss}
+  ${liveNow&&cur?progHtml(id,s,cur)+meterHtml(id,s,cur)+nbHtml(id,cur):''}
+  <div class="row c mh-act"><button class="btn" data-act="vshare" data-id="${esc(id)}">${icon('share')}Share</button><button class="btn" data-act="vexport" data-id="${esc(id)}">${icon('next')}Export</button></div>
+ </section>`;
+}
+const withBalls=s=>s.innings.filter(i=>i.balls>0||i.live);
+function tabSummary(id,s){
+ const liveNow=isLive(s),cur=curInn(s),bp=bpOf(s),inns=s.innings.filter(i=>i.balls>0);
  const wpr=liveNow?winProbability(s):null;
  const wpBar=wpr?`<div class="vcard wpb" data-k="${esc(id)}:wp" data-sig="${wpr.batPct}"><div class="wpb-l"><span>${esc(wpr.batting)} <b>${wpr.batPct}%</b></span><span><b>${wpr.bowlPct}%</b> ${esc(wpr.bowling)}</span></div><div class="wpb-bar" role="img" aria-label="Win probability estimate: ${esc(wpr.batting)} ${wpr.batPct} percent"><i style="width:${wpr.batPct}%"></i></div><small class="muted">Estimate from runs needed, balls and wickets left</small></div>`:'';
- 
- const strip=liveNow&&inn?`<div class="vcard lc-over big" data-k="${esc(id)}:over" data-sig="${esc((inn.thisOver||inn.recent).map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${(inn.thisOver||inn.recent.slice(-6)).map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>`:'';
- 
- const pageTitle=`${s.teamA} vs ${s.teamB}${s.result?' — '+s.result:''}`;
- 
- return `<a class="crumb" href="#/v/live">${icon('back')}Live scores</a>`
-  +vhead('Match centre',pageTitle,meta)
-  +banner()
-  +`<div class="mt">${hero}${strip}${wpBar}${innTabs}<div class="vgrid stg">${batT}${bowlT}</div>${comm}</div>`;
+ const over=liveNow&&cur?(cur.thisOver||cur.recent.slice(-6)):[];
+ const strip=liveNow&&cur?`<div class="vcard lc-over big" data-k="${esc(id)}:over" data-sig="${esc(over.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${over.map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>`:'';
+ const top=i=>{const bat=i.batters.slice().sort((a,b)=>b.runs-a.runs).slice(0,3),bowl=i.bowlers.slice().sort((a,b)=>b.wickets-a.wickets||a.runs-b.runs).slice(0,3);
+  return `<div class="card"><h3>${esc(i.batting)} innings</h3><div class="tp"><div>${bat.map(x=>`<div class="tprow">${avatar(x.name,'sm')}<span>${esc(x.name)}</span><b>${x.runs}${x.out?'':'*'}<small> (${x.balls})</small></b></div>`).join('')||'<small class="muted">—</small>'}</div><div>${bowl.map(x=>`<div class="tprow">${avatar(x.name,'sm')}<span>${esc(x.name)}</span><b>${x.wickets}-${x.runs}<small> (${oversOf(x.balls,bp)})</small></b></div>`).join('')||'<small class="muted">—</small>'}</div></div></div>`};
+ const key=i=>{const f=i.batters.reduce((a,b)=>a+b.fours,0),six=i.batters.reduce((a,b)=>a+b.sixes,0);
+  return `<div class="card"><h3>${esc(i.batting)} · key numbers</h3><div class="tiles2">${tile('Run rate',i.runRate.toFixed(2))}${tile('Boundaries',f+six,`${f}×4 · ${six}×6`)}${tile('Extras',totalExtras(i.extras))}${tile('Wickets',i.wickets)}</div></div>`};
+ if(!inns.length&&!liveNow)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>Yet to start</h3><p class="muted">Summary appears once the first delivery is scored.</p></div>`;
+ return `${strip}${wpBar}<div class="grid2">${inns.map(top).join('')}</div><div class="grid2">${inns.map(key).join('')}</div>`;
+}
+function tabScorecard(id,s){
+ const bp=bpOf(s),list=withBalls(s);
+ if(!list.length)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>No balls yet</h3><p class="muted">The scorecard appears once the first delivery is scored.</p></div>`;
+ const squad=team=>team===s.teamA?s.squads?.a:team===s.teamB?s.squads?.b:null;
+ const card=i=>{
+  const rows=i.batters.map(x=>[`<b>${esc(x.name)}</b><small class="how">${howOut(i,x)}</small>`,`<b>${x.runs}</b>`,x.balls,x.fours,x.sixes,x.balls?(x.runs*100/x.balls).toFixed(1):'–']);
+  const bowl=i.bowlers.map(x=>[`<b>${esc(x.name)}</b>`,oversOf(x.balls,bp),x.runs,`<b>${x.wickets}</b>`,x.balls?(x.runs*bp/x.balls).toFixed(1):'–']);
+  const ex=i.extras,exT=totalExtras(ex),dnb=(squad(i.batting)||[]).filter(n=>!i.batters.some(b=>b.name===n));
+  return `<article class="card inn"><header class="inn-h">${matchTeamAvatar(s,i.batting,'')}<div><h3>${esc(i.batting)}</h3><small class="muted">${esc(i.overs)} overs · RR ${i.runRate.toFixed(2)}</small></div><strong class="big">${i.runs}<i>/</i>${i.wickets}</strong></header>
+  ${tbl(['Batter','R','B','4s','6s','SR'],rows,'bat')}
+  <div class="extras"><span>Extras</span><b>${exT}</b><small>(b ${ex.bye}, lb ${ex.legBye}, w ${ex.wide}, nb ${ex.noBall})</small></div><div class="extras tot"><span>Total</span><b>${i.runs}/${i.wickets}</b><small>(${esc(i.overs)} ov)</small></div>
+  ${dnb.length&&isDone(s)?`<p class="dnb"><b>Did not bat:</b> ${dnb.map(esc).join(', ')}</p>`:''}
+  <h4 class="sub">Bowling · ${esc(i.bowling)}</h4>${tbl(['Bowler','O','R','W','Eco'],bowl,'bowl')}</article>`};
+ return `<div class="stack">${list.map(card).join('')}</div>`;
+}
+function tabCommentary(id,s){
+ const ix=Math.min(S.pub.cInn??s.innings.length-1,s.innings.length-1),inn=s.innings[ix],f=S.pub.cFilter||'all';
+ if(!inn)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>No commentary yet</h3></div>`;
+ const faceOf=t=>t.includes('WICKET')?{wicket:'x'}:/\bwide\b/i.test(t)?{wide:1}:/no ball/i.test(t)?{noBall:1}:{bat:+(/(\d+) runs?$/.exec(t)?.[1]||0)};
+ let list=inn.commentary.map(c=>({...c,over:(parseInt(c.ball,10)||0)+1,wk:c.text.includes('WICKET'),bd:/(^|· )(4|6) runs?$/.test(c.text)}));
+ if(f==='wk')list=list.filter(x=>x.wk);if(f==='b')list=list.filter(x=>x.bd);
+ const groups=[];for(const x of list.slice().reverse()){let g=groups.at(-1);if(!g||g.over!==x.over){g={over:x.over,items:[]};groups.push(g)}g.items.push(x)}
+ const bar=`<div class="row between wrap">${s.innings.length>1?tabs(s.innings.map((i,k)=>[String(k),i.batting]),String(ix),'vcinn'):'<span></span>'}${tabs([['all','All'],['wk','Wickets'],['b','Boundaries']],f,'vcfilter')}</div>`;
+ return `${bar}<div class="card comm full" data-k="${esc(id)}:comm" data-sig="${esc(inn.commentary.length+(inn.commentary.at(-1)?.text||'')+ix+f)}">${groups.map(g=>`<div class="ovh"><b>Over ${g.over}</b><span>${g.items.length} ball${g.items.length>1?'s':''}</span></div>${g.items.map(x=>`<div class="cm"><span class="cl">${esc(x.ball)}</span>${ballHtml(faceOf(x.text))}<p>${esc(x.text)}</p></div>`).join('')}`).join('')||'<p class="muted pad">No deliveries to show.</p>'}</div>`;
+}
+function tabAnalysis(id,s){
+ const list=s.innings.filter(i=>i.balls>0);
+ if(!list.length)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>No data yet</h3><p class="muted">Charts appear once the match is under way.</p></div>`;
+ const series=i=>{let c=0;return (i.ovr||[]).map(([r,w],k)=>({over:k+1,runs:r,wickets:w,total:(c+=r)}))};
+ const hasOvr=list.some(i=>i.ovr&&i.ovr.length);
+ const lines=list.map(i=>{const sr=series(i);return{name:i.batting,pts:sr.map(o=>o.total),wk:sr.map((o,k)=>o.wickets?k:-1).filter(k=>k>=0)}});
+ const shots=i=>{const f=i.batters.reduce((a,b)=>a+b.fours,0),six=i.batters.reduce((a,b)=>a+b.sixes,0),ex=totalExtras(i.extras),other=Math.max(0,i.runs-ex-f*4-six*6);
+  return [{label:'Fours',value:f*4},{label:'Sixes',value:six*6},{label:'Other runs',value:other},{label:'Extras',value:ex}]};
+ return `${hasOvr?`<div class="card"><h3>Run progression (Worm)</h3>${worm(lines,s.overs)}</div><div class="grid2">${list.map(i=>`<div class="card"><h3>${esc(i.batting)} · runs per over</h3>${manhattan(series(i))}</div>`).join('')}</div>`:''}
+ <div class="grid2">${list.map(i=>`<div class="card"><h3>${esc(i.batting)} · where runs came from</h3>${donut(shots(i),String(i.runs))}</div>`).join('')}</div>`;
+}
+function tabSquads(id,s){
+ const played=new Set(s.innings.flatMap(i=>[...i.batters.map(b=>b.name),...i.bowlers.map(b=>b.name)]));
+ const names=(team,k)=>{const sq=s.squads?.[k]||[];if(sq.length)return sq;
+  return [...new Set(s.innings.flatMap(i=>i.batting===team?i.batters.map(b=>b.name):i.bowling===team?i.bowlers.map(b=>b.name):[]))]};
+ const card=(team,k)=>{const ns=names(team,k);
+  return `<div class="card sq-card"><div class="sq-h">${matchTeamAvatar(s,team,'lg')}<h3>${esc(team)}</h3><span class="chip chip-xs">${ns.length}</span></div><div class="stack pm-list">${ns.map(n=>{const on=played.has(n);return `<div class="pmini${on?' on':''}" style="--h:${hueOf(n)}">${avatar(n,'sm')}<span class="pm-id"><b>${esc(n)}</b></span><em class="pm-tag${on?' on':''}">${on?'Played':'Squad'}</em></div>`}).join('')||'<p class="muted">No players listed.</p>'}</div></div>`};
+ return `<div class="grid2">${card(s.teamA,'a')}${card(s.teamB,'b')}</div>`;
+}
+
+export function match(id){
+ const row=snaps().find(x=>x.id===id);
+ const back='#/v/live';
+ if(loading())return vhead('Match centre','Loading…','',back)+`<div class="mt">${skel(1)}</div>`;
+ if(!row)return vhead('Match centre','Match not found','',back)+`<div class="mt"><div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>Match not found</h3><p class="muted">It may not be published yet or was removed.</p><a class="btn primary" href="#/v/live">Live scores</a></div></div>`;
+ const s=row.snap,tab=['summary','scorecard','commentary','analysis','squads'].includes(S.pub.mtab)?S.pub.mtab:'summary';
+ const body=tab==='scorecard'?tabScorecard(id,s):tab==='commentary'?tabCommentary(id,s):tab==='analysis'?tabAnalysis(id,s):tab==='squads'?tabSquads(id,s):tabSummary(id,s);
+ return vhead('Match centre',`${s.teamA} vs ${s.teamB}`,'',back)+banner()+matchHero(id,s)
+  +tabs([['summary','Summary'],['scorecard','Scorecard'],['commentary','Commentary'],['analysis','Analysis'],['squads','Squads']],tab,'vmtab','fit stick')
+  +`<div class="mt stack">${body}</div>`;
+}
+
+/* Share (WhatsApp / copy / native) and Export (CSV / print) for a published match — built from the public snapshot only. */
+const shareTextOf=(s,id)=>{const parts=s.innings.filter(i=>i.balls>0).map(i=>`${i.batting} ${i.runs}/${i.wickets} (${i.overs})`);
+ return `🏏 ${s.teamA} vs ${s.teamB}\n${parts.join('\n')}\n${statusLine(s,isLive(s))}\nFollow live on PHCCL\n${location.href.split('#')[0]}#/v/match/${encodeURIComponent(id)}`};
+export function shareMatch(id){
+ const row=snaps().find(x=>x.id===id);if(!row)return;
+ const text=shareTextOf(row.snap,id);
+ const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
+ s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
+ const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
+}
+export function exportMatch(id){
+ const row=snaps().find(x=>x.id===id);if(!row)return;const s=row.snap,bp=bpOf(s);
+ const bat=[['Innings','Team','Batter','Runs','Balls','4s','6s','Strike rate','Dismissal']],bowl=[['Innings','Team','Bowler','Overs','Runs','Wickets','Economy']];
+ s.innings.forEach((i,k)=>{
+  i.batters.forEach(x=>bat.push([k+1,i.batting,x.name,x.runs,x.balls,x.fours,x.sixes,x.balls?+(x.runs*100/x.balls).toFixed(2):'',x.out?(KIND[x.out]||x.out):'not out']));
+  bat.push([k+1,i.batting,'TOTAL',i.runs,i.balls,'','','',`${i.wickets} wkts · ${i.overs} ov`]);
+  i.bowlers.forEach(x=>bowl.push([k+1,i.bowling,x.name,oversOf(x.balls,bp),x.runs,x.wickets,x.balls?+(x.runs*bp/x.balls).toFixed(2):'']))});
+ const csv=()=>downloadText(`${slugOf(s)}-scorecard.csv`,toCsv([[`${s.teamA} vs ${s.teamB}`],['Result',statusLine(s,isLive(s))],[],['BATTING'],...bat,[],['BOWLING'],...bowl]));
+ const tb=r=>`<table>${r.map((x,k)=>`<tr>${x.map(c=>k?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
+ const print=()=>{if(!openPrint(`${s.teamA} vs ${s.teamB}`,`<h1>${esc(s.teamA)} vs ${esc(s.teamB)}</h1><p class="res">${esc(statusLine(s,isLive(s)))}</p><h2>Batting</h2>${tb(bat)}<h2>Bowling</h2>${tb(bowl)}<p class="ft">PHCCL · Live scores</p>`))notice('Allow pop-ups to print or save as PDF','bad')};
+ const sh=openSheet('Export match',`<div class="sheet-actions"><button class="btn primary" data-csv>Scorecard (CSV)</button><button class="btn" data-pdf>Print / save as PDF</button></div>`,{cls:'sm'});
+ sh.body.querySelector('[data-csv]').onclick=()=>{csv();sh.close?.()};
+ sh.body.querySelector('[data-pdf]').onclick=()=>{print();sh.close?.()};
 }
 
 /* ---------- STATISTICS hub ---------- */
@@ -457,7 +511,7 @@ const podium=(rows,get,unit)=>{const top=rows.slice(0,3);if(!top.length)return '
  return `<div class="vpod n${top.length}">${order.map(k=>{const r=top[k],pl=k+1;return `<div class="vpd p${pl}" style="--i:${k}"><span class="vpd-crown">${pl===1?icon('award'):pl}</span><div class="vpd-av">${avatar(r.name,pl===1?'xl':'lg')}</div><b>${esc(r.name)}</b><small>${esc(r.team||'')}</small><strong>${get(r)}<em>${unit}</em></strong><i class="vpd-step"><span>${pl}</span></i></div>`}).join('')}</div>`};
 
 export function stats(){
- if(loading())return `<a class="crumb" href="#/v/live">${icon('back')}Live scores</a>`+vhead('Statistics','Tournament Stats')+skelBoard();
+ if(loading())return vhead('Statistics','Tournament Stats')+skelBoard();
  
  const a=aggregate(snaps()),t=a.totals,tab=S.pub.tab||'bat';
  const tiles=[['Matches',t.matches,'cal'],['Runs',t.runs,'bat'],['Wickets',t.wickets,'ball'],['Sixes',t.sixes,'zap']].map(([l,v,ic],k)=>`<div class="vtile vcard" style="--i:${k}"><em class="vt-ic">${icon(ic)}</em><span>${l}</span><strong>${roll(v,'t:'+l)}</strong></div>`).join('');
@@ -470,13 +524,11 @@ export function stats(){
   :tab==='six'?lead(a.sixers,r=>r.sixes,'sixes')
   :bars(a.teams.map(x=>({...x,team:`${x.won}W ${x.lost}L · RR ${x.rr}`})),r=>r.runs,r=>`<b>${r.runs}</b>`,'runs');
  
- return `<a class="crumb" href="#/v/live">${icon('back')}Live scores</a>`
-  +vhead('Statistics','Tournament Stats','Built live from every published match')
+ return vhead('Statistics','Tournament Stats','Built live from every published match')
   +banner()
   +`<div class="mt"><div class="vtiles stg">${tiles}</div>`
-  +tabs(T.map(([k,l])=>[k,l]),tab,'vtab')
+  +tabs(T,tab,'vtab','fit')
   +`<div class="vcard vstat" key="${tab}">${content}</div></div>`;
-}
 }
 
 export const PAGES={live,recent,upcoming,stats,match};

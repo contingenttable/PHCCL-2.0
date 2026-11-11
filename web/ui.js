@@ -5,7 +5,7 @@ import {project,isFinal,isNR} from './engine.js';
 import {outcome,resultText,chase} from './insights.js';
 import {ballFace} from './snapshot.js';
 
-export const tabs=(items,active,act)=>`<div class="seg" role="tablist">${items.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" class="${k===active?'on':''}" data-act="${act}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
+export const tabs=(items,active,act,cls='')=>`<div class="seg${cls?' '+cls:''}" role="tablist"${cls.includes('fit')?` style="--n:${items.length}"`:''}>${items.map(([k,l])=>`<button role="tab" aria-selected="${k===active}" class="${k===active?'on':''}" data-act="${act}" data-v="${esc(k)}">${esc(l)}</button>`).join('')}</div>`;
 export const tile=(l,v,s='')=>`<div class="tile"><span class="tl">${esc(l)}</span><b class="tv">${esc(v)}</b>${s?`<small>${esc(s)}</small>`:''}</div>`;
 export const head=(title,{back='',actions='',sub='',eyebrow=''}={})=>`<div class="phead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div class="pt">${eyebrow?`<span class="eyebrow">${esc(eyebrow)}</span>`:''}<h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><div class="pactions">${actions}</div></div>`;
 export const empty=(title,msg,cta='')=>`<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>${esc(title)}</h3><p class="muted">${esc(msg)}</p>${cta?`<div class="row c">${cta}</div>`:''}</div>`;

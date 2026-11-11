@@ -28,15 +28,15 @@ test('shared card escapes hostile names', () => {
   assert.ok(!team(t.id).includes('<img src=x'));assert.ok(!playerDirectory().includes('<img src=x'));
 });
 
-test('live page shows the status ribbon; live cards carry a progress bar', () => {
+test('live page shows the tab bar; live cards carry a progress bar', () => {
   reset();const h=VW.live();
-  assert.match(h,/class="vribbon/);
+  assert.match(h,/class="seg fit"/);
   if(VW.liveCount()>0){assert.match(h,/class="lc-prog (chase|bat)"/);assert.match(h,/role="progressbar"/)}
 });
 
-test('recent page shows a summary ribbon and winner marks', () => {
+test('recent page shows the tab bar and winner marks', () => {
   reset();const h=VW.recent();
-  assert.match(h,/class="vribbon/);assert.match(h,/cc-win/);
+  assert.match(h,/class="seg fit"/);assert.match(h,/win-badge/);
 });
 
 test('stats page renders a podium (2nd · 1st · 3rd) then the rest', () => {
@@ -49,7 +49,7 @@ test('stats page renders a podium (2nd · 1st · 3rd) then the rest', () => {
 
 test('match page: batting table has strike rate and a progress bar for live games', () => {
   reset();const row=VW.snaps().find(x=>x.snap.innings.some(i=>i.batters.length));
-  const h=VW.match(row.id);assert.match(h,/<th class="n">SR<\/th>/);
+  S.pub.mtab='scorecard';const h=VW.match(row.id);S.pub.mtab='summary';assert.match(h,/<th class="n">SR<\/th>/);
 });
 
 test('viewer-pro.css is linked last and the service-worker cache was bumped', () => {
@@ -58,4 +58,16 @@ test('viewer-pro.css is linked last and the service-worker cache was bumped', ()
   assert.match(read('sw.js'),/phccl2-v\d+/);
   const css=read('viewer-pro.css');
   assert.match(css,/prefers-reduced-motion/);assert.match(css,/data-theme=light/);
+});
+
+test('public match centre mirrors the scorer: Share + Export up top, five tabs below, every tab renders', () => {
+  reset();const row=VW.snaps().find(x=>x.snap.innings.some(i=>i.batters.length));
+  for(const t of ['summary','scorecard','commentary','analysis','squads']){
+    S.pub.mtab=t;const h=VW.match(row.id);
+    assert.match(h,/data-act="vshare"/);assert.match(h,/data-act="vexport"/);
+    assert.ok(!/data-act="(postponematch|noresult|delmatch|openscorer)"/.test(h),'no scorer controls on the public page');
+    for(const k of ['summary','scorecard','commentary','analysis','squads'])assert.match(h,new RegExp(`data-act="vmtab" data-v="${k}"`));
+    assert.match(h,new RegExp(`aria-selected="true" class="on" data-act="vmtab" data-v="${t}"`));
+  }
+  S.pub.mtab='summary';
 });

@@ -86,7 +86,11 @@ test('live scoreboard markup renders team logos instead of initials when availab
   S.db = copy;
   S.pub.rows = null;
   S.pub.err = '';
-  const markup = live();
+  S.pub.viewerTab = 'live';
+  let markup = live();
+  S.pub.viewerTab = 'recent';
+  markup += live();
+  S.pub.viewerTab = 'live';
   assert.ok(markup.includes(a.logo));
   assert.ok(markup.includes(b.logo));
 });
