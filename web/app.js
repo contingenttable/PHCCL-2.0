@@ -1194,6 +1194,8 @@ const A={
  vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
  vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
  vshare(el){VW.shareMatch(el.dataset.id)},
+ vfollow(el){const on=VW.toggleFollow(el.dataset.t);notice(on?`Following ${el.dataset.t}`:`Unfollowed ${el.dataset.t}`,'ok');swapTab(el)},
+ vcal(el){const ok=VW.addToCalendar(el);notice(ok?'Calendar file downloaded':'No match time set yet',ok?'ok':'bad')},
  vexport(el){VW.exportMatch(el.dataset.id)},
  vtab(el){
   const v=el.dataset.v;

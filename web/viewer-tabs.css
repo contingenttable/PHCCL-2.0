@@ -399,3 +399,10 @@
 .vup-vs-simple {
   /* Replaced by .mc styles */
 }
+
+/* follow-team chips + add-to-calendar */
+.fbar{display:flex;align-items:center;gap:10px;margin:10px 0 12px}.fbar-l{font:800 10.5px Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);flex-shrink:0}
+.fbar-c{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}.fbar-c::-webkit-scrollbar{display:none}
+.fchip{flex-shrink:0;border:1px solid var(--line);background:var(--surface-3);color:var(--muted);border-radius:99px;padding:6px 12px;font:700 12px Manrope,sans-serif;cursor:pointer}
+.fchip.on{color:var(--acc-text,var(--acc));border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.mc-cal{margin-left:auto;padding:4px 10px;font-size:11px}.mc-sched{flex-wrap:wrap}

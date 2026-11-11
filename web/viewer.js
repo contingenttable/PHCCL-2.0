@@ -21,6 +21,7 @@ const loading=()=>cloudReady()&&S.pub.rows===null&&!S.pub.err;
 export const liveCount=()=>snaps().filter(x=>isLive(x.snap)).length;
 import {chaseMeter} from './lux-math.js';
 import {winProbability} from './winprob.js';
+import {fixtureIcs} from './ics.js';
 export const sigOf=()=>snaps().map(x=>x.id+x.updatedAt).join('|');
 
 /* ---------- small pieces ---------- */
@@ -319,12 +320,22 @@ function upcomingCardSimple(item){
  return `<div class="vcard mc mc-upcoming">
   <div class="mc-top"><span class="chip${chipCls}">${chipLabel}</span><small>${esc(meta)}</small></div>
   ${teamRows}
-  <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(item.postponed?(item.postponedReason||'Postponed'):dateStr)}</span></div>
+  <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(item.postponed?(item.postponedReason||'Postponed'):dateStr)}</span>${!item.postponed&&item.startsAt&&!isNaN(new Date(item.startsAt))?`<button type="button" class="btn sm mc-cal" data-act="vcal" data-id="${esc(item.id||item.matchId||'')}" data-h="${esc(item.home)}" data-a="${esc(item.away)}" data-s="${esc(item.startsAt)}" data-v="${esc(item.venue||'')}" data-t="${esc(item.tournament||'')}" data-o="${+item.overs||0}" aria-label="Add to calendar">${icon('clock')}Add to calendar</button>`:''}</div>
  </div>`;
 }
+/* ---------- Follow teams (per-device, localStorage) ---------- */
+const FKEY='phccl-follow';
+export const followed=()=>{try{const a=JSON.parse(localStorage.getItem(FKEY)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,30):[]}catch{return[]}};
+export function toggleFollow(team){const f=followed(),i=f.indexOf(team);i<0?f.push(team):f.splice(i,1);try{localStorage.setItem(FKEY,JSON.stringify(f))}catch{}return i<0}
+/* matches of followed teams first (stable otherwise) */
+const favFirst=(list,teams,fav)=>fav.length?list.map((x,i)=>[x,i]).sort((a,b)=>{const w=z=>teams(z[0]).some(t=>fav.includes(t))?0:1;return w(a)-w(b)||a[1]-b[1]}).map(z=>z[0]):list;
+const followBar=names=>{const fav=followed(),all=[...new Set([...names,...fav])].filter(Boolean).sort();if(!all.length)return '';
+ return `<div class="fbar" role="group" aria-label="Follow teams"><span class="fbar-l">Follow</span><div class="fbar-c">${all.map(t=>`<button type="button" class="fchip${fav.includes(t)?' on':''}" aria-pressed="${fav.includes(t)}" data-act="vfollow" data-t="${esc(t)}">${fav.includes(t)?'★ ':'☆ '}${esc(t)}</button>`).join('')}</div></div>`};
+export function addToCalendar(el){const d=el.dataset,s=fixtureIcs({home:d.h,away:d.a,startsAt:d.s,venue:d.v,tournament:d.t,overs:+d.o||0,id:d.id});if(!s)return false;downloadText(`${d.h}-vs-${d.a}.ics`.replace(/[^\w.-]+/g,'-'),s,'text/calendar;charset=utf-8');return true}
+
 export function live(){
  const all=snaps(),lv=all.filter(x=>isLive(x.snap));
- const tab=S.pub.viewerTab||'live';
+ const tab=S.pub.viewerTab||'live',fav=followed();
  
  // Tab content
  let content='';
@@ -332,7 +343,7 @@ export function live(){
   if(loading()){
    content=skelLive();
   }else if(lv.length){
-   content=`<div class="lgrid stg">${lv.map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
+   content=`<div class="lgrid stg">${favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
   }else{
    content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.</p></div>`;
   }
@@ -342,7 +353,7 @@ export function live(){
   if(loading()){
    content=`<div class="lgrid">${skel(6)}</div>`;
   }else if(done.length){
-   content=`<div class="lgrid stg">${done.map((x,k)=>resultCard(x)).join('')}</div>`;
+   content=`<div class="lgrid stg">${favFirst(done,x=>[x.snap.teamA,x.snap.teamB],fav).map((x,k)=>resultCard(x)).join('')}</div>`;
   }else{
    content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No matches completed yet</h3><p class="muted">Finished matches will be collected here.</p></div>`;
   }
@@ -350,7 +361,7 @@ export function live(){
  else if(tab==='upcoming'){
   const upcoming=upcomingItems();
   if(upcoming.length){
-   content=`<div class="lgrid stg">${upcoming.map((x,k)=>upcomingCardSimple(x)).join('')}</div>`;
+   content=`<div class="lgrid stg">${favFirst(upcoming,x=>[x.home,x.away],fav).map((x,k)=>upcomingCardSimple(x)).join('')}</div>`;
   }else{
    content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No upcoming matches scheduled</h3><p class="muted">Scheduled fixtures will appear here.</p></div>`;
   }
@@ -360,7 +371,7 @@ export function live(){
  return vhead(H[0],H[1],`${H[2]} · ${cloudReady()?'Live updates':'Offline preview'}`)
   +banner()
   +tabs([['live','Live'],['recent','Recent'],['upcoming','Upcoming']],tab,'vtab','fit')
-  +`<div class="mt">${content}</div>`;
+  +`<div class="mt">${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...upcomingItems().flatMap(x=>[x.home,x.away])])}${content}</div>`;
 }
 
 /* ---------- RECENT gallery ---------- */
