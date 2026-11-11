@@ -154,10 +154,17 @@ function swapTab(el){
  barsOld.forEach((b,i)=>{const nb=barsNew[i],ob=[...b.children],nn=[...nb.children];
   if(ob.length!==nn.length){b.innerHTML=nb.innerHTML;return}
   ob.forEach((x,k)=>{x.className=nn[k].className;x.setAttribute('aria-selected',nn[k].getAttribute('aria-selected'))})});
- const on=el.closest('.seg,.vseg')?.querySelector('[aria-selected="true"]');
- if(on&&on.scrollIntoView){const bar=on.parentElement,left=on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2;bar.scrollTo?.({left,behavior:'smooth'})}
+ const bar=el.closest('.seg,.vseg'),on=bar?.querySelector('[aria-selected="true"]');
+ if(on&&bar.scrollWidth>bar.clientWidth+2){const left=Math.max(0,Math.min(bar.scrollWidth-bar.clientWidth,on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2));bar.scrollTo?.({left,behavior:'smooth'})}
  if(r.mode==='viewer')VW.initRolls(view);
- window.scrollTo(0,sy);
+ /* Scroll rule shared by every tabbed page: a tab always opens at its own top. If the bar is stuck to the header (the user had scrolled
+    into the old tab) jump to where the new content starts, otherwise keep the position. 'instant' because html has scroll-behavior:smooth,
+    which made every programmatic jump a slow glide. */
+ const gap=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||0)+8;
+ if(bar&&bar.matches('.stick')&&bar.getBoundingClientRect().top<=gap+1){
+  const start=nmt.getBoundingClientRect().top+window.scrollY-bar.offsetHeight-gap-14;
+  window.scrollTo({top:Math.max(0,Math.min(sy,start)),behavior:'instant'});
+ }else window.scrollTo({top:sy,behavior:'instant'});
 }
 
 export function render(){
@@ -210,7 +217,7 @@ export function render(){
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===(page==='recent'||page==='upcoming'?'live':page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
- if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
+ if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
  if(r.mode==='viewer'||r.mode==='broadcast'){
@@ -998,7 +1005,7 @@ const A={
  navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}</div>`,{cls:'sm'})},
  /* tabs & filters */
- mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
+ mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;swapTab(el)},ptab:el=>{S.ui.playerTab=el.dataset.v;swapTab(el)},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;swapTab(el)},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;swapTab(el)},cfilter:el=>{S.ui.cFilter=el.dataset.v;swapTab(el)},
  /* admin: approve / revoke scorers (database enforces that only admins can do this) */
  async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});

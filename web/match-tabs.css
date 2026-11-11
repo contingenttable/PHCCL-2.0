@@ -68,3 +68,36 @@ body[data-mode=viewer] .tp{gap:12px}
 .wpb-l span{min-width:0;overflow-wrap:anywhere}.wpb-l span:last-child{text-align:right}
 .wpb-bar{height:10px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,#ff5d73 42%,var(--tray))}
 .wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#2fd6a3));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+
+/* ── One tab-bar behaviour everywhere (team, player, stats, match centre, matches filter) ──────────────────────────────── */
+/* On wide screens an equal-width bar of 3 tabs must not stretch across a 1200px column */
+@media(min-width:700px){.seg.fit{max-width:min(100%,calc(var(--n,5)*168px))}}
+/* Scrolling bars (anything that is not .fit): the edge fade must never sit on top of the active tab */
+div.seg:not(.fit),.vseg{scroll-padding-inline:var(--lx-fade,44px)}
+div.seg:not(.fit)::after,.vseg::after{content:"";flex:0 0 var(--lx-fade,44px)}
+div.seg:not(.fit)::before,.vseg::before{content:"";flex:0 0 0}
+/* Tab content never replays entrance animations when you only switch tabs */
+#view[data-stable] .mt :is(.card,.pcd,.sq-item,.tile,.tcard,.perf){animation:none!important;opacity:1!important;transform:none}
+/* Squad cards: ONE entrance (on the wrapper). The card inside had its own on top of it, so each player faded in twice */
+.sq-grid .sq-item>.pcd{animation:none!important}
+.sq-grid .sq-item{min-width:0}
+
+/* ── Hindi (हिंदी) typography ──────────────────────────────────────────────────────────────────────────────────────────── */
+/* Latin styling rules (negative tracking, UPPERCASE, 800 weight, tight line boxes) break Devanagari: they pull conjuncts apart,
+   do nothing useful for a script with no case, and clip the shirorekha (top bar) and matras (vowel signs) inside fixed-height pills. */
+html[lang=hi] *,html[lang=hi] *::before,html[lang=hi] *::after{letter-spacing:normal!important;text-transform:none!important;font-synthesis:none}
+html[lang=hi] :is(h1,h2,h3,h4,strong,b,.tv,.big,.brand b){font-weight:700}
+html[lang=hi] body{line-height:1.6}
+html[lang=hi] :is(h1,h2,h3,h4,.pcd-n,.vm-t,.bp-t h1){line-height:1.35}
+html[lang=hi] :is(button,.btn,.chip,.eyebrow,small,th,.pcd-s small,.pcd-m span,.pm-tag,.nav a,.vn,.crumb){line-height:1.45}
+html[lang=hi] :is(.chip,.pm-tag,.chip-xs){padding-block:.18em}
+/* equal-width tab bars: Hindi words are wider and a clipped/ellipsised tab is unreadable → let them wrap onto two lines, never truncate */
+html[lang=hi] .seg.fit button{font-size:clamp(10px,min(3.1vw,calc((100vw - 56px)/var(--n,5)/5.6)),13.5px);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;padding:6px 2px;min-height:44px;display:flex;align-items:center;justify-content:center;overflow-wrap:normal;word-break:normal}
+html[lang=hi] div.seg:not(.fit) button{font-size:13.5px}
+
+
+/* Squad grid: every card in a row is the same height and its stats line up, whatever the name length */
+.sq-grid{align-items:stretch}
+.sq-grid .sq-item{display:flex}
+.sq-grid .sq-item>.pcd{flex:1 1 auto;width:100%}
+.sq-grid .sq-item>.pcd .pcd-s{margin-top:auto}
