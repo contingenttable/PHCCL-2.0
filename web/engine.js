@@ -85,12 +85,14 @@ const isLegal=e=>e.type==='ball'&&!e.wide&&!e.noBall;
 /* A FOUR / SIX is a boundary hit by the bat. Runs that came from overthrows (event.overthrow > 0) are runs, never a boundary in the batter's 4s/6s column. */
 export const isFour=e=>e?.bat===4&&!e.overthrow;
 export const isSix=e=>e?.bat===6&&!e.overthrow;
+/* Overthrow runs that sit inside the bat runs of a delivery. They are scored as EXTRAS (not the batter's runs); the bowler is still charged. Overthrows on a wide / bye / leg bye are already extras. */
+export const otBat=e=>Math.min(+e?.overthrow||0,+e?.bat||0);
 const bowlerWicket=['bowled','caught','lbw','stumped','hit_wicket'];
 /* Laws 21/22: on a no-ball only run-out / obstructing / handled-ball / hit-twice are possible; on a wide also stumped and hit-wicket. */
 export const NOBALL_WICKETS=['run_out','retired_out','obstructing','handled_ball','hit_twice'];
 export const WIDE_WICKETS=[...NOBALL_WICKETS,'stumped','hit_wicket'];
 export function project(inn,rules={}){
- let bp=rules.ballsPerOver||6, score={runs:0,wickets:0,balls:0,extras:{wide:0,noBall:0,bye:0,legBye:0,penalty:0},subs:[],batters:{},bowlers:{},fielders:{},fow:[],commentary:[],recent:[],striker:inn.striker,nonStriker:inn.nonStriker,bowler:inn.bowler,freeHit:false,fallOfWickets:[]};
+ let bp=rules.ballsPerOver||6, score={runs:0,wickets:0,balls:0,extras:{wide:0,noBall:0,bye:0,legBye:0,penalty:0,overthrow:0},subs:[],batters:{},bowlers:{},fielders:{},fow:[],commentary:[],recent:[],striker:inn.striker,nonStriker:inn.nonStriker,bowler:inn.bowler,freeHit:false,fallOfWickets:[]};
  const batter=id=>score.batters[id]??={runs:0,balls:0,fours:0,sixes:0,out:null};
  const bowl=id=>score.bowlers[id]??={balls:0,runs:0,wickets:0,wides:0,noBalls:0};
  const field=id=>score.fielders[id]??={catches:0,stumpings:0,runOuts:0,assists:0};
@@ -104,7 +106,8 @@ export function project(inn,rules={}){
   const s=e.strikerId||score.striker,n=e.nonStrikerId||score.nonStriker,b=e.bowlerId||score.bowler;
   let runs=(e.bat||0)+(e.wide||0)+(e.noBall||0)+(e.bye||0)+(e.legBye||0);score.runs+=runs;
   for(let k of ['wide','noBall','bye','legBye'])score.extras[k]+=(e[k]||0);
-  if(s){let z=batter(s);z.runs+=e.bat||0;if(!e.wide)z.balls++;if(isFour(e))z.fours++;if(isSix(e))z.sixes++}
+  const ot=otBat(e);score.extras.overthrow+=ot;
+  if(s){let z=batter(s);z.runs+=(e.bat||0)-ot;if(!e.wide)z.balls++;if(isFour(e))z.fours++;if(isSix(e))z.sixes++}
   if(b){let z=bowl(b);z.runs+=(e.bat||0)+(e.wide||0)+(e.noBall||0);z.wides+=e.wide||0;z.noBalls+=e.noBall||0;if(isLegal(e))z.balls++}
   if(isLegal(e))score.balls++;
   if(e.wicket){const w=e.wicket;score.wickets++;if(w.playerId){batter(w.playerId).out={kind:w.kind,bowlerId:bowlerWicket.includes(w.kind)?b:null,fielderId:w.fielderId||null,assistId:w.assistId||null}};

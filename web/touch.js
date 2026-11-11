@@ -7,11 +7,18 @@ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 
 /* ---- pure decision helpers (unit-tested) ---- */
-export const TABS=['live','recent','stats'];
+export const TABS=['live','stats'];
+export const SUBTABS=['live','recent','upcoming']; // sub-tabs inside the Live page
 export function swipeIntent(dx,dy,ms,{min=72,ratio=1.8,maxMs=1200}={}){
  if(ms>maxMs||Math.abs(dx)<min||Math.abs(dx)<Math.abs(dy)*ratio)return 0;return dx<0?1:-1; // 1 = next tab, -1 = previous
 }
 export const nextTab=(page,dir)=>{const i=TABS.indexOf(page);if(i<0)return null;const j=i+dir;return j<0||j>=TABS.length?null:TABS[j]};
+/* Swipe on the Live page walks Live → Recent → Upcoming, then on to Stats (and back). Returns {sub} to switch a sub-tab, {page} to change page, or null. */
+export function nextView(page,sub,dir){
+ if(page==='live'){const j=Math.max(0,SUBTABS.indexOf(sub))+dir;return j<0?null:j>=SUBTABS.length?{page:'stats'}:{sub:SUBTABS[j]}}
+ if(page==='stats'&&dir<0)return{page:'live'};
+ return null;
+}
 export const sheetShouldClose=(dy,ms)=>dy>110||(dy>40&&dy/Math.max(ms,1)>.6);
 export const pullProgress=dy=>Math.min(1,Math.max(0,dy)/90);
 
@@ -66,7 +73,7 @@ function sheetUp(e){
 /* ---- 5 + 6 · viewer gestures (touch events keep firing while the browser scrolls) ---- */
 const NOSWIPE='.car,.tscroll,input,textarea,select,[data-noswipe],.sheet-wrap';
 let g=null,ptr=null;
-const viewerPage=()=>{if(document.body.dataset.mode!=='viewer')return null;const p=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');return p[0]==='v'&&TABS.includes(p[1]||'live')?(p[1]||'live'):p[0]==='live'?'live':null};
+const viewerPage=()=>{if(document.body.dataset.mode!=='viewer')return null;const p=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');if(p[0]==='v'&&['recent','upcoming'].includes(p[1]))return'live';return p[0]==='v'&&TABS.includes(p[1]||'live')?(p[1]||'live'):p[0]==='live'?'live':null};
 function indicator(){
  if(ptr)return ptr;
  ptr=document.createElement('div');ptr.className='ptr';ptr.setAttribute('aria-hidden','true');
@@ -97,8 +104,10 @@ function te(){
  }
  if(s.mode!=='h'||!s.free)return;
  const page=viewerPage();if(!page)return;
- const d=swipeIntent(s.dx,s.dy,performance.now()-s.t),to=d&&nextTab(page,d);
- if(to){buzz(8);location.hash='#/v/'+to}
+ const d=swipeIntent(s.dx,s.dy,performance.now()-s.t);if(!d)return;
+ const cur=document.querySelector('#view .seg [data-act="vtab"][aria-selected="true"]')?.dataset.v,nv=nextView(page,cur,d);
+ if(!nv)return;buzz(8);
+ if(nv.sub)document.querySelector(`#view .seg [data-act="vtab"][data-v="${nv.sub}"]`)?.click();else location.hash='#/v/'+nv.page;
 }
 
 export function init(){

@@ -39,7 +39,7 @@ function scoreBoard(){
  const b=view()?.querySelector('.board[data-mid]');if(!b)return;
  const t=b.querySelector('#scoreTotal');if(!t)return;
  const m=/(\d+)\D+(\d+)/.exec(t.textContent||'');if(!m)return;
- const key=b.dataset.mid+':'+b.dataset.ri,now={r:+m[1],w:+m[2]},ev=eventOf(lastScore.get(key),now);
+ const key=b.dataset.mid+':'+b.dataset.ri,now={r:+m[1],w:+m[2]},ev=eventOf(lastScore.get(key),now,b.dataset.lev);
  lastScore.set(key,now);
  if(!ev||!touched())return;
  if(ev==='run'){t.classList.add('px-tick');return}

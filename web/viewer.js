@@ -381,7 +381,7 @@ export function upcoming(){
    Same layout as the scorer's match centre: hero card (Share / Export only) → five tabs
    (Summary · Scorecard · Commentary · Analysis · Squads) → tab content. Read-only, built from the published snapshot. */
 const hueOf=n=>{let h=0;for(const c of String(n))h=(h*31+c.charCodeAt(0))%360;return h};
-const totalExtras=x=>(x?.wide||0)+(x?.noBall||0)+(x?.bye||0)+(x?.legBye||0);
+const totalExtras=x=>(x?.wide||0)+(x?.noBall||0)+(x?.bye||0)+(x?.legBye||0)+(x?.penalty||0)+(x?.overthrow||0);
 const slugOf=s=>(`${s.teamA}-vs-${s.teamB}`).replace(/[^\wऀ-ॿ]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'match';
 const howOut=(inn,x)=>x.out?esc(KIND[x.out]||x.out):inn.live?'batting':'not out';
 
@@ -431,7 +431,7 @@ function tabScorecard(id,s){
   const ex=i.extras,exT=totalExtras(ex),dnb=(squad(i.batting)||[]).filter(n=>!i.batters.some(b=>b.name===n));
   return `<article class="card inn"><header class="inn-h">${matchTeamAvatar(s,i.batting,'')}<div><h3>${esc(i.batting)}</h3><small class="muted">${esc(i.overs)} overs · RR ${i.runRate.toFixed(2)}</small></div><strong class="big">${i.runs}<i>/</i>${i.wickets}</strong></header>
   ${tbl(['Batter','R','B','4s','6s','SR'],rows,'bat')}
-  <div class="extras"><span>Extras</span><b>${exT}</b><small>(b ${ex.bye}, lb ${ex.legBye}, w ${ex.wide}, nb ${ex.noBall})</small></div><div class="extras tot"><span>Total</span><b>${i.runs}/${i.wickets}</b><small>(${esc(i.overs)} ov)</small></div>
+  <div class="extras"><span>Extras</span><b>${exT}</b><small>(b ${ex.bye}, lb ${ex.legBye}, w ${ex.wide}, nb ${ex.noBall}${ex.penalty?`, pen ${ex.penalty}`:''}${ex.overthrow?`, ot ${ex.overthrow}`:''})</small></div><div class="extras tot"><span>Total</span><b>${i.runs}/${i.wickets}</b><small>(${esc(i.overs)} ov)</small></div>
   ${dnb.length&&isDone(s)?`<p class="dnb"><b>Did not bat:</b> ${dnb.map(esc).join(', ')}</p>`:''}
   <h4 class="sub">Bowling · ${esc(i.bowling)}</h4>${tbl(['Bowler','O','R','W','Eco'],bowl,'bowl')}</article>`};
  return `<div class="stack">${list.map(card).join('')}</div>`;

@@ -1,10 +1,13 @@
 /* lux-math.js — pure helpers for the premium scoring / live layer. No DOM, no state: unit-tested in tests/lux.test.js. */
 
 /* What just happened between two {r,w} marks of the same innings?  wicket beats everything; otherwise judge by runs added. */
-export function eventOf(prev,next){
+export function eventOf(prev,next,last){
  if(!prev||!next)return null;
  if(next.w>prev.w)return 'wicket';
  const d=next.r-prev.r;
+ /* `last` = what the newest ball really was ('six' | 'four' | 'run' | 'wicket' | ''). When known, a 4 or 6 banner needs a real boundary off the bat:
+    4 byes, 2+2 with an overthrow, a wide + 3 … add up to 4 or 6 runs but are NOT boundaries. */
+ if(last)return d>0?(last==='six'||last==='four'?last:'run'):null;
  return d===6?'six':d===4?'four':d>0?'run':null;
 }
 

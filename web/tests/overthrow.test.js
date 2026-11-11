@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as E from '../engine.js';
 import {overthrowEvent} from '../qm-config.js';
 import {ballFace} from '../snapshot.js';
+import {eventOf} from '../lux-math.js';
 
 const rules={ballsPerOver:6,freeHit:true,maxWickets:10,wideRuns:1,noBallRuns:1};
 const mk=()=>({id:'i',batting:'A',bowling:'B',events:[],striker:'s',nonStriker:'n',bowler:'b',status:'live'});
@@ -24,7 +25,7 @@ test('overthrow: boundary overthrow is awarded, not run',()=>{
 });
 test('overthrow runs never count as a FOUR or SIX for the batter',()=>{
  let p=play(overthrowEvent({ran:2,ot:2,boundary:false}));assert.equal(p.runs,4);assert.equal(p.batters.s.fours,0);
- p=play(overthrowEvent({ran:0,ot:4,boundary:true}));assert.equal(p.batters.s.fours,0);assert.equal(p.batters.s.runs,4);
+ p=play(overthrowEvent({ran:0,ot:4,boundary:true}));assert.equal(p.batters.s.fours,0);assert.equal(p.batters.s.runs,0);assert.equal(p.extras.overthrow,4);assert.equal(p.runs,4);
  p=play({bat:4});assert.equal(p.batters.s.fours,1);                // a normal boundary still is a four
  p=play({bat:6});assert.equal(p.batters.s.sixes,1);
 });
@@ -37,8 +38,25 @@ test('wide / no-ball overthrows use the MATCH RULES penalty and do not count the
  let p=play(overthrowEvent({delivery:'wide',ran:0,ot:4,boundary:true},r2),r2);
  assert.equal(p.runs,6);assert.equal(p.extras.wide,6);assert.equal(p.balls,0);
  p=play(overthrowEvent({delivery:'noBall',ran:1,ot:1},r2),r2);
- assert.equal(p.runs,4);assert.equal(p.extras.noBall,2);assert.equal(p.batters.s.runs,2);assert.equal(p.balls,0);assert.equal(p.freeHit,true);
+ assert.equal(p.runs,4);assert.equal(p.extras.noBall,2);assert.equal(p.batters.s.runs,1);assert.equal(p.extras.overthrow,1);assert.equal(p.balls,0);assert.equal(p.freeHit,true);
  p=play(overthrowEvent({delivery:'noBall',src:'legBye',ran:1,ot:1},r2),r2);assert.equal(p.extras.legBye,2);assert.equal(p.batters.s.runs,0);
+});
+test('overthrow runs count in Extras, not in the batter\'s runs; total stays correct',()=>{
+ let p=play(overthrowEvent({ran:1,ot:1}));
+ assert.equal(p.runs,2);assert.equal(p.batters.s.runs,1);assert.equal(p.extras.overthrow,1);assert.equal(p.bowlers.b.runs,2);
+ // 2 ran + 2 overthrow = 4 total: NOT a four, 2 to the batter, 2 extras
+ p=play(overthrowEvent({ran:2,ot:2}));assert.equal(p.runs,4);assert.equal(p.batters.s.runs,2);assert.equal(p.batters.s.fours,0);assert.equal(p.extras.overthrow,2);
+ // wide / bye overthrows are already extras: never counted twice
+ p=play(overthrowEvent({delivery:'bye',ran:1,ot:1}));assert.equal(p.extras.overthrow,0);assert.equal(p.extras.bye,2);
+ const sum=q=>Object.values(q.batters).reduce((a,b)=>a+b.runs,0)+Object.values(q.extras).reduce((a,b)=>a+b,0);
+ for(const d of [{ran:1,ot:2},{ran:0,ot:4,boundary:true},{delivery:'wide',ot:4,boundary:true},{delivery:'noBall',ran:1,ot:1}]){const q=play(overthrowEvent(d));assert.equal(sum(q),q.runs)}
+});
+test('scorer banner: eventOf only names a boundary when the last ball really was one',()=>{
+ assert.equal(eventOf({r:10,w:0},{r:14,w:0},'run'),'run');   // 4 byes / 2+2 overthrow
+ assert.equal(eventOf({r:10,w:0},{r:16,w:0},'run'),'run');
+ assert.equal(eventOf({r:10,w:0},{r:14,w:0},'four'),'four');
+ assert.equal(eventOf({r:10,w:0},{r:16,w:0},'six'),'six');
+ assert.equal(eventOf({r:10,w:0},{r:11,w:1},'run'),'wicket');
 });
 test('overthrowEvent validates input',()=>{
  assert.throws(()=>overthrowEvent({ot:0}),/at least 1/);

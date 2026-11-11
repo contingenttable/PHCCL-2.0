@@ -25,7 +25,7 @@ export function dismissal(kind,{bowlerId,fielderId,assistId}={}){
   case'run_out':return `run out (${f}${assistId?'/'+name(assistId):''})`;case'hit_wicket':return `hit wicket b ${b}`;case'retired_out':return 'retired out';case'timed_out':return 'timed out';case'obstructing':return 'obstructing the field';case'handled_ball':return 'handled the ball';case'hit_twice':return 'hit the ball twice';default:return String(kind||'')}
 }
 export function ballChip(e){
- const f=ballFace({bat:e.bat,wide:e.wide,noBall:e.noBall,bye:e.bye,legBye:e.legBye,wicket:e.wicket});
+ const f=ballFace({bat:e.bat,ot:e.overthrow||0,wide:e.wide,noBall:e.noBall,bye:e.bye,legBye:e.legBye,wicket:e.wicket});
  return `<span class="ball ${f.c}"><i>${esc(f.t)}</i></span>`;
 }
 const BK=['bowled','caught','lbw','stumped','hit_wicket'];
@@ -35,7 +35,7 @@ export function ballText(e){
  else if(e.wide)d=e.wide>1?`wide, ${n(e.wide-1,'extra run')}`:'wide';
  else if(e.noBall)d=`no ball${e.bat?`, ${n(e.bat,'run')} off the bat`:''}${e.bye?`, ${n(e.bye,'bye')}`:''}${e.legBye?`, ${n(e.legBye,'leg bye')}`:''}`;
  else if(e.bye)d=n(e.bye,'bye');else if(e.legBye)d=n(e.legBye,'leg bye');
- else if(e.bat===6&&!e.overthrow)d='SIX!';else if(e.bat===4&&!e.overthrow)d='FOUR!';else if(e.bat>0)d=n(e.bat,'run');else d='no run';
+ else if(e.bat===6&&!e.overthrow)d='SIX!';else if(e.bat===4&&!e.overthrow)d='FOUR!';else if(e.bat>0)d=n(e.bat,'run')+(e.overthrow?` (incl. ${e.overthrow} overthrow)`:'');else d='no run';
  return `${b} to ${s}, ${d}${e.comment?` — ${e.comment}`:''}`;
 }
 export function inningsLine(m,inn){const p=project(inn,m.rules);return {team:inn.batting,runs:p.runs,wkts:p.wickets,overs:p.overs,p}}

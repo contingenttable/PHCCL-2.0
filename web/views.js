@@ -2,7 +2,7 @@
 import {canWipeData} from './perms.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
-import {project,isFinal,isNR,canRedo,oversFor,ballsFor} from './engine.js';
+import {project,isFinal,isNR,canRedo,oversFor,ballsFor,isFour,isSix} from './engine.js';
 import {assignedCard} from './assign-ui.js';
 import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults,careerFor} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
@@ -55,7 +55,7 @@ export function score(){
  const meter=cm?`<div class="meter ${cm.tone}" role="img" aria-label="Chase meter: chasing side ${cm.pct} percent"><div class="mt-h"><span>Chase meter</span><b>${cm.pct}%</b></div><div class="mt-bar"><i style="--w:${cm.pct}%"></i></div><small>${esc(cm.label)}</small></div>`:'';
  return `<div class="phead tight"><div class="pt"><h1>Live scoring</h1></div><div class="pactions">${sel}</div></div>
  <div class="scoregrid"><div class="col main">
- <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
+ <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-lev="${(l=>!l?'':l.wicket?'wicket':l.wide?'run':isSix(l)?'six':isFour(l)?'four':'run')(p.recent.at(-1))}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
   <div class="bd-main"><div class="bd-team">${av(inn.batting,'lg')}<div><small class="muted">Batting</small><b>${esc(name(inn.batting))}</b></div></div><div class="bd-score"><span class="big" id="scoreTotal">${p.runs}<i>/</i>${p.wickets}</span><small>${p.overs} <em>/ ${oversFor(m,inn)} ov</em></small></div></div>
   ${prog}
   ${meter}
@@ -92,11 +92,11 @@ function inningsCard(m,inn){
  const rows=order.map(id=>{const z=p.batters[id]||{runs:0,balls:0,fours:0,sixes:0,out:null};
   const how=z.out?dismissal(z.out.kind,z.out):(live?'batting':'not out');
   return [`${pl(id)}${id===p.striker&&live?' <span class="cap">*</span>':''}<small class="how">${esc(how)}</small>`,`<b>${z.runs}</b>`,z.balls,z.fours,z.sixes,z.balls?fx(100*z.runs/z.balls):'—']});
- const ex=p.extras,exT=ex.wide+ex.noBall+ex.bye+ex.legBye,dnb=(team?.roster||[]).filter(id=>!order.includes(id));
+ const ex=p.extras,exT=ex.wide+ex.noBall+ex.bye+ex.legBye+(ex.penalty||0)+(ex.overthrow||0),dnb=(team?.roster||[]).filter(id=>!order.includes(id));
  const bowl=Object.entries(p.bowlers).map(([id,z])=>[pl(id),oversStr(z.balls,bp),z.runs,`<b>${z.wickets}</b>`,z.balls?fx(bp*z.runs/z.balls,2):'—',z.wides,z.noBalls]);
  return `<article class="card inn"><header class="inn-h">${av(inn.batting,'')}<div><h3>${esc(name(inn.batting))}</h3><small class="muted">${p.overs} overs · RR ${fx(p.runRate,2)}</small></div><strong class="big">${p.runs}<i>/</i>${p.wickets}</strong></header>
  ${tbl(['Batter','R','B','4s','6s','SR'],rows,'bat')}
- <div class="extras"><span>Extras</span><b>${exT}</b><small>(b ${ex.bye}, lb ${ex.legBye}, w ${ex.wide}, nb ${ex.noBall})</small></div><div class="extras tot"><span>Total</span><b>${p.runs}/${p.wickets}</b><small>(${p.overs} ov)</small></div>
+ <div class="extras"><span>Extras</span><b>${exT}</b><small>(b ${ex.bye}, lb ${ex.legBye}, w ${ex.wide}, nb ${ex.noBall}${ex.penalty?`, pen ${ex.penalty}`:''}${ex.overthrow?`, ot ${ex.overthrow}`:''})</small></div><div class="extras tot"><span>Total</span><b>${p.runs}/${p.wickets}</b><small>(${p.overs} ov)</small></div>
  ${dnb.length?`<p class="dnb"><b>Did not bat:</b> ${dnb.map(pl).join(', ')}</p>`:''}
  ${p.fow.length?`<p class="fow"><b>Fall of wickets:</b> ${p.fow.map(z=>`${z.runs}-${z.wicket} (${esc(name(z.playerId))}, ${oversStr(z.ball,bp)} ov)`).join(' · ')}</p>`:''}
  <h4 class="sub">Bowling</h4>${tbl(['Bowler','O','R','W','Eco','Wd','Nb'],bowl,'bowl')}</article>`;
@@ -121,7 +121,7 @@ export function match(id){
  }else if(tab==='scorecard')body=`<div class="stack">${m.innings.filter(i=>i.events.some(e=>e.type==='ball')||i.status==='live').map(i=>inningsCard(m,i)).join('')||empty('No balls yet','The scorecard appears once the first delivery is scored.')}</div>`;
  else if(tab==='commentary'){
   const ix=Math.min(S.ui.cInn??m.innings.length-1,m.innings.length-1),inn=m.innings[ix],f=S.ui.cFilter||'all',bp=bpOf(m);
-  let list=commentary(inn,m.rules);if(f==='wk')list=list.filter(x=>x.e.wicket);if(f==='b')list=list.filter(x=>x.e.bat>=4);
+  let list=commentary(inn,m.rules);if(f==='wk')list=list.filter(x=>x.e.wicket);if(f==='b')list=list.filter(x=>isFour(x.e)||isSix(x.e));
   const groups=[];for(const x of list.slice().reverse()){let g=groups.at(-1);if(!g||g.over!==x.over){g={over:x.over,items:[]};groups.push(g)}g.items.push(x)}
   const all=commentary(inn,m.rules);
   body=`<div class="row between wrap">${tabs(m.innings.map((i,k)=>[String(k),name(i.batting)]),String(ix),'cinn')}${tabs([['all','All'],['wk','Wickets'],['b','Boundaries']],f,'cfilter')}</div>

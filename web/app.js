@@ -141,7 +141,7 @@ function transition(fn,r){
    other tab bars just get their active state copied, so the hero, scroll position and bar stay exactly where they are. */
 function swapTab(el){
  const r=route(),view=$('#view'),mt=view?.querySelector('.mt');
- const page=r.mode==='viewer'?VW.PAGES[r.page]:r.mode==='scorer'?PAGES[r.page]:null;
+ const page=r.mode==='viewer'?VW.PAGES[(r.page==='recent'||r.page==='upcoming')?'live':r.page]:r.mode==='scorer'?PAGES[r.page]:null;
  if(!mt||!page||!el?.isConnected){render();return}
  let tmp,nmt;
  try{tmp=document.createElement('div');tmp.innerHTML=page(r.arg);nmt=tmp.querySelector('.mt')}catch(err){console.error(err);render();return}
@@ -208,7 +208,7 @@ export function render(){
  }
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===page;a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===(page==='recent'||page==='upcoming'?'live':page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
  if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}

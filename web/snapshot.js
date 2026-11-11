@@ -42,7 +42,7 @@ export function normalizeRow(row){
   innings:ints(x.innings,i=>({batting:str(i?.batting),bowling:str(i?.bowling),runs:num(i?.runs),wickets:num(i?.wickets),overs:str(i?.overs,8)||'0.0',
    balls:num(i?.balls),nb:num(i?.nb),runRate:num(i?.runRate),target:i?.target?num(i.target):null,ovs:i?.ovs?num(i.ovs):undefined,live:!!i?.live,
    striker:str(i?.striker),nonStriker:str(i?.nonStriker),bowler:str(i?.bowler),
-   extras:{wide:num(i?.extras?.wide),noBall:num(i?.extras?.noBall),bye:num(i?.extras?.bye),legBye:num(i?.extras?.legBye),penalty:num(i?.extras?.penalty)},
+   extras:{wide:num(i?.extras?.wide),noBall:num(i?.extras?.noBall),bye:num(i?.extras?.bye),legBye:num(i?.extras?.legBye),penalty:num(i?.extras?.penalty),overthrow:num(i?.extras?.overthrow)},
    batters:ints(i?.batters,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),
    bowlers:ints(i?.bowlers,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
    recent:ints(i?.recent,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),

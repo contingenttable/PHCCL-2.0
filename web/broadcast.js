@@ -458,7 +458,7 @@ export function broadcastView(id) {
   }).join('');
 
   const ex = selInn.extras;
-  const exT = ex.wide + ex.noBall + ex.bye + ex.legBye + (ex.penalty || 0);
+  const exT = ex.wide + ex.noBall + ex.bye + ex.legBye + (ex.penalty || 0) + (ex.overthrow || 0);
 
   const batterCard = `
     <div class="bc-card bc-batter-card">
@@ -471,7 +471,7 @@ export function broadcastView(id) {
       </div>
       <div class="bc-extras-row">
         Extras <b>${exT}</b>
-        <small>(w ${ex.wide}, nb ${ex.noBall}, b ${ex.bye}, lb ${ex.legBye}${ex.penalty ? `, pen ${ex.penalty}` : ''})</small>
+        <small>(w ${ex.wide}, nb ${ex.noBall}, b ${ex.bye}, lb ${ex.legBye}${ex.penalty ? `, pen ${ex.penalty}` : ''}${ex.overthrow ? `, ot ${ex.overthrow}` : ''})</small>
       </div>
     </div>`;
 

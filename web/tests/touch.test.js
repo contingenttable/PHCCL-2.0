@@ -13,7 +13,7 @@ test('swipeIntent: needs distance, speed and a mostly-horizontal path', () => {
   assert.equal(swipeIntent(-120, 5, 1500), 0);    // too slow
 });
 test('nextTab clamps at the ends and ignores non-tab pages', () => {
-  assert.equal(nextTab('live', 1), 'recent');
+  assert.equal(nextTab('live', 1), 'stats');
   assert.equal(nextTab('stats', 1), null);
   assert.equal(nextTab('live', -1), null);
   assert.equal(nextTab('match', 1), null);
