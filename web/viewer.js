@@ -22,6 +22,7 @@ export const liveCount=()=>snaps().filter(x=>isLive(x.snap)).length;
 import {chaseMeter} from './lux-math.js';
 import {winProbability} from './winprob.js';
 import {fixtureIcs} from './ics.js';
+import {headToHead,partnershipRuns} from './viewstats.js';
 export const sigOf=()=>snaps().map(x=>x.id+x.updatedAt).join('|');
 
 /* ---------- small pieces ---------- */
@@ -430,7 +431,8 @@ function tabSummary(id,s){
  const key=i=>{const f=i.batters.reduce((a,b)=>a+b.fours,0),six=i.batters.reduce((a,b)=>a+b.sixes,0);
   return `<div class="card"><h3>${esc(i.batting)} · key numbers</h3><div class="tiles2">${tile('Run rate',i.runRate.toFixed(2))}${tile('Boundaries',f+six,`${f}×4 · ${six}×6`)}${tile('Extras',totalExtras(i.extras))}${tile('Wickets',i.wickets)}</div></div>`};
  if(!inns.length&&!liveNow)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>Yet to start</h3><p class="muted">Summary appears once the first delivery is scored.</p></div>`;
- return `${strip}${wpBar}<div class="grid2">${inns.map(top).join('')}</div><div class="grid2">${inns.map(key).join('')}</div>`;
+ const h=headToHead(snaps(),s,id),h2h=h.played?`<div class="card h2h"><h3>Head to head · ${h.played} previous meeting${h.played>1?'s':''}</h3><div class="h2h-bar" role="img" aria-label="${esc(h.a)} ${h.aWins} wins, ${esc(h.b)} ${h.bWins} wins${h.ties?`, ${h.ties} tied`:''}"><span class="h2h-a" style="flex:${h.aWins||.0001}"></span>${h.ties?`<span class="h2h-t" style="flex:${h.ties}"></span>`:''}<span class="h2h-b" style="flex:${h.bWins||.0001}"></span></div><div class="h2h-n"><span><b>${h.aWins}</b> ${esc(h.a)}</span>${h.ties?`<span>${h.ties} tied</span>`:''}<span>${esc(h.b)} <b>${h.bWins}</b></span></div><div class="stack">${h.last.map(m=>`<a class="h2h-r" href="#/v/match/${esc(m.id)}"><span>${esc(m.result||'Completed')}</span>${icon('next','chev')}</a>`).join('')}</div></div>`:'';
+ return `${strip}${wpBar}<div class="grid2">${inns.map(top).join('')}</div><div class="grid2">${inns.map(key).join('')}</div>${h2h}`;
 }
 function tabScorecard(id,s){
  const bp=bpOf(s),list=withBalls(s);
@@ -466,7 +468,9 @@ function tabAnalysis(id,s){
  const lines=list.map(i=>{const sr=series(i);return{name:i.batting,pts:sr.map(o=>o.total),wk:sr.map((o,k)=>o.wickets?k:-1).filter(k=>k>=0)}});
  const shots=i=>{const f=i.batters.reduce((a,b)=>a+b.fours,0),six=i.batters.reduce((a,b)=>a+b.sixes,0),ex=totalExtras(i.extras),other=Math.max(0,i.runs-ex-f*4-six*6);
   return [{label:'Fours',value:f*4},{label:'Sixes',value:six*6},{label:'Other runs',value:other},{label:'Extras',value:ex}]};
- return `${hasOvr?`<div class="card"><h3>Run progression (Worm)</h3>${worm(lines,s.overs)}</div><div class="grid2">${list.map(i=>`<div class="card"><h3>${esc(i.batting)} · runs per over</h3>${manhattan(series(i))}</div>`).join('')}</div>`:''}
+ const pship=i=>{const ps=partnershipRuns(i,s.mw||10),mx=Math.max(1,...ps.map(p=>p.runs));return ps.length?`<div class="card"><h3>${esc(i.batting)} · partnerships</h3><div class="pships">${ps.map(p=>`<div class="pship"><span>${p.wkt}${['st','nd','rd'][p.wkt-1]||'th'} wkt</span><i style="--w:${(p.runs*100/mx).toFixed(1)}%"></i><b>${p.runs}${p.unbroken?'*':''}</b></div>`).join('')}</div></div>`:''};
+ const pships=list.map(pship).join('');
+ return `${pships?`<div class="grid2">${pships}</div>`:''}${hasOvr?`<div class="card"><h3>Run progression (Worm)</h3>${worm(lines,s.overs)}</div><div class="grid2">${list.map(i=>`<div class="card"><h3>${esc(i.batting)} · runs per over</h3>${manhattan(series(i))}</div>`).join('')}</div>`:''}
  <div class="grid2">${list.map(i=>`<div class="card"><h3>${esc(i.batting)} · where runs came from</h3>${donut(shots(i),String(i.runs))}</div>`).join('')}</div>`;
 }
 function tabSquads(id,s){

@@ -407,3 +407,10 @@
 .fchip.on{color:var(--acc-text,var(--acc));border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .mc-cal{margin-left:auto;padding:4px 10px;font-size:11px}.mc-sched{flex-wrap:wrap}
 .fow{font-size:12.5px;line-height:1.55;color:var(--muted);margin:10px 0 2px}.fow b{color:var(--text,inherit)}
+
+/* head to head + partnerships */
+.h2h-bar{display:flex;gap:3px;height:10px;border-radius:99px;overflow:hidden;margin:10px 0 8px}.h2h-bar span{min-width:2px}.h2h-a{background:var(--acc)}.h2h-b{background:var(--info,#4d7cff)}.h2h-t{background:var(--line)}
+.h2h-n{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--muted);margin-bottom:8px}.h2h-n b{color:var(--text,inherit);font-size:15px}
+.h2h-r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 2px;border-top:1px solid var(--line);font-size:12.5px;color:var(--muted);text-decoration:none}
+.pships{display:grid;gap:8px;margin-top:8px}.pship{display:grid;grid-template-columns:54px 1fr 34px;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.pship i{display:block;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--acc) var(--w),var(--surface-3) var(--w))}.pship b{text-align:right;color:var(--text,inherit)}
