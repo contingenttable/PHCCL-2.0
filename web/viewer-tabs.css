@@ -406,3 +406,4 @@
 .fchip{flex-shrink:0;border:1px solid var(--line);background:var(--surface-3);color:var(--muted);border-radius:99px;padding:6px 12px;font:700 12px Manrope,sans-serif;cursor:pointer}
 .fchip.on{color:var(--acc-text,var(--acc));border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .mc-cal{margin-left:auto;padding:4px 10px;font-size:11px}.mc-sched{flex-wrap:wrap}
+.fow{font-size:12.5px;line-height:1.55;color:var(--muted);margin:10px 0 2px}.fow b{color:var(--text,inherit)}

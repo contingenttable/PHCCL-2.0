@@ -107,7 +107,7 @@ export function openWizard(ctx){
    finished=true;store.clear();s.close({...st,at:whenAt()?whenAt().toISOString():'',connected})};
   const back=s.body.querySelector('[data-back]');if(back)back.onclick=()=>{try{read()}catch{}err='';step--;draw()};
   s.body.querySelectorAll('[data-set]').forEach(b=>b.onclick=()=>{try{read()}catch{}
-   const k=b.dataset.set,v=b.dataset.v;st[k]=['overs'].includes(k)?+v:v;if(k==='overs')st.maxb=st.maxb;err='';draw()});
+   const k=b.dataset.set,v=b.dataset.v;st[k]=['overs'].includes(k)?+v:v;err='';draw()});
   s.body.querySelector('input:not([type=checkbox]),select')?.focus({preventScroll:true});
  };
  draw();

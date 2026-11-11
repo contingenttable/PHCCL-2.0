@@ -444,6 +444,7 @@ function tabScorecard(id,s){
   ${tbl(['Batter','R','B','4s','6s','SR'],rows,'bat')}
   <div class="extras"><span>Extras</span><b>${exT}</b><small>(b ${ex.bye}, lb ${ex.legBye}, w ${ex.wide}, nb ${ex.noBall}${ex.penalty?`, pen ${ex.penalty}`:''}${ex.overthrow?`, ot ${ex.overthrow}`:''})</small></div><div class="extras tot"><span>Total</span><b>${i.runs}/${i.wickets}</b><small>(${esc(i.overs)} ov)</small></div>
   ${dnb.length&&isDone(s)?`<p class="dnb"><b>Did not bat:</b> ${dnb.map(esc).join(', ')}</p>`:''}
+  ${(i.fow||[]).length?`<p class="fow"><b>Fall of wickets:</b> ${i.fow.map(f=>`${f.w}-${f.r}${f.n?` (${esc(f.n)}, ${Math.floor(f.b/bp)}.${f.b%bp} ov)`:''}`).join(', ')}</p>`:''}
   <h4 class="sub">Bowling · ${esc(i.bowling)}</h4>${tbl(['Bowler','O','R','W','Eco'],bowl,'bowl')}</article>`};
  return `<div class="stack">${list.map(card).join('')}</div>`;
 }

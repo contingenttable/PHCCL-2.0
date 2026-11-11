@@ -995,7 +995,7 @@ const A={
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
   if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(['settings','me'].includes(route().page))render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
- more(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
+ navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}</div>`,{cls:'sm'})},
  /* tabs & filters */
  mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},

@@ -22,6 +22,7 @@ export function buildSnapshot(m,db,project){
    bowlers:Object.entries(p.bowlers).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),nick:pnick||undefined,balls:v.balls,runs:v.runs,wickets:v.wickets}}),
    recent:p.recent.map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
+   fow:p.fow.slice(0,11).map(f=>({r:f.runs,w:f.wicket,n:f.playerId?nm(f.playerId):'',b:f.ball})),
    commentary:p.commentary.slice(-40).map(x=>({ball:x.ball,text:x.text})),
    ovr:overSeries(inn,m.rules).slice(0,40).map(o=>[o.runs,o.wickets])};
  });
@@ -47,6 +48,7 @@ export function normalizeRow(row){
    bowlers:ints(i?.bowlers,b=>({name:str(b?.name),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
    recent:ints(i?.recent,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    thisOver:ints(i?.thisOver,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
+   fow:ints(i?.fow,f=>({r:num(f?.r),w:num(f?.w),n:str(f?.n,60),b:num(f?.b)})),
    commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200)})),
    ovr:(Array.isArray(i?.ovr)?i.ovr:[]).slice(0,40).map(o=>[num(o?.[0]),num(o?.[1])])}))}};
 }
