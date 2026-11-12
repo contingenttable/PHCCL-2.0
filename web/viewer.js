@@ -1,6 +1,6 @@
 /* Viewer arena — the public, read-only experience. It only ever reads published snapshots
    (or, when Supabase is not connected, a preview built from this device). No scoring controls live here. */
-import {esc,icon,avatar} from './util.js';
+import {esc,icon,avatar,friendlyErr} from './util.js';
 import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady} from './cloud.js';
@@ -69,7 +69,7 @@ export const skelLive=()=>`<div class="sk-wrap" ${skA11y('Loading live matches')
 export const skelBoard=()=>`<div class="sk-wrap" ${skA11y('Loading leaderboards')}><div class="sk-podium" aria-hidden="true"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>${Array.from({length:7},(_,i)=>`<div class="sk-lrow" aria-hidden="true"><i class="sk sk-rank"></i><i class="sk sk-avatar"></i><i class="sk w40"></i><i class="sk sk-bar" style="--w:${92-i*10}%"></i></div>`).join('')}</div>`;
 export const skelSquad=(n=6)=>`<div class="sk-wrap" ${skA11y('Loading squads')}><div class="pdir-grid">${Array.from({length:n},()=>`<div class="pcd sk-pcd" aria-hidden="true"><div class="sk-row"><i class="sk sk-avatar lg"></i><div class="sk-col"><i class="sk w70"></i><i class="sk w40"></i></div></div><i class="sk sk-pill w40"></i><i class="sk sk-bar"></i></div>`).join('')}</div></div>`;
 const vhead=(eyebrow,title,sub='',back='')=>`<div class="vhead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
-const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(S.pub.err)}</small></div></div>`
+const banner=()=>S.pub.err?`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(friendlyErr(S.pub.err))}</small></div></div>`
  :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches saved on this device only. Live sharing for everyone starts once the league goes online.</small></div></div>`:'';
 
 const chaseText=(s,i)=>{if(!i.target)return '';const need=i.target-i.runs,left=(i.ovs||s.overs)*bpOf(s)-i.balls;

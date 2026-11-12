@@ -22,6 +22,9 @@ const PAT=[
  [/^(.+) won by (\d+) wickets?$/,(m)=>`${m[1]} ${m[2]} विकेट से जीता`],
  [/^Starts in (.+)$/,(m)=>`शुरू होने में ${m[1]}`],
 ];
+import {HI2,PAT2} from './i18n-hi2.js';
+for(const k in HI2)if(!Object.hasOwn(HI,k))HI[k]=HI2[k];
+PAT.push(...PAT2);
 export const getLang=()=>{try{return localStorage.getItem(KEY)==='hi'?'hi':'en'}catch{return'en'}};
 export const setLang=l=>{try{localStorage.setItem(KEY,l==='hi'?'hi':'en')}catch{}};
 /* Translate one string (keeps leading/trailing whitespace). Returns the input unchanged when there is no entry. */
@@ -30,7 +33,7 @@ export function tr(text,lang=getLang()){
  const core=text.trim();if(!core)return text;
  const lead=text.slice(0,text.indexOf(core)),trail=text.slice(text.indexOf(core)+core.length);
  if(Object.hasOwn(HI,core))return lead+HI[core]+trail;
- for(const [re,f] of PAT){const m=core.match(re);if(m)return lead+f(m)+trail}
+ for(const [re,f] of PAT){const m=core.match(re);if(m)return lead+f(m,t=>tr(t,lang))+trail}
  return text;
 }
 const SKIP=new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','CODE','PRE']);

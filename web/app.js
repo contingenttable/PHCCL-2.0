@@ -2,7 +2,7 @@
 import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR,carryPenalties,retire,timedOut,awardPenalty,substitute,cantPlay,reviseTarget,clearRevisedTarget,inningsState,oversFor,ballsFor,undoBall,redoBall,canRedo} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
-import {$,esc,icon,oversStr} from './util.js';
+import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
 import * as V from './views.js';
@@ -44,9 +44,9 @@ import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revoke
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
 import {initialsOf} from './account.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
-const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
-const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/008_owner_player_roles.sql in the Supabase SQL Editor first'):err;
-const need009=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/009_player_portal_link_safety.sql in the Supabase SQL Editor first'):err;
+const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('A database update is needed — ask the administrator to apply the latest update first'):err;
+const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('A database update is needed — ask the administrator to apply the latest update first'):err;
+const need009=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('A database update is needed — ask the administrator to apply the latest update first'):err;
 const UM={sheet:null};
 import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinSet,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
@@ -57,7 +57,7 @@ export function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'au
 mq.addEventListener?.('change',applyTheme);
 
 /* ---------- notices ---------- */
-let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.textContent=msg;t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
+let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.textContent=friendlyErr(msg);t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
 
 /* ---------- routing / rendering ----------
    Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
@@ -213,7 +213,7 @@ export function render(){
    view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg);
   }
  }
- catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
+ catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(friendlyErr(err.message))}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===(page==='recent'||page==='upcoming'?'live':page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
@@ -296,7 +296,7 @@ hooks.persist.push(scheduleBroadcast);
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
 hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
- leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
+ leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
 let dirAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!cloudReady()||!loggedIn()||isScorerRole()||Date.now()-dirAt<60000)return;dirAt=Date.now();mergeServerTeams().catch(()=>{})});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
@@ -422,13 +422,13 @@ async function hydrateLeague({announce=false}={}){
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
    S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
    await mergeServerTeams().catch(()=>{});await backfillTeams();if(isAdmin())refreshPending();
-   S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from Supabase','ok');render();return;
+   S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from the cloud','ok');render();return;
   }
   await mergeServerTeams().catch(e=>console.warn('team merge',e.message));
   await backfillTeams();
   if(isAdmin())refreshPending();
   if(!leagueEmpty(S.db))await pushLeague(S.db);
-  S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}
+  S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
  if(['settings','me'].includes(route().page))render();
 }
@@ -516,7 +516,7 @@ async function createFromSpec(v){
  }catch(err){
   const c=classify(err);
   db.matches=db.matches.filter(x=>x.id!==m.id);S.selected=db.matches.at(-1)?.id||'';persist({touch:false});
-  notice(/Could not find the function|schema cache/i.test(String(err?.message))?'Run supabase/migrations/011_qwick_match.sql in the Supabase SQL Editor first':c.text,'bad');return null;
+  notice(/Could not find the function|schema cache/i.test(String(err?.message))?'A database update is needed — ask the administrator to apply the latest update first':c.text,'bad');return null;
  }
  return m;
 }
@@ -680,7 +680,7 @@ const A={
   for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
   if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
   location.hash='#/matches';
-  save(); // also pushes updated league backup to Supabase (match now absent)
+  save(); // also pushes updated league backup to the cloud (match now absent)
  },
  async resultcard(el){const m=matchById(el.dataset.id);if(!m)return;if(!isFinal(m))return notice('Result card is available after the match ends','bad');
   try{await shareResultCard(m,S.db,notice)}catch(e){notice('Could not make the card: '+(e?.message||e),'bad')}
@@ -738,13 +738,13 @@ const A={
  },
  /* teams & players */
  ucard(el){openUltimateCard(el.dataset.id,notice)},
- async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'With Supabase connected, the team name and squad are shared with league accounts. Team logos stay on this device unless published with a match.'});
+ async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'With cloud sync on, the team name and squad are shared with league accounts. Team logos stay on this device unless published with a match.'});
   if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();await syncTeamRecord(t,{create:true});location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
  async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;if(!canEditTeam(t))return deny('change this team\u2019s squad');const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
   const r=await pickPlayer('Add to '+t.name,cands,{hint:'Same name as someone in another team? Type it under "Not listed" to create a separate person.'});if(!r)return;
   if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
   const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();await syncTeamRecord(t);notice('Player added','ok')},
- async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when Supabase is connected.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
+ async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when cloud sync is on.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
  async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
  async renameplayer(el){return A.editplayer(el)},
  async editplayer(el){
@@ -1008,7 +1008,7 @@ const A={
  mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;swapTab(el)},ptab:el=>{S.ui.playerTab=el.dataset.v;swapTab(el)},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;swapTab(el)},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;swapTab(el)},cfilter:el=>{S.ui.cFilter=el.dataset.v;swapTab(el)},
  /* admin: approve / revoke scorers (database enforces that only admins can do this) */
- async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});
+ async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist.'});
   if(!v)return;try{await grantScorer(v.e,v.r);notice('Approved','ok');FX.burst()}catch(err){notice(err.message,'bad')}},
  async listscorers(){let rows;try{rows=await listScorers()}catch(err){return notice(err.message,'bad')}
   const s=openSheet('Approved scorers',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick"><span><b>${esc(r.email)}</b><small>${esc(r.role)}</small></span><button type="button" class="btn sm danger" data-act="revokescorer" data-e="${esc(r.email)}" data-close>Remove</button></div>`).join('')||'<p class="muted">No scorers yet.</p>'}</div>`,{cls:'sm'})},
@@ -1141,7 +1141,7 @@ const A={
     ['admin','Admin — manages a league'],
     ['super_admin','Super Admin — full system access'],
    ]},
-  ],{submit:'Add role',note:'Adds to the account\'s existing roles — it never replaces them. Account must exist in Supabase → Authentication → Users.'});
+  ],{submit:'Add role',note:'Adds to the account\'s existing roles — it never replaces them. The account must already exist.'});
   if(!v)return;
   try{await grantRole(v.email,v.role);notice(`Role "${v.role}" granted to ${v.email}`,'ok');FX.burst()}catch(err){notice(err.message,'bad')}
  },
@@ -1272,22 +1272,22 @@ const A={
  },
  async healthcheck(){
   if(!isSuperAdmin())return deny('run the health check');
-  let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'Run supabase/migrations/010_match_assignments.sql first':err.message,'bad')}
+  let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
   const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
   const bad=(rows||[]).filter(r=>r.status==='FAIL').length,warn=(rows||[]).filter(r=>r.status==='WARN').length;
   const s2=openSheet(bad?`Health check — ${bad} to fix`:warn?`Health check — ${warn} warning${warn>1?'s':''}`:'Health check — all good',
-   `<div class="stack">${(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('')}</div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in Supabase → Authentication — those two cannot be checked from here.</p>`);
+   `<div class="stack">${(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('')}</div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in your cloud sign-in settings — those two cannot be checked from here.</p>`);
   UM.hc=s2;
  },
  async auditlog(){
   if(!isSuperAdmin())return deny('read the audit log');
-  let rows;try{rows=await listAdminLog(150)}catch(err){return notice(classify(err).kind==='missing-migration'?'Run supabase/migrations/010_match_assignments.sql first':err.message,'bad')}
+  let rows;try{rows=await listAdminLog(150)}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
   const s2=openSheet(`Audit log (last ${(rows||[]).length})`,`<input class="search" data-um-q placeholder="Filter by action, person or detail" aria-label="Filter audit log"><div class="stack mt">${(rows||[]).map(r=>{const t=[r.action,r.actor_email,r.target,r.detail].join(' ').toLowerCase();
    return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(new Date(r.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
   s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
  },
  async golive(){
-  if(!cloudReady())return notice('Connect Supabase in Settings to broadcast live','bad');
+  if(!cloudReady())return notice('Set up cloud sync in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
   if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');

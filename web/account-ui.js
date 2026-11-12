@@ -1,6 +1,6 @@
 /* account-ui.js — the one place that draws account chrome: the header account menu, My account hero + Security card,
    and the change-password sheet. Styling lives at the end of luxe.css (.acct-*, .pw-*). */
-import {esc,icon} from './util.js';
+import {esc,icon,friendlyErr} from './util.js';
 import {openSheet} from './sheets.js';
 import {passwordStrength,checkNewPassword,initialsOf} from './account.js';
 import {cloudReady,loggedIn,loginUser,myRoles,changeMyPassword,mustChangePassword,ALLOW_SELF_PASSWORD} from './cloud.js';
@@ -40,7 +40,7 @@ export function openPasswordSheet({recovery=false,forced=false}={}){
   if(bad){err.textContent=bad;err.hidden=false;f.classList.remove('shake');void f.offsetWidth;f.classList.add('shake');return}
   go.disabled=true;
   try{await changeMyPassword(v.cur||'',v.n1,{recovery});ok=true;s.close(true)}
-  catch(ex){err.textContent=ex.message||'Could not change the password';err.hidden=false;go.disabled=false}};
+  catch(ex){err.textContent=friendlyErr(ex.message)||'Could not change the password';err.hidden=false;go.disabled=false}};
  return s.done.then(v=>!!(v||ok));
 }
 

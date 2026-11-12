@@ -12,10 +12,10 @@ const cfgKey='phccl-v3-cloud-settings',SESSION='phccl-scorer-session';
 export const getCloud=()=>{const configured=globalThis.PHCCL_PUBLIC_CLOUD||{};try{return {...configured,...JSON.parse(localStorage.getItem(cfgKey)||'{}')}}catch{return configured}};
 export const cloudReady=()=>{const c=getCloud();return !!(c.url&&c.key)};
 export function putCloud({url,key}){url=url.trim().replace(/\/+$/,'');key=key.trim();
- if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))throw Error('Enter the official https://PROJECT.supabase.co URL');
- if(key.length<25)throw Error('Enter the Supabase publishable / anon key');
+ if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))throw Error('Enter the project web address given by your administrator');
+ if(key.length<25)throw Error('Enter the public access key');
  let claims='';try{claims=atob((key.split('.')[1]||'').replace(/-/g,'+').replace(/_/g,'/'))}catch{}
- if(/service_role/i.test(claims)||/^sb_secret_/i.test(key))throw Error('That is a secret / service-role key. Never put it in a browser — use the publishable / anon key');
+ if(/service_role/i.test(claims)||/^sb_secret_/i.test(key))throw Error('That looks like a secret key. Never put it in the app — use the public access key');
  localStorage.setItem(cfgKey,JSON.stringify({url,key}))}
 
 /* ---- scorer session -------------------------------------------------------
@@ -45,7 +45,7 @@ const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||e
 S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,mustChange:!!r.user?.user_metadata?.must_change_password,...keep};persistSession();return S_.user};
 
 async function raw(path,{method='GET',body,bearer,headers={}}={}){
- const {url,key}=getCloud();if(!url||!key)throw Error('Save the Supabase URL and publishable key first');
+ const {url,key}=getCloud();if(!url||!key)throw Error('Save the cloud connection details first');
  const res=await fetch(url+path,{method,headers:{apikey:key,Authorization:'Bearer '+(bearer||key),'Content-Type':'application/json',...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
  let data=await res.text();try{data=JSON.parse(data)}catch{}
  if(!res.ok)throw Error((typeof data==='object'&&data&&(data.msg||data.message||data.error_description||data.error))||`Server HTTP ${res.status}`);return data;
@@ -171,7 +171,7 @@ export async function publishSchedule(db){
 const hint404=err=>{
  const m=String(err?.message||err||'');
  if(/schema cache|does not exist|Could not find the table|PGRST205|404/i.test(m))
-  return Error('League table missing — run supabase/migrations/001_complete.sql (then 002–006) in the SQL Editor');
+  return Error('League table missing — the database setup has not been completed yet');
  return err instanceof Error?err:Error(m);
 };
 export async function pullLeague(){

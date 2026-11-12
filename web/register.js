@@ -2,7 +2,7 @@
    Route: #/v/register
    No authentication needed. Submits to Supabase via phccl_submit_registration RPC.
    Also handles #/v/register/status?id=<uuid> for confirming submission.        */
-import {esc, icon} from './util.js';
+import {esc, icon, friendlyErr} from './util.js';
 import {cloudReady} from './cloud.js';
 import {submitRegistration} from './cloud.js';
 
@@ -23,7 +23,7 @@ export function registerPage(arg) {
       <p class="muted">Fill in the form below. The league admin will review your application and get in touch.</p>
     </div>
 
-    ${offline ? `<div class="banner warn" style="margin:0 0 16px">${icon('info')}<div><b>League not connected</b><small>Registrations can only be submitted when the scorer app is online and Supabase is configured.</small></div></div>` : ''}
+    ${offline ? `<div class="banner warn" style="margin:0 0 16px">${icon('info')}<div><b>League not connected</b><small>Registrations can only be submitted when the scorer app is online and cloud sync is set up.</small></div></div>` : ''}
 
     <div class="reg-grid">
       <!-- ── Registration form ── -->
@@ -134,7 +134,7 @@ export function mountRegister() {
       });
       location.hash = '#/v/register/done';
     } catch (ex) {
-      err.textContent = ex.message || 'Submission failed. Please try again.';
+      err.textContent = friendlyErr(ex.message) || 'Submission failed. Please try again.';
       err.hidden = false;
       btn.disabled = false;
       btn.innerHTML = `${icon('check')} Submit registration`;

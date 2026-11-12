@@ -45,7 +45,11 @@ export function compressImage(file,{size=192,quality=0.72,maxBytes=90000}={}){
 }
 export const oversStr=(b,bp=6)=>`${Math.floor(b/bp)}.${b%bp}`;
 export const fx=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'—';
-export const dateStr=iso=>{try{return new Date(iso).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})}catch{return ''}};
+const _loc=()=>{try{return localStorage.getItem('phccl-lang')==='hi'?'hi-IN':'en-IN'}catch{return'en-IN'}};
+/* A plain 'YYYY-MM-DD' must be read as a local date: new Date('2026-11-04') is UTC midnight and shows the previous day west of UTC. */
+const _parse=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v||''));return m?new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)):new Date(v)};
+export const dateStr=iso=>{try{const d=_parse(iso);return isNaN(d)?'':d.toLocaleDateString(_loc(),{day:'numeric',month:'short',year:'numeric'})}catch{return ''}};
+export const dayStr=iso=>{try{const d=_parse(iso);return isNaN(d)?'':d.toLocaleDateString(_loc(),{day:'numeric',month:'short'})}catch{return ''}};
 /* Lucide icon paths (ISC licence, https://lucide.dev) */
 const ICONS={
  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
@@ -129,3 +133,15 @@ export function nameplate(playerName, nick='', sizeCls='', ariaFull=''){
  const nickHtml=k?`<span class="np-nick" aria-hidden="true">${esc(k)}</span>`:'';
  return `<span class="np ${sizeCls}" role="text" aria-label="${esc(label)}"><span class="np-in"><span class="np-name">${esc(n)}</span>${nickHtml}</span></span>`;
 }
+
+/* Turns any raw error (server text, fetch failures, provider/database codes, URLs) into something safe and readable for the person using the app.
+   The app never names where its data lives, and never shows internal codes or addresses. */
+export const friendlyErr=raw=>{
+ let m=String(raw?.message??raw??'').trim();
+ if(!m)return '';
+ if(/failed to fetch|networkerror when attempting|load failed|network request failed/i.test(m))return 'No internet connection — check your network and try again';
+ if(/jwt expired|invalid jwt|token (is )?expired/i.test(m))return 'Your session expired — please sign in again';
+ if(/row-level security|permission denied|\b42501\b/i.test(m))return 'You do not have permission to do that';
+ if(/PGRST\d+|schema cache|could not find the (function|table)|relation \S+ does not exist/i.test(m))return 'A database update is needed — ask the administrator to apply the latest update first';
+ return m.replace(/https?:\/\/\S+/gi,'').replace(/\b[a-z0-9-]+\.supabase\.(co|in|net)\b/gi,'').replace(/supabase\s*/gi,'').replace(/\bPGRST\d+\b/g,'').replace(/\b(request|call)\s+to\s+(failed|error)/i,'$1 $2').replace(/\s{2,}/g,' ').replace(/\s+([.,])/g,'$1').trim();
+};

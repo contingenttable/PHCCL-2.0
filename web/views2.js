@@ -1,5 +1,5 @@
 /* Page renderers, part 2: teams, profiles, tournaments, statistics, live centre, settings. */
-import {esc,icon,oversStr,fx,dateStr,nameplate} from './util.js';
+import {esc,icon,oversStr,fx,dateStr,dayStr,nameplate,friendlyErr} from './util.js';
 import {S,name,teamById,matchById} from './state.js';
 import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,outcome,resultText,careerFor} from './insights.js';
 import {spark,ring,donut} from './charts.js';
@@ -29,7 +29,7 @@ export function teams(){
  const hero=myT&&pf?`<a class="myteam-hero card" href="#/team/${esc(myT.id)}">${av(myT.id,'xl')}<div class="mth-t"><span class="eyebrow">Your team</span><b>${esc(myT.name)}</b><small>${me?`Playing as <strong>${esc(me.name)}</strong> · `:''}${myT.roster.length} in the squad</small></div><span class="btn sm primary">${icon('users')}View squad</span></a>`:'';
  if(S.dirState==='loading'&&!db.teams.length)return head('Teams & players',{eyebrow:'Squads'})+skelSquad(6);
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
-  +hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to run migration 015_league_directory.sql.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
+  +hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to apply the latest database update.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
   +playerDirectory();
 }
 
@@ -214,8 +214,8 @@ export function tournaments(){
       <span>${side(f,'away')}</span>
      </div>
      <div class="fx-m">
-      ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(f.status)}</span>
-      <small>${esc(f.startsAt||'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>
+      ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(({scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'})[f.status]||f.status)}</span>
+      <small><span>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>
      </div>
      <div class="fx-a">
       ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:''}
@@ -267,15 +267,15 @@ export function settings({embedded=false}={}){
    ${icon('info')}
    <div>
     <b>Data is only on this device right now</b>
-    <small>Other devices and viewers cannot see anything until you connect Supabase below.
+    <small>Other devices and viewers cannot see anything until you connect cloud sync below.
      If you clear your browser data you will lose everything — export a backup first.</small>
     <details class="setup-guide"><summary>Show the 5-step cloud setup</summary>
     <ol class="setup-steps">
-     <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
-     <li>Run <code>001_complete.sql</code> → <code>013_presence.sql</code> in order, then press <b>Health check</b> (Super Admin)</li>
-     <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
+     <li>Open your cloud database dashboard → your project → database editor</li>
+     <li>Run the numbered database setup scripts that came with the app, in order, then press <b>Health check</b> (Super Admin)</li>
+     <li>Go to Settings → API → copy the <b>Project URL</b> and the <b>public key</b></li>
      <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
-     <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
+     <li>Sign in as scorer — your league data will instantly sync to the cloud</li>
     </ol>
     </details>
    </div>
@@ -283,18 +283,18 @@ export function settings({embedded=false}={}){
  }else if(!loggedIn()){
   cloudBanner=`<div class="banner">
    ${icon('lock')}
-   <div><b>Supabase connected — sign in to sync</b>
-    <small>Your Supabase URL and key are saved. Sign in as a scorer to push this league to the cloud and restore it on any device.</small></div>
+   <div><b>Cloud connected — sign in to sync</b>
+    <small>Your cloud connection details are saved. Sign in as a scorer to push this league to the cloud and restore it on any device.</small></div>
   </div>`;
  }else{
   const st=S.league?.state||'off';
   cloudBanner=st==='ok'
-   ?`<div class="banner ok">${icon('check')}<div><b>League synced to Supabase ✓</b><small>Teams, players and matches are saved privately in your Supabase account. Any device that signs in will get this data.</small></div></div>`
+   ?`<div class="banner ok">${icon('check')}<div><b>League synced to the cloud ✓</b><small>Teams, players and matches are saved privately in your cloud account. Any device that signs in will get this data.</small></div></div>`
    :st==='syncing'
-   ?`<div class="banner">${icon('radio')}<div><b>Syncing to Supabase…</b><small>Your league is being saved to the cloud right now.</small></div></div>`
+   ?`<div class="banner">${icon('radio')}<div><b>Syncing to the cloud…</b><small>Your league is being saved to the cloud right now.</small></div></div>`
    :st==='error'
-   ?`<div class="banner warn">${icon('info')}<div><b>Cloud sync failed</b><small>${esc(S.league?.err||'Unknown error')}. Data is still safe on this device. Check your Supabase connection below.</small></div></div>`
-   :`<div class="banner">${icon('globe')}<div><b>Supabase ready</b><small>Sign in as a scorer to sync your league.</small></div></div>`;
+   ?`<div class="banner warn">${icon('info')}<div><b>Cloud sync failed</b><small>${esc(friendlyErr(S.league?.err)||'Unknown error')}. Data is still safe on this device. Check your cloud connection below.</small></div></div>`
+   :`<div class="banner">${icon('globe')}<div><b>Cloud ready</b><small>Sign in as a scorer to sync your league.</small></div></div>`;
  }
 
  const canPeople=cloudReady()&&loggedIn()&&isAdmin(),canSystem=!cloudReady()||(loggedIn()&&isSuperAdmin()),sa=isSuperAdmin();
@@ -306,8 +306,8 @@ export function settings({embedded=false}={}){
  /* ── General ── */
  const general=setCard({ic:'sun',title:'Appearance',desc:'Dark is easier on the eyes at night matches; light is crisp in bright sun.',body:`<div class="theme-grid">${themeTile('auto','Auto',theme)}${themeTile('dark','Dark',theme)}${themeTile('light','Light',theme)}</div>`})
  +setCard({ic:'download',title:'Your data',desc:cloudReady()&&loggedIn()
-   ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
-   :'Data lives only on this device. Connect Supabase to sync across devices.',
+   ?'Teams, players and matches are saved on this device <b>and</b> in your private cloud account. They restore automatically on any device you sign into.'
+   :'Data lives only on this device. Connect to the cloud to sync across devices.',
   body:`<div class="act-grid">${actionTile({act:'export',ic:'download',label:'Export backup',desc:'Download everything as a file',primary:true})}${canWipeData()?fileTile({id:'restore',ic:'upload',label:'Restore',desc:'Load a backup file'}):''}</div>
   ${canWipeData()?`<details class="danger-zone"><summary>${icon('info')}<span>Advanced &amp; danger zone</span>${icon('chevdown','dz-chev')}</summary><div class="act-grid">${actionTile({act:'demo',ic:'star',label:'Load demo league',desc:'Replaces data with sample teams'})}${actionTile({act:'wipe',ic:'trash',label:'Erase all data',desc:'Cannot be undone — export first',danger:true})}${actionTile({act:'deleteunassigned',ic:'users',label:'Delete unassigned players',desc:'Players not in any squad',danger:true})}</div></details>`:''}`})
  +((isAdmin()||!cloudReady())&&releaseHistory(S.db,'',1).length?setCard({ic:'swap',title:'Release log',cls:'rl-card wide',desc:'Every player released from a team, newest first. Restore puts the player back into the same team.',body:releaseLogHtml('',{limit:12,showTeam:true})}):'')
@@ -326,18 +326,18 @@ export function settings({embedded=false}={}){
 
  /* ── System ── */
  const rules=cloudReady()&&loggedIn()&&sa?setCard({ic:'shield',title:'Match rules &amp; health',badge:roleBadge,tone:'gold',desc:'Set who may score matches, check the system and read the audit log. The database enforces these rules.',
-  body:(S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need <code>010_match_assignments.sql</code>.</p>')
+  body:(S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need the latest database update.</p>')
   +`<div class="act-grid">${actionTile({act:'matchrules',ic:'sliders',label:'Match rules',desc:'Assignment, locking, device lock',primary:true})}${actionTile({act:'healthcheck',ic:'check',label:'Health check',desc:'Is the database set up right?'})}${actionTile({act:'auditlog',ic:'info',label:'Audit log',desc:'Who changed what'})}</div>`}):'';
- const supa=setCard({ic:'globe',title:'Supabase connection',desc:'This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.',
+ const supa=setCard({ic:'globe',title:'Cloud connection',desc:'This is what makes data appear on other devices. The same connection details must also be set in the hosting settings of the app so viewers can read live scores without signing in.',
   body:`<div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
   ${cloudReady()&&loggedIn()&&!sa?`<p class="mini">The connection is managed by the Super Admin. Only they can change the project URL or key on a connected app.</p>`:`<form class="form" data-form="cloud">
    <label for="sburl">Project URL</label>
-   <input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off">
-   <label for="sbkey">Publishable / anon key <small>(NOT the service_role key)</small></label>
-   <div class="pw-wrap"><input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off" spellcheck="false"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show key" aria-pressed="false">${icon('eye')}</button></div>
+   <input id="sburl" name="url" placeholder="Paste your project web address" value="${esc(cfg.url||'')}" autocomplete="off">
+   <label for="sbkey">Public key <small>(never use the secret key)</small></label>
+   <div class="pw-wrap"><input id="sbkey" name="key" type="password" placeholder="Paste your public key" value="${esc(cfg.key||'')}" autocomplete="off" spellcheck="false"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show key" aria-pressed="false">${icon('eye')}</button></div>
    <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
   </form>`}
-  <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br><code>001_complete.sql</code> → … → <code>013_presence.sql</code> → <code>014_password_nudge.sql</code> (the file list is in <code>README.md</code>)</p>`});
+  <p class="mini mt">Database setup: run the numbered setup scripts that came with the app, in order. The full list is in the setup guide.</p>`});
  const systemHtml=rules+supa;
 
  const panel=(k,html)=>`<div class="set-panel" data-panel="${k}"${k===cur?'':' hidden'}>${html}</div>`;
@@ -359,7 +359,7 @@ export function me(){
  const both=hasRole('team_admin')&&(hasRole('player')||!!p);
  const portal=S.playerPortal,ps=portal?.stats;
  const playerDashboard=p?`<section class="card pad"><h3>My player stats</h3><p class="muted">Your performances from matches that were published with Go live.</p>
-  ${portal?.loading?'<p class="muted">Loading your published matches…</p>':portal?.error?`<p class="muted">Could not load match history: ${esc(portal.error)}</p>`:ps?.matches?`<div class="stat-strip">${tile('Matches',ps.matches)}${tile('Runs',ps.runs)}${tile('Batting average',ps.outs?fx(ps.runs/ps.outs,1):'—')}${tile('Strike rate',ps.ballsFaced?fx(100*ps.runs/ps.ballsFaced,1):'—')}${tile('Wickets',ps.wickets)}${tile('Bowling economy',ps.bowlingBalls?fx(6*ps.bowlingRuns/ps.bowlingBalls,2):'—')}</div>
+  ${portal?.loading?'<p class="muted">Loading your published matches…</p>':portal?.error?`<p class="muted">Could not load match history: ${esc(friendlyErr(portal.error))}</p>`:ps?.matches?`<div class="stat-strip">${tile('Matches',ps.matches)}${tile('Runs',ps.runs)}${tile('Batting average',ps.outs?fx(ps.runs/ps.outs,1):'—')}${tile('Strike rate',ps.ballsFaced?fx(100*ps.runs/ps.ballsFaced,1):'—')}${tile('Wickets',ps.wickets)}${tile('Bowling economy',ps.bowlingBalls?fx(6*ps.bowlingRuns/ps.bowlingBalls,2):'—')}</div>
    <div class="sect"><h3>Recent performances</h3></div><div class="picklist">${portal.history.slice(0,8).map(m=>`<div class="pick"><span><b>vs ${esc(m.opponent||'—')}</b><small>${esc(dateStr(m.updatedAt))}${m.teamScore?` · ${esc(m.teamScore)}`:''}${m.result?` · ${esc(m.result)}`:''}</small></span><em>${m.bat.balls||m.bat.runs?`Bat ${m.bat.runs}${m.bat.outs?'':'*'} (${m.bat.balls})`:''}${m.bat.balls||m.bat.runs?' · ':''}${m.bowl.balls||m.bowl.wickets?`Bowl ${m.bowl.wickets}/${m.bowl.runs}`:''}</em></div>`).join('')}</div>`:'<p class="muted">No published matches found yet. Your scorer or Team Admin must publish a match with Go live before it appears here.</p>'}
   <p class="mini mt">Only intentionally published scorecards are available here. Offline or unpublished matches remain private to the scorer.</p></section>`:'';
  const playerCard=p

@@ -1,3 +1,4 @@
+import {friendlyErr} from './util.js';
 /* assign.js — "one assigned scorer per match" (pure functions: no network, no DOM, so they can be tested).
 
    The creator registers a match with the server and names ONE scorer (migration 010).  The server then lets only that
@@ -13,7 +14,7 @@ const clip=(s,n)=>String(s??'').trim().replace(/\s+/g,' ').slice(0,n);
 /* Which server message is this?  The page reacts differently to each. */
 export function classify(err){
  const m=String(err?.message||err||'');
- if(/Could not find the function|schema cache|PGRST202/i.test(m))return {kind:'missing-migration',text:'Run supabase/migrations/010_match_assignments.sql in the Supabase SQL Editor first'};
+ if(/Could not find the function|schema cache|PGRST202/i.test(m))return {kind:'missing-migration',text:'A database update is needed — ask the administrator to apply the latest update first'};
  if(/Another device is scoring/i.test(m))return {kind:'other-device',text:m};
  if(/no assigned scorer/i.test(m))return {kind:'unassigned',text:'This match has no assigned scorer yet — the match creator or an Admin must assign one'};
  if(/not the assigned scorer/i.test(m))return {kind:'not-assigned',text:'This match is assigned to a different scorer. You can watch it, but only the assigned scorer can score it'};
@@ -21,7 +22,7 @@ export function classify(err){
  if(/cancelled/i.test(m))return {kind:'cancelled',text:'This match was cancelled by an Admin'};
  if(/not a scorer|Scorer role required/i.test(m))return {kind:'no-role',text:'Your account is not a Scorer — ask an Admin to grant the role'};
  if(/already registered/i.test(m))return {kind:'already',text:'This match already has an assigned scorer'};
- return {kind:'other',text:m||'Something went wrong'};
+ return {kind:'other',text:friendlyErr(m)||'Something went wrong'};
 }
 /* Kinds after which this device must stop broadcasting the match. */
 export const stopsBroadcast=kind=>['other-device','not-assigned','final','cancelled','no-role','unassigned'].includes(kind);

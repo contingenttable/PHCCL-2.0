@@ -31,10 +31,11 @@ test('viewer uses the single brand accent; reduced motion respected',()=>{
   assert.match(css,/data-theme=light/);
 });
 
-test('settings setup guide is a disclosure and lists migrations through 013',()=>{
+test('settings setup guide is a disclosure and shows no file names or code to the user',()=>{
   const js=read('views2.js');
   assert.match(js,/<details class="setup-guide">/);
-  assert.match(js,/013_presence\.sql/);
+  assert.doesNotMatch(js,/<code>/);
+  assert.doesNotMatch(js,/\d{3}_[a-z_]+\.sql/);
 });
 
 test('Luxe Ultimate: stylesheet is last, skeletons + busy buttons are wired',()=>{

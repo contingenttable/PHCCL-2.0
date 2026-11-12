@@ -101,3 +101,16 @@ html[lang=hi] div.seg:not(.fit) button{font-size:13.5px}
 .sq-grid .sq-item{display:flex}
 .sq-grid .sq-item>.pcd{flex:1 1 auto;width:100%}
 .sq-grid .sq-item>.pcd .pcd-s{margin-top:auto}
+
+/* Tournament card actions: three buttons did not fit at phone width and ran off the right edge */
+.tour-actions{flex-wrap:wrap;justify-content:flex-start;min-width:0;max-width:100%}
+@media(max-width:700px){.tour-actions{width:100%}}
+
+/* Touch targets: player-name links and "see more" links are 17–25px tall. Grow the tappable area (invisible) to ~40px without moving anything */
+a.pl,a.more{position:relative}
+a.pl::after,a.more::after{content:"";position:absolute;inset:-9px -6px}
+
+/* Fixture rows: 2-letter team badges sat edge-to-edge in their 30px circle */
+.fxrow .av.sm{font-size:10px;letter-spacing:0}
+/* .fx-t span (flex row) also matched the avatar span inside it and un-centred the initials */
+.fx-t .av{display:inline-grid;place-items:center;gap:0}
