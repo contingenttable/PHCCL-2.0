@@ -104,7 +104,7 @@ export function gateView(){
   /* ── PIN fallback (no Supabase) ── */
   if(!cloud&&!pinSet()){
     const f=(id,l)=>`<label for="${id}">${esc(l)}</label><input id="${id}" name="${id}" type="password" inputmode="numeric" maxlength="8" required autocomplete="new-password">`;
-    return _gateShell({tag:'PIN',title:'Create your PIN',sub:'First time on this device: choose a 4 to 8 digit PIN. It unlocks the scorer studio here.',body:`<form class="form gate-form" data-form="setpin" autocomplete="off">${f('pin1','New PIN')}${f('pin2','Repeat PIN')}<button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Create PIN</button></form>`,note:'Nobody gets a default PIN. Connect Supabase in Settings for cloud sign-in with roles.'});
+    return _gateShell({tag:'PIN',title:'Create your PIN',sub:'First time on this device: choose a 4 to 8 digit PIN. It unlocks the scorer studio here.',body:`<form class="form gate-form" data-form="setpin" autocomplete="off">${f('pin1','New PIN')}${f('pin2','Repeat PIN')}<button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Create PIN</button></form>`,note:'Nobody gets a default PIN. Set up cloud sync in Settings for cloud sign-in with roles.'});
   }
   if(!cloud){
     const n=pinLen(),keys=[1,2,3,4,5,6,7,8,9].map(k=>`<button type="button" class="pk" data-act="pinkey" data-v="${k}" aria-label="${k}">${k}</button>`).join('');
@@ -118,7 +118,7 @@ export function gateView(){
       title:'Enter your PIN',
       sub:'This PIN unlocks the scorer studio on this device.',
       body:pinBody,
-      note:'Connect Supabase in Settings to unlock cloud sign-in for all roles.',
+      note:'Set up cloud sync in Settings to unlock cloud sign-in for all roles.',
     });
   }
 

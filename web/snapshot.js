@@ -28,7 +28,7 @@ export function buildSnapshot(m,db,project){
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',venue:m.venue||'',
   toss:m.toss?{winner:nm(m.toss.winner),elected:m.toss.elected==='bowl'?'bowl':'bat'}:undefined,
-  squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
+  squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
 }
 
 /* Public rows come from an open database: coerce every field to a safe type/length before it is rendered. */
@@ -39,6 +39,7 @@ export function normalizeRow(row){
   teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),
   venue:str(x.venue),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   toss:x.toss?{winner:str(x.toss.winner),elected:x.toss.elected==='bowl'?'bowl':'bat'}:null,
+  xi:cleanXi(x.xi),
   squads:{a:(Array.isArray(x.squads?.a)?x.squads.a:[]).slice(0,25).map(n=>str(n,60)),b:(Array.isArray(x.squads?.b)?x.squads.b:[]).slice(0,25).map(n=>str(n,60))},
   innings:ints(x.innings,i=>({batting:str(i?.batting),bowling:str(i?.bowling),runs:num(i?.runs),wickets:num(i?.wickets),overs:str(i?.overs,8)||'0.0',
    balls:num(i?.balls),nb:num(i?.nb),runRate:num(i?.runRate),target:i?.target?num(i.target):null,ovs:i?.ovs?num(i.ovs):undefined,live:!!i?.live,
@@ -98,3 +99,7 @@ export function aggregate(snaps){
 
 /* Monotonic delivery counter for viewers. recent[] is capped at 8, so its length stops changing after the 8th ball. */
 export const dcOf=i=>(i.balls||0)+(i.extras?.wide||0)+(i.extras?.noBall||0);
+
+/* Declared Playing XI (names only) so viewers can see who is in the team. */
+const xiSide=(db,m,tid)=>{const d=m.xi?.[tid];if(!d?.ids?.length)return null;const n=id=>db.players.find(p=>p.id===id)?.name||'';return{names:d.ids.map(n).filter(Boolean),captain:n(d.captain),keeper:n(d.keeper)}};
+const cleanXi=x=>{const side=v=>v&&Array.isArray(v.names)&&v.names.length?{names:v.names.slice(0,15).map(n=>String(n).slice(0,60)),captain:String(v.captain||'').slice(0,60),keeper:String(v.keeper||'').slice(0,60)}:null;const a=side(x?.a),b=side(x?.b);return a||b?{a,b}:undefined};

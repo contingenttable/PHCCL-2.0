@@ -1,3 +1,5 @@
+> **Status note:** the modules described here (super over, wagon wheel / shot map, Hindi commentary, awards, sponsors, QR helpers in `match-extras.js`) exist as tested libraries only. They are **not connected to the screens yet**, so they do not appear in the app. The app's own QR, result card and share features are separate and are live.
+
 # Implementation Summary - Category A Features
 
 ## 🎉 Status: COMPLETE

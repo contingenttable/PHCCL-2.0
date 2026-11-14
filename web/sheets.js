@@ -1,5 +1,5 @@
 /* Bottom sheets / dialogs: player picker, wicket, extras, forms, confirm, search. All promise-based. */
-import {esc,icon,avatar,compressImage,fx} from './util.js';
+import {esc,icon,avatar,compressImage,fx,friendlyErr} from './util.js';
 import {S,name} from './state.js';
 import {av} from './ui.js';
 import {wideEvent,noBallEvent,overthrowEvent} from './qm-config.js';
@@ -44,7 +44,7 @@ export function formSheet(title,fields,{submit='Save',danger=false,note=''}={}){
    else if(x.type==='file'){const inp=s.body.querySelector(`[name="${x.name}"]`),clr=s.body.querySelector(`[name="${x.name}_clear"]`);
     if(clr?.checked)out[x.name]='';else if(inp.files?.[0])out[x.name]=await compressImage(inp.files[0]);}
    else out[x.name]=s.body.querySelector(`[name="${x.name}"]`).value.trim()}s.close(out)}
-  catch(ex){err.textContent=ex.message||'Could not save';err.hidden=false;go.disabled=false}};
+  catch(ex){err.textContent=friendlyErr(ex.message)||'Could not save';err.hidden=false;go.disabled=false}};
  return s.done;
 }
 

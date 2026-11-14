@@ -32,7 +32,7 @@ https://kw-2-0.vercel.app/#/v/register
 
 ## Technology
 
-Offline-first Progressive Web App (PWA). Works without internet. Syncs to Supabase when connected. Built for mobile and desktop.
+Offline-first Progressive Web App (PWA). Works without internet. Syncs to the cloud when connected. Built for mobile and desktop.
 
 ## Contact / Access
 

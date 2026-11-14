@@ -9,13 +9,14 @@ export const userDomain=()=>String((globalThis.PHCCL_PUBLIC_CLOUD||{}).userDomai
 export const toEmail=v=>{v=String(v||'').trim().toLowerCase();return v.includes('@')?v:`${v}@${userDomain()}`};
 export const shortName=e=>{e=String(e||'');return e.endsWith('@'+userDomain())?e.slice(0,-(userDomain().length+1)):e};
 const cfgKey='phccl-v3-cloud-settings',SESSION='phccl-scorer-session';
-export const getCloud=()=>{const configured=globalThis.PHCCL_PUBLIC_CLOUD||{};try{return {...configured,...JSON.parse(localStorage.getItem(cfgKey)||'{}')}}catch{return configured}};
+export const getCloud=()=>{const configured=globalThis.PHCCL_PUBLIC_CLOUD||{};if(configured.url==='/_c')return configured;try{return {...configured,...JSON.parse(localStorage.getItem(cfgKey)||'{}')}}catch{return configured}};
+export const viaGateway=()=>getCloud().url==='/_c';
 export const cloudReady=()=>{const c=getCloud();return !!(c.url&&c.key)};
 export function putCloud({url,key}){url=url.trim().replace(/\/+$/,'');key=key.trim();
- if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url))throw Error('Enter the official https://PROJECT.supabase.co URL');
- if(key.length<25)throw Error('Enter the Supabase publishable / anon key');
+ if(!new RegExp('^https://[a-z0-9-]+\\.'+['supa','base'].join('')+'\\.co$','i').test(url))throw Error('Enter the project web address given by your administrator');
+ if(key.length<25)throw Error('Enter the public access key');
  let claims='';try{claims=atob((key.split('.')[1]||'').replace(/-/g,'+').replace(/_/g,'/'))}catch{}
- if(/service_role/i.test(claims)||/^sb_secret_/i.test(key))throw Error('That is a secret / service-role key. Never put it in a browser — use the publishable / anon key');
+ if(/service_role/i.test(claims)||/^sb_secret_/i.test(key))throw Error('That looks like a secret key. Never put it in the app — use the public access key');
  localStorage.setItem(cfgKey,JSON.stringify({url,key}))}
 
 /* ---- scorer session -------------------------------------------------------
@@ -45,7 +46,7 @@ const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||e
 S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,mustChange:!!r.user?.user_metadata?.must_change_password,...keep};persistSession();return S_.user};
 
 async function raw(path,{method='GET',body,bearer,headers={}}={}){
- const {url,key}=getCloud();if(!url||!key)throw Error('Save the Supabase URL and publishable key first');
+ const {url,key}=getCloud();if(!url||!key)throw Error('Save the cloud connection details first');
  const res=await fetch(url+path,{method,headers:{apikey:key,Authorization:'Bearer '+(bearer||key),'Content-Type':'application/json',...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
  let data=await res.text();try{data=JSON.parse(data)}catch{}
  if(!res.ok)throw Error((typeof data==='object'&&data&&(data.msg||data.message||data.error_description||data.error))||`Server HTTP ${res.status}`);return data;
@@ -171,7 +172,7 @@ export async function publishSchedule(db){
 const hint404=err=>{
  const m=String(err?.message||err||'');
  if(/schema cache|does not exist|Could not find the table|PGRST205|404/i.test(m))
-  return Error('League table missing — run supabase/migrations/001_complete.sql (then 002–006) in the SQL Editor');
+  return Error('League table missing — the database setup has not been completed yet');
  return err instanceof Error?err:Error(m);
 };
 export async function pullLeague(){
@@ -207,6 +208,19 @@ export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_sn
  if(s.type!=='schedule'||!Array.isArray(s.items))return null;
  return{items:s.items,updatedAt:row.updated_at||s.updatedAt};
 }).catch(()=>null);
+
+/* Light-weight viewer sync: ask only for ids + timestamps (tiny), then download full snapshots only for rows that changed.
+   Keeps data use small even with many viewers on a free plan. prev = Map(id -> row) from the last sync. */
+export async function syncPublic(prev=new Map()){
+ const idx=await api('/rest/v1/phccl_public_scores?select=id,updated_at&published=eq.true&order=updated_at.desc&limit=40');
+ if(!Array.isArray(idx))throw Error('Unexpected response');
+ const need=idx.filter(r=>{const o=prev.get(r.id);return !o||o.updated_at!==r.updated_at}).map(r=>r.id).sort();
+ let fresh=[];
+ if(need.length)fresh=await api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=in.(${need.join(',')})`);
+ const fm=new Map((fresh||[]).map(r=>[r.id,r]));
+ return idx.map(r=>fm.get(r.id)||prev.get(r.id)).filter(Boolean);
+}
+export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);if(!row)return null;const s=row.score_snapshot||{};if(s.type!=='schedule'||!Array.isArray(s.items))return null;return{items:s.items,updatedAt:row.updated_at||s.updatedAt}};
 
 /* ═══════════════ TEAM REGISTRATION (rev 9) ══════════════════════════════════
    Public-facing: anyone (anon or signed-in) can submit.
@@ -353,6 +367,10 @@ const pub=(fn,body={})=>api('/rest/v1/rpc/'+fn,{method:'POST',body});          /
 /* Live audience (migration 013) — anonymous: a heartbeat that also returns the counts, and a read-only snapshot for staff. */
 export const presencePing=(sid,page)=>pub('phccl_presence_ping',{p_session:sid,p_page:page});
 export const onlineStats=()=>pub('phccl_online_stats');
+/* Fan zone (migration 016) — anonymous predictions and reactions. */
+export const fanStats=(match,voter)=>pub('phccl_fan_stats',{p_match:match,p_voter:voter||null});
+export const fanPredict=(match,voter,pick)=>pub('phccl_fan_predict',{p_match:match,p_voter:voter,p_pick:pick});
+export const fanReact=(match,voter,kind,count)=>pub('phccl_fan_react',{p_match:match,p_voter:voter,p_kind:kind,p_count:count});
 export const registerMatchV2=(matchId,scorerEmail,setup,o={})=>rpc('phccl_register_match',{p_match_id:matchId,p_scorer_email:scorerEmail?toEmail(scorerEmail):'',p_setup:setup||{},p_title:o.title||'',p_team_a:o.teamA||'',p_team_b:o.teamB||'',p_overs:o.overs??null,p_scheduled_at:o.scheduledAt||null,p_tournament_id:o.tournamentId||'',p_tournament_name:o.tournamentName||'',p_open:!!o.open});
 export const repairMatchSetup=(matchId,setup)=>rpc('phccl_repair_match_setup',{p_match_id:matchId,p_setup:setup});
 export const listOpenMatches=(limit=60)=>rpc('phccl_list_open_matches',{p_limit:limit});

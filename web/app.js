@@ -1,24 +1,30 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
+import * as FAN from './fan.js';
+import {initInstall} from './install.js';
+import {autoSnapshot,listSnaps,getSnap} from './backup.js';
 import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR,carryPenalties,retire,timedOut,awardPenalty,substitute,cantPlay,reviseTarget,clearRevisedTarget,inningsState,oversFor,ballsFor,undoBall,redoBall,canRedo} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
-import {$,esc,icon,oversStr} from './util.js';
-import {resultText,commentary,playerOfMatch} from './insights.js';
+import {$,esc,icon,oversStr,friendlyErr} from './util.js';
+import {fixHeadings} from './a11y.js';
+import {outcome,resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
 import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
-import {demoDb} from './demo.js';
-import {openUltimateCard} from './ultimate-card.js';
-import {shareResultCard} from './resultcard.js';
-import {scorecardCsv,ballByBallCsv,standingsCsv,playersCsv,scorecardHtml,downloadText,openPrint} from './exporter.js';
-import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+/* rarely used pieces load on demand to keep the first load small */
+const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
+const demoDb=lazy(()=>import('./demo.js'),'demoDb'),openUltimateCard=lazy(()=>import('./ultimate-card.js'),'openUltimateCard'),shareResultCard=lazy(()=>import('./resultcard.js'),'shareResultCard');
+const EX=()=>import('./exporter.js');
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
-import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
+import {xiSheet} from './xi-ui.js';
+import {setXi,clearXi,xiOf,xiLocked,sizeFor,copyXiToMatch,squadFor} from './xi.js';
+import {canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
 import {releaseDesk,doRestore} from './release-ui.js';
 import {presenceRoute} from './presence-ui.js';
 import './luxe.js';
@@ -30,7 +36,7 @@ import {playerPortal as buildPlayerPortal} from './player-portal.js';
 import {registerMatch,reassignMatch,cancelMatch,reopenMatch,myAssignedMatches,listMatchAssignments,claimScoring,releaseScoring,getSettings,setSetting,systemHealth,listAdminLog,toEmail,shortName} from './cloud.js';
 import {classify,stopsBroadcast,mayAssignOthers,buildSetup,matchTitle,applyAssignment,scoringBlock} from './assign.js';
 import * as C2 from './cloud.js';
-import {openWizard} from './qm-wizard.js';
+const openWizard=lazy(()=>import('./qm-wizard.js'),'openWizard');
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
 import {normalizeRules,toEngineRules,wideEvent,noBallEvent,mayRetire} from './qm-config.js';
@@ -44,9 +50,9 @@ import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revoke
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
 import {initialsOf} from './account.js';
 const ROLE_OPTS=[['player','Player — read-only'],['scorer','Scorer — can score'],['team_admin','Team Admin — manages a team'],['admin','Admin — manages the league'],['super_admin','Super Admin — full control']];
-const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/005_superadmin_users.sql in the Supabase SQL Editor first'):err;
-const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/008_owner_player_roles.sql in the Supabase SQL Editor first'):err;
-const need009=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('Run supabase/migrations/009_player_portal_link_safety.sql in the Supabase SQL Editor first'):err;
+const need005=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('A database update is needed — ask the administrator to apply the latest update first'):err;
+const need008=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('A database update is needed — ask the administrator to apply the latest update first'):err;
+const need009=err=>/Could not find the function|schema cache|PGRST202|404/i.test(err?.message||'')?Error('A database update is needed — ask the administrator to apply the latest update first'):err;
 const UM={sheet:null};
 import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinSet,pinIsDefault,changePin,portalFromHash} from './gate.js';
 
@@ -57,15 +63,15 @@ export function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'au
 mq.addEventListener?.('change',applyTheme);
 
 /* ---------- notices ---------- */
-let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.textContent=msg;t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
+let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.textContent=friendlyErr(msg);t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
 
 /* ---------- routing / rendering ----------
    Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
                                  #/login  scorer gate
                                  #/home, #/score, …  scorer studio (requires sign-in) */
-const PAGES={me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
+const PAGES={me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),lineup:()=>W.lineup(),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
 const NAVKEY={match:'matches',team:'teams',player:'teams'};
-const TITLE={me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
+const TITLE={me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',lineup:'Playing XI',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
 
 /* Role-based page access — returns true if the current user can see this page */
 function canAccessPage(page){
@@ -77,6 +83,7 @@ function canAccessPage(page){
  if(page==='settings') return rs.some(r=>['admin','super_admin'].includes(r));
  if(page==='score') return rs.some(r=>['admin','super_admin','scorer','team_admin'].includes(r));
  if(page==='tournaments') return rs.some(r=>['admin','super_admin'].includes(r));
+ if(page==='lineup') return rs.some(r=>['admin','super_admin','team_admin'].includes(r));
  return true; // home, matches, teams, stats, me …
 }
 
@@ -88,11 +95,13 @@ function navItems(){
   {page:'score',label:'Score',ic:'pulse'},
   {page:'matches',label:'Matches',ic:'calendar'},
   {page:'teams',label:'Teams',ic:'users'},
+  {page:'lineup',label:'Playing XI',ic:'users'},
   {page:'tournaments',label:'Tournaments',ic:'award'},
   {page:'stats',label:'Stats',ic:'chart'},
   {page:'settings',label:'Settings',ic:'settings'},
  ];
- return all.filter(n=>canAccessPage(n.page));
+ const top=(myRoles()||[]).some(r=>['admin','super_admin'].includes(r));
+ return all.filter(n=>canAccessPage(n.page)&&!(n.page==='lineup'&&top));
 }
 
 let lastKey='',lastRoute=null,lastMode='';
@@ -154,10 +163,18 @@ function swapTab(el){
  barsOld.forEach((b,i)=>{const nb=barsNew[i],ob=[...b.children],nn=[...nb.children];
   if(ob.length!==nn.length){b.innerHTML=nb.innerHTML;return}
   ob.forEach((x,k)=>{x.className=nn[k].className;x.setAttribute('aria-selected',nn[k].getAttribute('aria-selected'))})});
- const on=el.closest('.seg,.vseg')?.querySelector('[aria-selected="true"]');
- if(on&&on.scrollIntoView){const bar=on.parentElement,left=on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2;bar.scrollTo?.({left,behavior:'smooth'})}
+ const bar=el.closest('.seg,.vseg'),on=bar?.querySelector('[aria-selected="true"]');
+ if(on&&bar.scrollWidth>bar.clientWidth+2){const left=Math.max(0,Math.min(bar.scrollWidth-bar.clientWidth,on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2));bar.scrollTo?.({left,behavior:'smooth'})}
  if(r.mode==='viewer')VW.initRolls(view);
- window.scrollTo(0,sy);
+ /* Scroll rule shared by every tabbed page: a tab always opens at its own top. If the bar is stuck to the header (the user had scrolled
+    into the old tab) jump to where the new content starts, otherwise keep the position. 'instant' because html has scroll-behavior:smooth,
+    which made every programmatic jump a slow glide. */
+ const gap=(parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--toph'))||0)+8;
+ if(bar&&bar.matches('.stick')&&bar.getBoundingClientRect().top<=gap+1){
+  const start=nmt.getBoundingClientRect().top+window.scrollY-bar.offsetHeight-gap-14;
+  window.scrollTo({top:Math.max(0,Math.min(sy,start)),behavior:'instant'});
+ }else window.scrollTo({top:sy,behavior:'instant'});
+ fixHeadings();
 }
 
 export function render(){
@@ -206,13 +223,13 @@ export function render(){
    view.innerHTML=r.mode==='viewer'?VW.PAGES[page](arg):r.mode==='gate'?gateView():PAGES[page](arg);
   }
  }
- catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(err.message)}</p><a class="btn" href="#/v/live">Go home</a></div>`}
+ catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(friendlyErr(err.message))}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===(page==='recent'||page==='upcoming'?'live':page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
- if(key!==lastKey){FX.progress();window.scrollTo(0,0)}else window.scrollTo(0,keep);lastKey=key;
+ if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;fixHeadings();
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
- const c=$('#connection');if(c){c.textContent=navigator.onLine?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';c.classList.toggle('off',!navigator.onLine)}
+ paintConn();
  if(r.mode==='viewer'||r.mode==='broadcast'){
   VW.initRolls(view);badge();
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
@@ -220,6 +237,17 @@ export function render(){
  }
  updateGoLive();presenceRoute(r.mode);paintAccount(r);
 }
+function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;const st=S.league?.state;
+ let txt=on?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';
+ let cls='';
+ if(!on){cls='off';if(isSignedIn()&&cloudReady())txt='Offline · saved on device'}
+ else if(isSignedIn()&&cloudReady()){if(st==='syncing'){txt='Syncing…';cls='sync'}else if(st==='error'){txt='Not synced';cls='off'}}
+ if(c.textContent!==txt)c.textContent=txt;c.classList.toggle('off',cls==='off');c.classList.toggle('sync',cls==='sync');c.setAttribute('role','status')}
+setInterval(paintConn,1500);
+initInstall(()=>route().mode==='viewer');
+FAN.F.onChange=(id,kind)=>{const el=document.querySelector(`[data-fan="${CSS.escape(id)}"]`);if(!el)return;const html=VW.fanCard(id);if(!html){el.remove();return}
+ const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;const fb=document.activeElement?.dataset?.kind;el.replaceWith(n);if(fb||kind)n.querySelector(`[data-kind="${fb||kind}"]`)?.focus({preventScroll:true})};
+addEventListener('hashchange',()=>FAN.focusFromHash());setTimeout(()=>FAN.focusFromHash(),800);
 let nudged=false;
 /* Account button initials, the viewer's Sign-in/Studio link, and a one-time nudge when an admin gave this account a temporary password. */
 function paintAccount(r){
@@ -232,17 +260,18 @@ const save=()=>{if(!persist())notice('Storage full — export a backup now','bad
 addEventListener('hashchange',()=>{BC.stopMesh();render()});addEventListener('online',render);addEventListener('offline',render);
 
 /* ---------- viewer data (public, read-only) ---------- */
-let pubBusy=false;
+let pubBusy=false,pubCache=new Map();
 async function refreshPub(){
  if(!cloudReady()||pubBusy)return;pubBusy=true;
  const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null;
  try{
-  // Fetch live scores + schedule row in parallel
-  const [rows,sched]=await Promise.all([listPublic(),fetchSchedule()]);
-  // Filter the sentinel schedule row out of the live scores list
-  S.pub.rows=rows.filter(r=>r.id!==SCHEDULE_ID);
-  S.pub.schedule=sched;
-  S.pub.err='';
+  // Only changed matches are downloaded in full; the schedule row rides along in the same list.
+  const all=await syncPublic(pubCache);
+  if(all.some(r=>pubCache.get(r.id)?.updated_at!==r.updated_at))S.pub.changedAt=Date.now();
+  pubCache=new Map(all.map(r=>[r.id,r]));
+  S.pub.rows=all.filter(r=>r.id!==SCHEDULE_ID);
+  S.pub.schedule=scheduleOf(all);
+  S.pub.err='';S.pub.okAt=Date.now();
  }catch(err){S.pub.err=err.message;S.pub.rows??=[];S.pub.schedule??=null}
  S.pub.at=Date.now();pubBusy=false;
  const r=route();if(r.mode!=='viewer'&&r.mode!=='broadcast')return;
@@ -257,7 +286,12 @@ async function refreshPub(){
  if(!VW.patch(r.page,r.arg,prev))paint(r);
 }
 setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickCountdowns()},1000);
-setInterval(()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()},5000);
+/* Adaptive polling: fast while a match is live, slower otherwise (saves data and free-plan quota). */
+let lastPoll=0;
+setInterval(()=>{if(document.hidden||!navigator.onLine||route().mode!=='viewer')return;
+ const quiet=Date.now()-(S.pub.changedAt||0)>3*60*1000; // nothing changed for 3 min -> relax
+ const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000):30000;
+ if(Date.now()-lastPoll<want-400)return;lastPoll=Date.now();refreshPub()},2500);
 setInterval(()=>{if(document.hidden||route().mode!=='scorer'||document.querySelector('#sheetRoot .sheet-wrap'))return;if(['home','score'].includes(route().page)&&cloudReady()&&loggedIn()&&isScorerRole())refreshAssigned().catch(()=>{})},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
 
@@ -289,7 +323,7 @@ hooks.persist.push(scheduleBroadcast);
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
 hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
- leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
+ leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
 let dirAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!cloudReady()||!loggedIn()||isScorerRole()||Date.now()-dirAt<60000)return;dirAt=Date.now();mergeServerTeams().catch(()=>{})});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
@@ -415,13 +449,13 @@ async function hydrateLeague({announce=false}={}){
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
    S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
    await mergeServerTeams().catch(()=>{});await backfillTeams();if(isAdmin())refreshPending();
-   S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from Supabase','ok');render();return;
+   S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from the cloud','ok');render();return;
   }
   await mergeServerTeams().catch(e=>console.warn('team merge',e.message));
   await backfillTeams();
   if(isAdmin())refreshPending();
   if(!leagueEmpty(S.db))await pushLeague(S.db);
-  S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to Supabase','ok')}
+  S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
  if(['settings','me'].includes(route().page))render();
 }
@@ -434,7 +468,7 @@ async function pickRole(role){
  const c=current();if(!c)return false;const{m,inn}=c,p=project(inn,m.rules),bp=bpOf(m),isBowl=role==='bowler';
  const other=role==='striker'?p.nonStriker:role==='nonStriker'?p.striker:null;
  const prevBowler=p.balls>0&&p.balls%bp===0?commentary(inn,m.rules).at(-1)?.e.bowlerId:null,max=m.rules.maxOversPerBowler;
- const cands=rosterOf(isBowl?inn.bowling:inn.batting).map(id=>{
+ const cands=squadFor(S.db,m,isBowl?inn.bowling:inn.batting).map(id=>{
   if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}else if(cantPlay(m,id,'bowl')){dis=true;note=cantPlay(m,id,'bowl')}
    return{id,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
   const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}else if(cantPlay(m,id,'bat')){dis=true;note=cantPlay(m,id,'bat')}else if(z?.retired){note='Retired hurt · may return'}
@@ -509,7 +543,7 @@ async function createFromSpec(v){
  }catch(err){
   const c=classify(err);
   db.matches=db.matches.filter(x=>x.id!==m.id);S.selected=db.matches.at(-1)?.id||'';persist({touch:false});
-  notice(/Could not find the function|schema cache/i.test(String(err?.message))?'Run supabase/migrations/011_qwick_match.sql in the Supabase SQL Editor first':c.text,'bad');return null;
+  notice(/Could not find the function|schema cache/i.test(String(err?.message))?'A database update is needed — ask the administrator to apply the latest update first':c.text,'bad');return null;
  }
  return m;
 }
@@ -569,7 +603,7 @@ const A={
  async overthrow(el){const d=await overthrowSheet(current()?.m.rules);if(d)await addBall(d)},
  async wicket(){
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
-  const q=project(c.inn,c.m.rules),roster=[...new Set([...rosterOf(c.inn.bowling)])];
+  const q=project(c.inn,c.m.rules),roster=[...new Set([...squadFor(S.db,c.m,c.inn.bowling)])];
   const r=await wicketSheet({striker:q.striker,nonStriker:q.nonStriker,fielders:roster,freeHit:q.freeHit,bowler:q.bowler});if(!r)return;
   FX.flash('wicket');
   let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder,c.inn.bowling);addToRoster(c.inn.bowling,fid)}
@@ -636,7 +670,8 @@ const A={
   }catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
-  const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
+  const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-img>Share image</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
+  s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await shareResultCard(m,S.db,notice)}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
   s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
   const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
  },
@@ -673,7 +708,7 @@ const A={
   for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
   if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
   location.hash='#/matches';
-  save(); // also pushes updated league backup to Supabase (match now absent)
+  save(); // also pushes updated league backup to the cloud (match now absent)
  },
  async resultcard(el){const m=matchById(el.dataset.id);if(!m)return;if(!isFinal(m))return notice('Result card is available after the match ends','bad');
   try{await shareResultCard(m,S.db,notice)}catch(e){notice('Could not make the card: '+(e?.message||e),'bad')}
@@ -683,12 +718,13 @@ const A={
   const v=await formSheet('Export match',[{name:'k',label:'Format',type:'select',value:'scorecard',options:[['scorecard','Scorecard (CSV, opens in Excel)'],['bbb','Ball-by-ball (CSV)'],['pdf','Print / save as PDF']]}],{submit:'Export'});
   if(!v)return;
   const slug=(name(m.teamA)+'-vs-'+name(m.teamB)).replace(/[^\w\u0900-\u097F]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'match';
+  const {scorecardCsv,ballByBallCsv,scorecardHtml,downloadText,openPrint}=await EX();
   if(v.k==='bbb')downloadText(`${slug}-ball-by-ball.csv`,ballByBallCsv(m,S.db));
   else if(v.k==='pdf'){if(!openPrint(`${name(m.teamA)} vs ${name(m.teamB)}`,scorecardHtml(m,S.db)))notice('Allow pop-ups to print or save as PDF','bad')}
   else downloadText(`${slug}-scorecard.csv`,scorecardCsv(m,S.db));
  },
- standingscsv(el){const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;downloadText(`${t.name.replace(/[^\w\u0900-\u097F]+/g,'-')}-points-table.csv`,standingsCsv(S.db,t.id))},
- playerscsv(el){const tid=el.dataset.id||'';downloadText(`phccl-players${tid?'-'+tid.slice(0,6):''}.csv`,playersCsv(S.db,tid))},
+ async standingscsv(el){const {standingsCsv,downloadText}=await EX();const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;downloadText(`${t.name.replace(/[^\w\u0900-\u097F]+/g,'-')}-points-table.csv`,standingsCsv(S.db,t.id))},
+ async playerscsv(el){const {playersCsv,downloadText}=await EX();const tid=el.dataset.id||'';downloadText(`phccl-players${tid?'-'+tid.slice(0,6):''}.csv`,playersCsv(S.db,tid))},
  async overlaylink(el){
   const m=matchById(el.dataset.id);if(!m)return;
   const url=new URL('overlay.html?m='+encodeURIComponent(m.id),location.href).href;
@@ -731,13 +767,13 @@ const A={
  },
  /* teams & players */
  ucard(el){openUltimateCard(el.dataset.id,notice)},
- async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'With Supabase connected, the team name and squad are shared with league accounts. Team logos stay on this device unless published with a match.'});
+ async newteam(){if(!canCreateTeam())return deny('create teams');const v=await formSheet('New team',[{name:'n',label:'Team name',required:true,maxlength:60,placeholder:'e.g. Rajpur Rockets'},{name:'logo',label:'Team logo (optional)',type:'file'},{name:'r',label:'Players (one per line)',type:'textarea',placeholder:'Rohit Kumar\nAman Singh'}],{submit:'Create team',note:'With cloud sync on, the team name and squad are shared with league accounts. Team logos stay on this device unless published with a match.'});
   if(!v)return;try{const t=team(S.db,v.n,v.r.split(/\r?\n|,/).map(x=>x.trim()).filter(Boolean));if(v.logo)updateTeam(S.db,t.id,{logo:v.logo});save();await syncTeamRecord(t,{create:true});location.hash='#/team/'+t.id}catch(err){notice(err.message,'bad')}},
  async addplayer(el){const t=teamById(el.dataset.id);if(!t)return;if(!canEditTeam(t))return deny('change this team\u2019s squad');const cands=S.db.players.filter(p=>!t.roster.includes(p.id)).map(p=>({id:p.id,sub:S.db.teams.find(x=>x.roster.includes(p.id))?.name||'Free player'}));
   const r=await pickPlayer('Add to '+t.name,cands,{hint:'Same name as someone in another team? Type it under "Not listed" to create a separate person.'});if(!r)return;
   if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
   const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();await syncTeamRecord(t);notice('Player added','ok')},
- async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when Supabase is connected.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
+ async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when cloud sync is on.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
  async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
  async renameplayer(el){return A.editplayer(el)},
  async editplayer(el){
@@ -811,12 +847,23 @@ const A={
     if(ko){if(v.ids.length<ko)throw Error(`A ${ko}-team knockout needs at least ${ko} teams`);t.knockout={size:ko,perGroup:Math.ceil(ko/groups),thirdPlace:v.ko==='sf3'};fixtures.push(...buildKnockout(t,{size:ko,thirdPlace:v.ko==='sf3'}))}
     S.db.tournaments.push(t);S.db.fixtures.push(...fixtures);save();notice('Tournament created','ok')
    }catch(err){notice(err.message,'bad')}},
+ async declarexi(el){
+  const f=S.db.fixtures.find(x=>x.id===el.dataset.id),t=teamById(el.dataset.team);if(!f||!t)return;
+  if(!canDeclareXi(t,f))return deny(xiLocked(f)?'change the Playing XI after the match has started':'declare this team\u2019s Playing XI');
+  const cur=xiOf(f,t.id),players=t.roster.map(id=>({id,name:name(id)})).filter(p=>p.name!=='—');
+  const r=await xiSheet({team:t.name,players,initial:cur,size:sizeFor(S.db,f),locked:xiLocked(f)});if(!r)return;
+  try{if(r==='clear'){clearXi(f,t.id);save();return notice('Playing XI removed','ok')}
+   setXi(S.db,f,t.id,r,who());save();notice(`${t.name} Playing XI saved`,'ok')}catch(err){notice(friendlyErr(err.message),'bad')}
+ },
  async startfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
   if(!f.home||!f.away)return notice('The teams are not known yet — this match waits for earlier results','bad');
+  const noXi=[f.home,f.away].filter(id=>!xiOf(f,id)).map(id=>name(id));
+  if(noXi.length===1&&!(await confirmSheet('Playing XI not declared',`${noXi.join(' and ')} ${noXi.length>1?'have':'has'} not declared a Playing XI yet. If you start now, any player of the team can be picked while scoring.`,{ok:'Start anyway'})))return;
   const t=S.db.tournaments.find(x=>x.id===f.tournamentId);
   const dr=t?.defaultRules||{};
   const small=Math.min(rosterOf(f.home).length,rosterOf(f.away).length);
-  const defPlayers=dr.players||(small>=2?small:11);
+  const xiN=[xiOf(f,f.home),xiOf(f,f.away)].filter(Boolean)[0]?.ids.length;
+  const defPlayers=xiN||dr.players||(small>=2?small:11);
   const v=await formSheet(`${name(f.home)} vs ${name(f.away)}`,[
    {name:'overs',label:'Overs per innings',type:'number',value:dr.overs||10,min:1,max:50,required:true},
    {name:'players',label:'Players per side',type:'number',value:defPlayers,min:2,max:15,required:true},
@@ -836,7 +883,7 @@ const A={
    m.tournamentId=f.tournamentId;if(f.stage){m.stage=f.stage;m.groupId=f.groupId||''}
    m.venue=(v.venue||f.venue||'').trim().slice(0,80);
    if(v.toss)m.toss={winner:v.toss==='home'?f.home:f.away,elected:v.elected};
-   f.matchId=m.id;f.status='live';S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250)
+   copyXiToMatch(m,f);f.matchId=m.id;f.status='live';S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250)
   }catch(err){notice(err.message,'bad')}},
  async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
   const v=await formSheet('Edit fixture',[
@@ -953,7 +1000,7 @@ const A={
   save();notice('Fixture deleted')},
  /* data */
  async demo(){if(!canWipeData())return deny('replace league data');if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
-  S.db=demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
+  S.db=await demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
  async wipe(){if(!canWipeData())return deny('erase league data');if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
  async deleteunassigned(){
   if(!canWipeData())return deny('delete players');
@@ -980,7 +1027,9 @@ const A={
   if(!(await confirmSheet(`Delete ${p.name}?`,msg,{ok:'Delete player',danger:true})))return;
   try{deletePlayer(S.db,p.id);save();location.hash='#/teams';notice(`${p.name} deleted`,'ok')}catch(err){notice(err.message,'bad')}
  },
- export(){const blob=new Blob([JSON.stringify({format:'local-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ async snaprestore(el){if(!canWipeData())return deny('restore a backup (it replaces all league data)');if(!(await confirmSheet('Restore this backup?','This replaces all data on this device with the automatic backup from '+el.dataset.label+'.',{ok:'Restore',danger:true})))return;const r=await getSnap(el.dataset.id);try{if(!r?.data)throw Error('Backup not found');applyBackup({format:'phccl-backup',data:r.data})}catch(err){notice(friendlyErr(err.message),'bad')}},
+ async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
@@ -998,10 +1047,10 @@ const A={
  navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}</div>`,{cls:'sm'})},
  /* tabs & filters */
- mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;render()},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;render()},
+ mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;swapTab(el)},ptab:el=>{S.ui.playerTab=el.dataset.v;swapTab(el)},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;swapTab(el)},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;swapTab(el)},cfilter:el=>{S.ui.cFilter=el.dataset.v;swapTab(el)},
  /* admin: approve / revoke scorers (database enforces that only admins can do this) */
- async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist in Supabase → Authentication → Users.'});
+ async addscorer(){const v=await formSheet('Approve a scorer',[{name:'e',label:'Username or email',required:true,maxlength:120,placeholder:'e.g. rahul  or  rahul@gmail.com'},{name:'r',label:'Role',type:'select',value:'scorer',options:[['scorer','Scorer — can score and go live'],['admin','Admin — can also approve scorers']]}],{submit:'Approve',note:'The account must already exist.'});
   if(!v)return;try{await grantScorer(v.e,v.r);notice('Approved','ok');FX.burst()}catch(err){notice(err.message,'bad')}},
  async listscorers(){let rows;try{rows=await listScorers()}catch(err){return notice(err.message,'bad')}
   const s=openSheet('Approved scorers',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick"><span><b>${esc(r.email)}</b><small>${esc(r.role)}</small></span><button type="button" class="btn sm danger" data-act="revokescorer" data-e="${esc(r.email)}" data-close>Remove</button></div>`).join('')||'<p class="muted">No scorers yet.</p>'}</div>`,{cls:'sm'})},
@@ -1134,7 +1183,7 @@ const A={
     ['admin','Admin — manages a league'],
     ['super_admin','Super Admin — full system access'],
    ]},
-  ],{submit:'Add role',note:'Adds to the account\'s existing roles — it never replaces them. Account must exist in Supabase → Authentication → Users.'});
+  ],{submit:'Add role',note:'Adds to the account\'s existing roles — it never replaces them. The account must already exist.'});
   if(!v)return;
   try{await grantRole(v.email,v.role);notice(`Role "${v.role}" granted to ${v.email}`,'ok');FX.burst()}catch(err){notice(err.message,'bad')}
  },
@@ -1194,6 +1243,9 @@ const A={
  vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
  vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
  vshare(el){VW.shareMatch(el.dataset.id)},
+ fanpick(el){const row=VW.snaps().find(x=>x.id===el.dataset.id);FAN.predict(el.dataset.id,el.dataset.pick,{a:row?.snap.teamA,b:row?.snap.teamB}).catch(err=>notice(friendlyErr(err.message),'bad'))},
+ fanreact(el){FAN.react(el.dataset.id,el.dataset.kind)},
+ vplayershare(el){VW.sharePlayer(el.dataset.name)},
  vfollow(el){const on=VW.toggleFollow(el.dataset.t);notice(on?`Following ${el.dataset.t}`:`Unfollowed ${el.dataset.t}`,'ok');swapTab(el)},
  vcal(el){const ok=VW.addToCalendar(el);notice(ok?'Calendar file downloaded':'No match time set yet',ok?'ok':'bad')},
  vexport(el){VW.exportMatch(el.dataset.id)},
@@ -1265,22 +1317,22 @@ const A={
  },
  async healthcheck(){
   if(!isSuperAdmin())return deny('run the health check');
-  let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'Run supabase/migrations/010_match_assignments.sql first':err.message,'bad')}
+  let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
   const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
   const bad=(rows||[]).filter(r=>r.status==='FAIL').length,warn=(rows||[]).filter(r=>r.status==='WARN').length;
   const s2=openSheet(bad?`Health check — ${bad} to fix`:warn?`Health check — ${warn} warning${warn>1?'s':''}`:'Health check — all good',
-   `<div class="stack">${(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('')}</div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in Supabase → Authentication — those two cannot be checked from here.</p>`);
+   `<div class="stack">${(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('')}</div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in your cloud sign-in settings — those two cannot be checked from here.</p>`);
   UM.hc=s2;
  },
  async auditlog(){
   if(!isSuperAdmin())return deny('read the audit log');
-  let rows;try{rows=await listAdminLog(150)}catch(err){return notice(classify(err).kind==='missing-migration'?'Run supabase/migrations/010_match_assignments.sql first':err.message,'bad')}
+  let rows;try{rows=await listAdminLog(150)}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
   const s2=openSheet(`Audit log (last ${(rows||[]).length})`,`<input class="search" data-um-q placeholder="Filter by action, person or detail" aria-label="Filter audit log"><div class="stack mt">${(rows||[]).map(r=>{const t=[r.action,r.actor_email,r.target,r.detail].join(' ').toLowerCase();
    return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(new Date(r.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
   s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
  },
  async golive(){
-  if(!cloudReady())return notice('Connect Supabase in Settings to broadcast live','bad');
+  if(!cloudReady())return notice('Set up cloud sync in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
   if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');
@@ -1344,8 +1396,13 @@ else if(['signin','sendcode','verify','pin','resetsend','resetverify'].includes(
     location.hash=dest;hydrateLeague({announce:true})}
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
+function applyBackup(x){if((x?.format!=='phccl-backup'&&x?.format!=='local-backup')||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data)};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}
 async function restore(input){const f=input.files?.[0];if(!f)return;if(!canWipeData()){input.value='';return deny('restore a backup (it replaces all league data)')}if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
- try{const x=JSON.parse(await f.text());if(x.format!=='phccl-backup'||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data)};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}catch(err){notice(err.message,'bad')}}
+ try{applyBackup(JSON.parse(await f.text()))}catch(err){notice(friendlyErr(err.message),'bad')}input.value=''}
+S.snaps=[];let snapT;
+async function refreshSnaps(){const l=await listSnaps();if(JSON.stringify(l)!==JSON.stringify(S.snaps)){S.snaps=l;if(route().page==='settings')render()}}
+hooks.persist.push(()=>{clearTimeout(snapT);snapT=setTimeout(()=>autoSnapshot(S.db).then(ok=>ok&&refreshSnaps()),5000)});
+setTimeout(()=>autoSnapshot(S.db).finally(refreshSnaps),2500);
 /* desktop keyboard scoring: 0-6 runs, W wicket, U undo, O overthrow */
 document.addEventListener('keydown',e=>{if(route().mode!=='scorer'||route().page!=='score'||e.ctrlKey||e.metaKey||e.altKey||document.querySelector('#sheetRoot .sheet-wrap')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName))return;
  if(/^[0-6]$/.test(e.key))A.run({dataset:{v:e.key}});else if(e.key==='w'||e.key==='W')A.wicket();else if(e.key==='u'||e.key==='U')A.undo();else if(e.key==='o'||e.key==='O')A.overthrow()});

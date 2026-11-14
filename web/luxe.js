@@ -3,7 +3,7 @@
       appear only while there is more to scroll, and the active tab is centred on arrival.
    2. Everything is idempotent and re-applied when a page re-renders. */
 
-const SCROLLERS = '.seg, .vseg, .tscroll, .hscroll';
+const SCROLLERS = 'div.seg, .vseg, .tscroll, .hscroll, .pchips';
 
 function sync(el) {
   const max = el.scrollWidth - el.clientWidth;

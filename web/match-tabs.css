@@ -68,3 +68,129 @@ body[data-mode=viewer] .tp{gap:12px}
 .wpb-l span{min-width:0;overflow-wrap:anywhere}.wpb-l span:last-child{text-align:right}
 .wpb-bar{height:10px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,#ff5d73 42%,var(--tray))}
 .wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#2fd6a3));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+
+/* ── One tab-bar behaviour everywhere (team, player, stats, match centre, matches filter) ──────────────────────────────── */
+/* On wide screens an equal-width bar of 3 tabs must not stretch across a 1200px column */
+@media(min-width:700px){.seg.fit{max-width:min(100%,calc(var(--n,5)*168px))}}
+/* Scrolling bars (anything that is not .fit): the edge fade must never sit on top of the active tab */
+div.seg:not(.fit),.vseg{scroll-padding-inline:var(--lx-fade,44px)}
+div.seg:not(.fit)::after,.vseg::after{content:"";flex:0 0 var(--lx-fade,44px)}
+div.seg:not(.fit)::before,.vseg::before{content:"";flex:0 0 0}
+/* Tab content never replays entrance animations when you only switch tabs */
+#view[data-stable] .mt :is(.card,.pcd,.sq-item,.tile,.tcard,.perf){animation:none!important;opacity:1!important;transform:none}
+/* Squad cards: ONE entrance (on the wrapper). The card inside had its own on top of it, so each player faded in twice */
+.sq-grid .sq-item>.pcd{animation:none!important}
+.sq-grid .sq-item{min-width:0}
+
+/* ── Hindi (हिंदी) typography ──────────────────────────────────────────────────────────────────────────────────────────── */
+/* Latin styling rules (negative tracking, UPPERCASE, 800 weight, tight line boxes) break Devanagari: they pull conjuncts apart,
+   do nothing useful for a script with no case, and clip the shirorekha (top bar) and matras (vowel signs) inside fixed-height pills. */
+html[lang=hi] *,html[lang=hi] *::before,html[lang=hi] *::after{letter-spacing:normal!important;text-transform:none!important;font-synthesis:none}
+html[lang=hi] :is(h1,h2,h3,h4,strong,b,.tv,.big,.brand b){font-weight:700}
+html[lang=hi] body{line-height:1.6}
+html[lang=hi] :is(h1,h2,h3,h4,.pcd-n,.vm-t,.bp-t h1){line-height:1.35}
+html[lang=hi] :is(button,.btn,.chip,.eyebrow,small,th,.pcd-s small,.pcd-m span,.pm-tag,.nav a,.vn,.crumb){line-height:1.45}
+html[lang=hi] :is(.chip,.pm-tag,.chip-xs){padding-block:.18em}
+/* equal-width tab bars: Hindi words are wider and a clipped/ellipsised tab is unreadable → let them wrap onto two lines, never truncate */
+html[lang=hi] .seg.fit button{font-size:clamp(10px,min(3.1vw,calc((100vw - 56px)/var(--n,5)/5.6)),13.5px);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;padding:6px 2px;min-height:44px;display:flex;align-items:center;justify-content:center;overflow-wrap:normal;word-break:normal}
+html[lang=hi] div.seg:not(.fit) button{font-size:13.5px}
+
+
+/* Squad grid: every card in a row is the same height and its stats line up, whatever the name length */
+.sq-grid{align-items:stretch}
+.sq-grid .sq-item{display:flex}
+.sq-grid .sq-item>.pcd{flex:1 1 auto;width:100%}
+.sq-grid .sq-item>.pcd .pcd-s{margin-top:auto}
+
+/* Tournament card actions: three buttons did not fit at phone width and ran off the right edge */
+.tour-actions{flex-wrap:wrap;justify-content:flex-start;min-width:0;max-width:100%}
+@media(max-width:700px){.tour-actions{width:100%}}
+
+/* Touch targets: player-name links and "see more" links are 17–25px tall. Grow the tappable area (invisible) to ~40px without moving anything */
+a.pl,a.more{position:relative}
+a.pl::after,a.more::after{content:"";position:absolute;inset:-9px -6px}
+
+/* Fixture rows: 2-letter team badges sat edge-to-edge in their 30px circle */
+.fxrow .av.sm{font-size:10px;letter-spacing:0}
+/* .fx-t span (flex row) also matched the avatar span inside it and un-centred the initials */
+.fx-t .av{display:inline-grid;place-items:center;gap:0}
+
+/* Follow chips: the muted text on the chip background was 3.67:1 in the light theme (needs 4.5:1) */
+.fchip:not(.on){color:color-mix(in srgb,var(--text) 80%,var(--surface-3))}
+
+/* Player-filter chips on the Teams page scroll sideways: show the same edge fade as the other scrollers so it is clear there are more */
+.pchips{--lx-l:0;--lx-r:0;scroll-padding-inline:var(--lx-fade,44px)}
+.pchips[data-lx-r="1"]{-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - var(--lx-fade,44px)),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - var(--lx-fade,44px)),transparent)}
+.pchips[data-lx-l="1"]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade,44px));mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade,44px))}
+.pchips[data-lx-l="1"][data-lx-r="1"]{-webkit-mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade,44px),#000 calc(100% - var(--lx-fade,44px)),transparent);mask-image:linear-gradient(90deg,transparent,#000 var(--lx-fade,44px),#000 calc(100% - var(--lx-fade,44px)),transparent)}
+
+/* Stat strip with 6 tiles: a 5-column grid left "Highest" alone on a second row (tablet) and a 9-column grid left empty tracks (desktop) */
+@media(min-width:600px){.stat-strip:has(>:nth-child(6):last-child){grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1100px){.stat-strip:has(>:nth-child(6):last-child){grid-template-columns:repeat(6,minmax(0,1fr))}}
+
+/* sync status pill */
+#connection.sync{opacity:.85}
+#connection.sync::before{content:"";display:inline-block;width:6px;height:6px;margin-right:6px;border-radius:50%;background:currentColor;animation:pulse-sync 1s ease-in-out infinite;vertical-align:middle}
+@keyframes pulse-sync{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){#connection.sync::before{animation:none}}
+
+/* automatic backups list */
+.snap-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.snap-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid var(--border,rgba(128,128,128,.25));border-radius:12px}
+.snap-list li>div:first-child{display:grid;gap:2px}
+.snap-btns{display:flex;gap:8px}
+.fchip:not(.on){color:color-mix(in srgb,var(--text) 92%,transparent)}
+
+/* viewer engagement: today at a glance, top performer, QR, install bar */
+.glance h3{margin:0 0 10px}
+.gl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.gl-c{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:var(--surface-3);min-width:0}
+.gl-c small{color:var(--muted);font-weight:700}.gl-c b{overflow-wrap:anywhere}.gl-c em{font-style:normal;color:var(--muted);font-size:.85em}
+.gl-i{display:inline-grid;width:22px;height:22px;color:var(--acc-text,var(--acc))}.gl-i svg{width:100%;height:100%}
+.tperf{display:flex;align-items:center;gap:12px}.tperf>div{display:grid;gap:2px}.tperf small,.tperf em{color:var(--muted);font-style:normal}
+.qr-d{margin-top:12px}.qr-d summary{cursor:pointer;font-weight:700;min-height:32px;display:flex;align-items:center}
+.qr-box{width:min(220px,70%);margin:10px auto;padding:10px;background:#fff;border-radius:12px}.qr-box svg{display:block;width:100%;height:auto}
+.install-bar{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border-radius:14px;background:var(--surface-2,var(--surface));border:1px solid var(--line);box-shadow:0 8px 28px rgba(0,0,0,.28)}
+.install-bar span{flex:1 1 180px;font-weight:600}
+@media (min-width:900px){.install-bar{left:auto;right:20px;bottom:20px;max-width:420px}}
+
+/* player career page */
+a.plink{color:inherit;text-decoration:none}a.plink:hover b,a.plink:focus-visible b{text-decoration:underline}
+.pl-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.pl-head>div{display:grid;gap:2px;flex:1 1 160px;min-width:0}.pl-head small{color:var(--muted)}
+.pl-h{margin:18px 0 8px}
+.plogs{display:grid;gap:2px;padding:6px}
+.plog{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;color:inherit;text-decoration:none;min-height:44px}
+.plog:hover,.plog:focus-visible{background:var(--surface-3)}.plog>span{width:20px;height:20px;display:inline-grid;color:var(--acc-text,var(--acc))}.plog>span svg{width:100%;height:100%}.plog small{color:var(--muted);margin-left:auto}
+
+/* fan zone */
+.fanzone{display:grid;gap:10px}.fanzone h3{margin:0}
+.fz-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fz-btn{display:grid;gap:2px;justify-items:center;padding:12px 10px;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface-3);color:inherit;font:inherit;cursor:pointer;text-align:center}
+.fz-btn b{overflow-wrap:anywhere}.fz-btn em{font-style:normal;color:var(--muted);font-weight:700}
+.fz-btn.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 30%,transparent)}
+.fz-split{display:grid;gap:8px}.fz-split>div{display:grid;grid-template-columns:minmax(0,1fr) 2fr 44px;gap:8px;align-items:center}
+.fz-bar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}.fz-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
+.fz-split em{font-style:normal;font-weight:700;text-align:right}
+.fz-v{margin:0;font-weight:700}.fz-v.ok{color:var(--good,#1fa85a)}.fz-v.no{color:var(--muted)}
+.fz-react{display:flex;gap:8px;flex-wrap:wrap}
+.fz-r{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;border-radius:99px;border:1px solid var(--line);background:var(--surface-3);color:inherit;font:inherit;font-weight:800;cursor:pointer}
+button.fz-r:active{transform:scale(.94)}.fz-r b{color:var(--muted);font-variant-numeric:tabular-nums}
+.fz-react.ro .fz-r{cursor:default;min-height:36px}
+@media (prefers-reduced-motion:reduce){button.fz-r:active{transform:none}}
+
+/* Playing XI */
+.fx-xi{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.fx-xi .btn span{overflow-wrap:anywhere}
+.xi-sheet .xi-note{margin:0 0 8px}
+.xi-count{font-weight:800;margin-bottom:8px}.xi-count.ok{color:var(--good,#1fa85a)}
+.xi-list{display:grid;gap:4px;max-height:52vh;overflow:auto;overscroll-behavior:contain;padding-right:2px}
+.xi-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:6px 10px;border-radius:12px;border:1px solid var(--line);min-height:48px}
+.xi-row.on{background:color-mix(in srgb,var(--acc) 10%,transparent);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+.xi-pick{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer;min-width:0}.xi-pick span{overflow-wrap:anywhere;font-weight:700}
+.xi-r{display:inline-flex;align-items:center;gap:4px;min-height:44px;min-width:44px;justify-content:center;cursor:pointer;font-weight:800;font-size:.85em}
+.xi-r input:disabled+span{opacity:.35}
+.xi-row input{width:20px;height:20px;accent-color:var(--acc)}
+.xi-up h3{margin:0 0 10px}.xi-up-r{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)}
+.xi-up-r:first-child{border-top:0}.xi-up-r>div{display:grid;gap:2px;min-width:0}.xi-up-r small{color:var(--muted)}
+.xi-row input{appearance:auto;-webkit-appearance:auto;background:none;border:0;box-shadow:none;padding:0;margin:0;min-height:0;height:20px;width:20px}
+.lineup-card{display:grid;gap:10px}

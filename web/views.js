@@ -80,7 +80,7 @@ export function score(){
 export function matches(){
  const f=S.ui.matchFilter,all=S.db.matches.slice().reverse(),list=all.filter(m=>f==='all'||(f==='live'?!isFinal(m):isFinal(m)));
  return head('Matches',{eyebrow:'Fixtures & results',actions:`<button class="btn primary show-s" data-act="quick">${icon('zap')}Quick match</button>`})
-  +tabs([['all','All'],['live','Live & Upcoming'],['done','Completed']],f,'mfilter')
+  +tabs([['all','All'],['live','Live & Upcoming'],['done','Completed']],f,'mfilter','fit')
   +(list.length?`<div class="grid3 mt">${list.map(matchCard).join('')}</div>`:empty('No matches here','Matches you create will appear in this list.',`<button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>`));
 }
 

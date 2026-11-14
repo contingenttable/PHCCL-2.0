@@ -27,8 +27,8 @@ export function donut(parts,centre=''){
  let a=-Math.PI/2,s='';const R=56,r=36,cx=70,cy=70;
  for(const[i,p]of parts.entries()){if(!p.value)continue;const b=a+2*Math.PI*p.value/tot,big=b-a>Math.PI?1:0;
   const pt=(rad,ang)=>`${(cx+rad*Math.cos(ang)).toFixed(2)},${(cy+rad*Math.sin(ang)).toFixed(2)}`;
-  if(p.value===tot)s+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" class="seg c${i}" stroke-width="${R-r}"/>`;
-  else s+=`<path class="seg c${i}" d="M${pt(R,a)} A${R},${R} 0 ${big} 1 ${pt(R,b)} L${pt(r,b)} A${r},${r} 0 ${big} 0 ${pt(r,a)}Z"><title>${esc(p.label)}: ${p.value}</title></path>`;a=b}
+  if(p.value===tot)s+=`<circle cx="${cx}" cy="${cy}" r="${(R+r)/2}" fill="none" class="arc c${i}" stroke-width="${R-r}"/>`;
+  else s+=`<path class="arc c${i}" d="M${pt(R,a)} A${R},${R} 0 ${big} 1 ${pt(R,b)} L${pt(r,b)} A${r},${r} 0 ${big} 0 ${pt(r,a)}Z"><title>${esc(p.label)}: ${p.value}</title></path>`;a=b}
  const lg=parts.filter(p=>p.value).map(p=>`<li><i class="sw c${parts.indexOf(p)}"></i>${esc(p.label)} <b>${p.value}</b></li>`).join('');
  return `<div class="donut"><svg viewBox="0 0 140 140" role="img" aria-label="Scoring breakdown">${s}<text x="70" y="75" text-anchor="middle" class="dc">${esc(centre)}</text></svg><ul>${lg}</ul></div>`;
 }

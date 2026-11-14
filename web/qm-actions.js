@@ -1,7 +1,7 @@
 /* qm-actions.js — click handlers for Qwick Match 2.0 (toss, repair, settings, queue, invites).
    Wired into app.js through makeActions(ctx); ctx supplies the app's own helpers so this file has no circular imports. */
 import {openSheet,formSheet} from './sheets.js';
-import {esc,icon} from './util.js';
+import {esc,icon,friendlyErr} from './util.js';
 import * as C from './cloud.js';
 import {classify} from './assign.js';
 import {coinHtml,qrSvg,queueCard,skeletonCards,emptyState,tierBadge,tossTimeline} from './qm-ui.js';
@@ -12,7 +12,7 @@ import {clock} from './qm-time.js';
 
 const copy=async t=>{try{await navigator.clipboard.writeText(t);return true}catch{return false}};
 const origin=()=>location.origin+location.pathname;
-const msg=e=>{const c=classify(e);return /Could not find the function|schema cache/i.test(String(e?.message))?'Run supabase/migrations/011_qwick_match.sql in Supabase first':c.text};
+const msg=e=>{const c=classify(e);return /Could not find the function|schema cache/i.test(String(e?.message))?'A database update is needed — ask the administrator to apply the latest update first':c.text};
 
 export function makeActions(ctx){
  const {S,notice,refresh,save}=ctx;
@@ -119,7 +119,7 @@ export function makeActions(ctx){
     <div class="qm-actions"><button class="btn" data-invite>${icon('share')}Invite a scorer</button><button class="btn danger" data-release>Give this match up</button>${isAdmin()?`<button class="btn danger" data-cancel>${icon('trash')}Cancel match</button>`:''}</div><div id="iv"></div></div>`;
    b.innerHTML=tabs+inner;
    b.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{tab=x.dataset.tab;draw()});
-   const fail=e=>{const er=b.querySelector('#er');if(er){er.textContent=e;er.hidden=false}else notice(e,'bad')};
+   const fail=e=>{const er=b.querySelector('#er');if(er){er.textContent=friendlyErr(e);er.hidden=false}else notice(e,'bad')};
    const fr=b.querySelector('#fr');if(fr)fr.onsubmit=async e=>{e.preventDefault();const f=new FormData(fr);
     try{const pp=String(f.get('pp')||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [a,c]=x.split(/[-–]/).map(Number);return {from:a,to:c||a}});
      const next=normalizeRules({overs:+f.get('overs'),maxWickets:+f.get('maxWickets'),wideRuns:+f.get('wideRuns'),noBallRuns:+f.get('noBallRuns'),freeHit:!!f.get('freeHit'),maxOversPerBowler:f.get('maxb')||null,powerplay:pp,superOver:{...rules.superOver,enabled:!!f.get('so')}});

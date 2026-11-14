@@ -1,5 +1,5 @@
 /* Page renderers, part 2: teams, profiles, tournaments, statistics, live centre, settings. */
-import {esc,icon,oversStr,fx,dateStr,nameplate} from './util.js';
+import {esc,icon,oversStr,fx,dateStr,dayStr,nameplate,friendlyErr} from './util.js';
 import {S,name,teamById,matchById} from './state.js';
 import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,outcome,resultText,careerFor} from './insights.js';
 import {spark,ring,donut} from './charts.js';
@@ -7,11 +7,13 @@ import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from '.
 import {pointsTable} from './views.js';
 import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournament.js';
 import {playerDirectory} from './directory.js';
+import {canDeclareXi} from './perms.js';
+import {xiOf} from './xi.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
 import {setCard,actionTile,fileTile,themeTile,setTabs,kpi} from './settings-ui.js';
-import {getCloud,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
+import {getCloud,viaGateway,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer,canReleasePlayer} from './perms.js';
 import {releaseLogHtml} from './release-ui.js';
@@ -29,11 +31,19 @@ export function teams(){
  const hero=myT&&pf?`<a class="myteam-hero card" href="#/team/${esc(myT.id)}">${av(myT.id,'xl')}<div class="mth-t"><span class="eyebrow">Your team</span><b>${esc(myT.name)}</b><small>${me?`Playing as <strong>${esc(me.name)}</strong> · `:''}${myT.roster.length} in the squad</small></div><span class="btn sm primary">${icon('users')}View squad</span></a>`:'';
  if(S.dirState==='loading'&&!db.teams.length)return head('Teams & players',{eyebrow:'Squads'})+skelSquad(6);
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
-  +hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to run migration 015_league_directory.sql.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
+  +hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to apply the latest database update.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
   +playerDirectory();
 }
 
 /* ---------- TEAM PROFILE ---------- */
+/* Team page: upcoming fixtures of this team with the Playing XI declaration for it (Team Admin / admins). */
+function upcomingXi(db,t){
+ const fx_=db.fixtures.filter(f=>(f.home===t.id||f.away===t.id)&&f.home&&f.away&&!f.matchId&&['scheduled','postponed'].includes(f.status)).sort((a,b)=>String(a.startsAt||'~').localeCompare(String(b.startsAt||'~'))).slice(0,6);
+ if(!fx_.length)return '';
+ return `<section class="card xi-up"><h3>Upcoming matches · Playing XI</h3><div class="stack">${fx_.map(f=>{
+  const opp=f.home===t.id?f.away:f.home,ok=!!xiOf(f,t.id),can=canDeclareXi(t,f);
+  return `<div class="xi-up-r"><div><b>vs ${esc(name(opp))}</b><small>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}${f.venue?' · '+esc(f.venue):''}</small></div>${can?`<button class="btn sm ${ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(t.id)}">${ok?icon('check'):icon('users')}<span>${ok?'Edit Playing XI':'Declare Playing XI'}</span></button>`:`<span class="chip ${ok?'done':''}">XI ${ok?'ready':'pending'}</span>`}</div>`}).join('')}</div></section>`;
+}
 export function team(id){
  const db=S.db,p=teamProfile(db,id);if(!p&&S.dirState==='loading')return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+skelSquad(4);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
  const t=p.team,tab=['overview','squad','stats'].includes(S.ui.teamTab)?S.ui.teamTab:'overview',canManage=canEditTeam(t);
@@ -42,12 +52,12 @@ export function team(id){
  let body='';
  if(tab==='overview'){
   const star=(r,k,u)=>r?`<a class="perf card" href="#/player/${esc(r.id)}"><span class="eyebrow">${k}</span><div class="pf-main">${av(r.id,'lg')}<div><b>${esc(name(r.id))}</b><small>${r.matches} matches</small></div><strong>${k.includes('bat')?r.runs:r.wickets}<em>${u}</em></strong></div></a>`:'';
-  body=`${tiles}<div class="grid2">${star(p.topBat,'Top batter','runs')}${star(p.topBowl,'Top bowler','wkts')}</div><div class="sect"><h2>Matches <span class="chip chip-xs">${p.played.length}</span></h2></div><div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||'<div class="card muted pad">No matches yet.</div>'}</div>`;
+  body=`${upcomingXi(db,t)}${tiles}<div class="grid2">${star(p.topBat,'Top batter','runs')}${star(p.topBowl,'Top bowler','wkts')}</div><div class="sect"><h2>Matches <span class="chip chip-xs">${p.played.length}</span></h2></div><div class="grid3">${p.played.slice().reverse().map(matchCard).join('')||'<div class="card muted pad">No matches yet.</div>'}</div>`;
  }else if(tab==='squad'){
   const by=Object.fromEntries(careerFor(db).map(r=>[r.id,r])),sq=p.roster.slice().sort((x,y)=>y.runs+y.wickets*20-x.runs-x.wickets*20).map(r=>db.players.find(x=>x.id===r.id)).filter(Boolean).map(pl=>cardRow(db,pl,by)),tops={runs:Math.max(0,...sq.map(x=>x.r?.runs||0)),wkts:Math.max(0,...sq.map(x=>x.r?.wickets||0))};
   body=`<div class="row between"><h2>Squad <span class="chip chip-xs">${sq.length}</span></h2>${canManage&&canReleasePlayer(t)&&sq.length?`<button class="btn sm" data-act="releaseplayer" data-t="${esc(t.id)}">${icon('swap')}Release desk</button>`:''}</div>${sq.length?`<div class="pdir-grid sq-grid">${sq.map((x,i)=>`<div class="sq-item" style="--i:${Math.min(i,12)}">${playerCard(x,{i,tops,team:false})}${canReleasePlayer(t)?`<button class="sq-rel" data-act="releaseplayer" data-t="${esc(t.id)}" data-p="${esc(x.p.id)}" aria-label="Release ${esc(x.p.name)} from ${esc(t.name)}" title="Release from team">${icon('logout')}</button>`:''}</div>`).join('')}</div>`:empty('Empty squad','Add players to this team.')}${canReleasePlayer(t)&&releaseHistory(db,t.id,1).length?`<section class="card pad rl-card"><h3>Recently released</h3>${releaseLogHtml(t.id,{limit:5})}</section>`:''}`;
  }else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div>`;
- return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['stats','Stats']],tab,'ttab')+`<div class="mt stack">${body}</div>`;
+ return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['stats','Stats']],tab,'ttab','fit stick')+`<div class="mt stack">${body}</div>`;
 }
 
 /* ---------- PLAYER PROFILE ---------- */
@@ -124,7 +134,7 @@ export function player(id){
  // ── Achievements with progress ──
  const bs=BADGES.map(([t,d,cur,target,ic])=>{const c=cur(p),on=c>=target;return {t,d,ic,on,c:Math.min(c,target),target}}).sort((x,y)=>y.on-x.on);
  const earned=bs.filter(b=>b.on).length;
- const badgeCard=`<div class="card"><div class="disc-h"><h3>Achievements</h3><span class="chip chip-xs${earned?' gold':''}">${earned} / ${bs.length} unlocked</span></div><div class="badges v2">${bs.map(b=>`<div class="badge${b.on?' on':''}" title="${esc(b.d)}">${icon(b.ic)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small>${b.on?'':`<div class="bprog" role="progressbar" aria-valuemin="0" aria-valuemax="${b.target}" aria-valuenow="${b.c}"><i style="width:${Math.round(100*b.c/b.target)}%"></i></div><small class="bp-n">${b.c} / ${b.target}</small>`}</div>`).join('')}</div></div>`;
+ const badgeCard=`<div class="card"><div class="disc-h"><h3>Achievements</h3><span class="chip chip-xs${earned?' gold':''}">${earned} / ${bs.length} unlocked</span></div><div class="badges v2">${bs.map(b=>`<div class="badge${b.on?' on':''}" title="${esc(b.d)}">${icon(b.ic)}<b>${esc(b.t)}</b><small>${esc(b.d)}</small>${b.on?'':`<div class="bprog" role="progressbar" aria-label="${esc(b.t)}" aria-valuemin="0" aria-valuemax="${b.target}" aria-valuenow="${b.c}"><i style="width:${Math.round(100*b.c/b.target)}%"></i></div><small class="bp-n">${b.c} / ${b.target}</small>`}</div>`).join('')}</div></div>`;
 
 
  let body='';
@@ -149,7 +159,7 @@ export function player(id){
  const dupWarn=inTeams.length>1?`<div class="banner warn" style="margin:0 0 12px">${icon('info')}<div><b>Same record is in ${inTeams.length} teams: ${inTeams.map(t=>esc(t.name)).join(' & ')}</b><small>If these are two different people with the same name, split them so each team has its own stats.</small></div>${canEditPlayer(id)?`<button class="btn sm primary" data-act="splitplayer" data-id="${esc(id)}">Split players</button>`:''}</div>`:'';
  const loginLine=(isAdmin()||!cloudReady()||canLinkPlayer(id))&&db.players.find(x=>x.id===id)?.email?`<div class="banner" style="margin:0 0 12px">${icon('lock')}<div><b>Login e-mail: ${esc(db.players.find(x=>x.id===id).email)}</b><small>Private — never shown on the public scoreboard.</small></div></div>`:'';
  return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a><h1 class="sr">${esc(p.name)}</h1>`+banner+dupWarn+loginLine
-  +tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab')
+  +tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab','fit stick')
   +`<div class="mt stack">${body}</div>
   <div class="row c mt">
    ${canEditPlayer(id)?`<button class="btn primary" data-act="editplayer" data-id="${esc(id)}">${icon('edit')}Edit profile</button>
@@ -162,6 +172,19 @@ export function player(id){
 }
 
 /* ---------- TOURNAMENTS ---------- */
+function xiBar(f,m){if(m||!f.home||!f.away||['cancelled','played'].includes(f.status))return '';
+    return `<div class="fx-xi" role="group" aria-label="Playing XI">${['home','away'].map(k=>{const t=teamById(f[k]);if(!t)return '';const ok=!!xiOf(f,t.id),can=canDeclareXi(t,f);
+     return can?`<button class="btn sm ${ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(t.id)}">${ok?icon('check'):icon('users')}<span>${esc(t.name)} · Playing XI</span></button>`:`<span class="chip ${ok?'done':''}">${esc(t.name)} · XI ${ok?'ready':'pending'}</span>`}).join('')}</div>`}
+
+/* Playing XI page: the Team Admin's own upcoming fixtures, with one button per team they may declare for. */
+export function lineup(){
+ const mine=S.db.fixtures.filter(f=>f.home&&f.away&&!f.matchId&&!['cancelled','played'].includes(f.status)&&[f.home,f.away].some(id=>{const t=teamById(id);return t&&canDeclareXi(t,f)}));
+ mine.sort((a,b)=>String(a.startsAt||'9999').localeCompare(String(b.startsAt||'9999')));
+ if(!mine.length)return head('Playing XI',{eyebrow:'Before the match'})+empty('No upcoming matches','When a fixture for your team is scheduled, you can declare the Playing XI here.');
+ return head('Playing XI',{eyebrow:'Before the match',sub:'Pick the players, captain and wicket-keeper before the match starts.'})
+  +`<div class="stack">${mine.map(f=>{const t=S.db.tournaments.find(x=>x.id===f.tournamentId);
+   return `<div class="card lineup-card"><div class="fx-t"><span>${esc(name(f.home))}</span><small>vs</small><span>${esc(name(f.away))}</span></div><small class="muted">${esc(t?.name||'')}${f.label?' · '+esc(f.label):''} · ${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>${xiBar(f,null)}</div>`}).join('')}</div>`;
+}
 export function tournaments(){
  const db=S.db;
  if(!db.tournaments.length)return head('Tournaments',{eyebrow:'Leagues & cups',actions:`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`})+empty('No tournaments','Create a round-robin league — fixtures and the points table are generated automatically.',`<button class="btn primary" data-act="newtour">${icon('plus')}New tournament</button>`);
@@ -214,10 +237,11 @@ export function tournaments(){
       <span>${side(f,'away')}</span>
      </div>
      <div class="fx-m">
-      ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(f.status)}</span>
-      <small>${esc(f.startsAt||'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>
+      ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(({scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'})[f.status]||f.status)}</span>
+      <small><span>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>
      </div>
      <div class="fx-a">
+      ${xiBar(f,m)}
       ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:''}
       ${m&&ties.has(f.id)?`<button class="btn sm primary" data-act="kowinner" data-id="${esc(f.id)}">${icon('trophy')}Set winner</button>`:''}
        ${f.status==='scheduled'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
@@ -251,7 +275,7 @@ export function stats(){
   const r=records(db,tid),row=(k,v,s,href)=>`<a class="rec card" href="${href}"><span class="eyebrow">${k}</span><b>${v}</b><small>${s}</small></a>`;
   body=`<div class="grid3">${r.hi?row('Highest team total',`${r.hi.runs}/${r.hi.wickets}`,`${esc(name(r.hi.team))} · ${r.hi.overs} ov`,'#/match/'+esc(r.hi.m)):''}${r.ind?row('Highest individual score',`${r.ind.runs} (${r.ind.balls})`,`${esc(name(r.ind.id))} vs ${esc(name(r.ind.vs))}`,'#/player/'+esc(r.ind.id)):''}${r.bowl?row('Best bowling figures',`${r.bowl.wickets}/${r.bowl.runs}`,`${esc(name(r.bowl.id))} vs ${esc(name(r.bowl.vs))}`,'#/player/'+esc(r.bowl.id)):''}${r.six?row('Most sixes in an innings',r.six.sixes,esc(name(r.six.id)),'#/player/'+esc(r.six.id)):''}${r.win?row('Biggest win (runs)',r.win.margin,esc(name(r.win.team)),'#/match/'+esc(r.win.m)):''}</div>${!r.hi?empty('No records yet','Records are created as soon as the first match is scored.'):''}`;
  }else body=db.tournaments.filter(t=>!tid||t.id===tid).map(t=>`<div class="card flush"><div class="pad"><h3>${esc(t.name)}</h3></div>${pointsTable(t.id)}</div>`).join('')||empty('No tournaments','Create a tournament to get a points table.');
- return head('Statistics',{eyebrow:'Numbers that matter',actions:filter+`<button class="btn sm" data-act="playerscsv" data-id="${esc(tid||'')}" aria-label="Download player stats as CSV">Export CSV</button>`})+tabs([['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']],tab,'stab')+`<div class="mt stack">${body}</div>`;
+ return head('Statistics',{eyebrow:'Numbers that matter',actions:filter+`<button class="btn sm" data-act="playerscsv" data-id="${esc(tid||'')}" aria-label="Download player stats as CSV">Export CSV</button>`})+tabs([['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']],tab,'stab','fit stick')+`<div class="mt stack">${body}</div>`;
 }
 
 /* ---------- LIVE CENTRE (public, Supabase) ---------- */
@@ -267,15 +291,15 @@ export function settings({embedded=false}={}){
    ${icon('info')}
    <div>
     <b>Data is only on this device right now</b>
-    <small>Other devices and viewers cannot see anything until you connect Supabase below.
+    <small>Other devices and viewers cannot see anything until you connect cloud sync below.
      If you clear your browser data you will lose everything — export a backup first.</small>
     <details class="setup-guide"><summary>Show the 5-step cloud setup</summary>
     <ol class="setup-steps">
-     <li>Go to <b>supabase.com</b> → your project → SQL Editor</li>
-     <li>Run <code>001_complete.sql</code> → <code>013_presence.sql</code> in order, then press <b>Health check</b> (Super Admin)</li>
-     <li>Go to Settings → API → copy <b>Project URL</b> and <b>anon/public key</b></li>
+     <li>Open your cloud database dashboard → your project → database editor</li>
+     <li>Run the numbered database setup scripts that came with the app, in order, then press <b>Health check</b> (Super Admin)</li>
+     <li>Go to Settings → API → copy the <b>Project URL</b> and the <b>public key</b></li>
      <li>Paste both into the <b>Live broadcast</b> section below and click Save</li>
-     <li>Sign in as scorer — your league data will instantly sync to Supabase</li>
+     <li>Sign in as scorer — your league data will instantly sync to the cloud</li>
     </ol>
     </details>
    </div>
@@ -283,18 +307,18 @@ export function settings({embedded=false}={}){
  }else if(!loggedIn()){
   cloudBanner=`<div class="banner">
    ${icon('lock')}
-   <div><b>Supabase connected — sign in to sync</b>
-    <small>Your Supabase URL and key are saved. Sign in as a scorer to push this league to the cloud and restore it on any device.</small></div>
+   <div><b>Cloud connected — sign in to sync</b>
+    <small>Your cloud connection details are saved. Sign in as a scorer to push this league to the cloud and restore it on any device.</small></div>
   </div>`;
  }else{
   const st=S.league?.state||'off';
   cloudBanner=st==='ok'
-   ?`<div class="banner ok">${icon('check')}<div><b>League synced to Supabase ✓</b><small>Teams, players and matches are saved privately in your Supabase account. Any device that signs in will get this data.</small></div></div>`
+   ?`<div class="banner ok">${icon('check')}<div><b>League synced to the cloud ✓</b><small>Teams, players and matches are saved privately in your cloud account. Any device that signs in will get this data.</small></div></div>`
    :st==='syncing'
-   ?`<div class="banner">${icon('radio')}<div><b>Syncing to Supabase…</b><small>Your league is being saved to the cloud right now.</small></div></div>`
+   ?`<div class="banner">${icon('radio')}<div><b>Syncing to the cloud…</b><small>Your league is being saved to the cloud right now.</small></div></div>`
    :st==='error'
-   ?`<div class="banner warn">${icon('info')}<div><b>Cloud sync failed</b><small>${esc(S.league?.err||'Unknown error')}. Data is still safe on this device. Check your Supabase connection below.</small></div></div>`
-   :`<div class="banner">${icon('globe')}<div><b>Supabase ready</b><small>Sign in as a scorer to sync your league.</small></div></div>`;
+   ?`<div class="banner warn">${icon('info')}<div><b>Cloud sync failed</b><small>${esc(friendlyErr(S.league?.err)||'Unknown error')}. Data is still safe on this device. Check your cloud connection below.</small></div></div>`
+   :`<div class="banner">${icon('globe')}<div><b>Cloud ready</b><small>Sign in as a scorer to sync your league.</small></div></div>`;
  }
 
  const canPeople=cloudReady()&&loggedIn()&&isAdmin(),canSystem=!cloudReady()||(loggedIn()&&isSuperAdmin()),sa=isSuperAdmin();
@@ -306,10 +330,11 @@ export function settings({embedded=false}={}){
  /* ── General ── */
  const general=setCard({ic:'sun',title:'Appearance',desc:'Dark is easier on the eyes at night matches; light is crisp in bright sun.',body:`<div class="theme-grid">${themeTile('auto','Auto',theme)}${themeTile('dark','Dark',theme)}${themeTile('light','Light',theme)}</div>`})
  +setCard({ic:'download',title:'Your data',desc:cloudReady()&&loggedIn()
-   ?'Teams, players and matches are saved on this device <b>and</b> in your private Supabase account. They restore automatically on any device you sign into.'
-   :'Data lives only on this device. Connect Supabase to sync across devices.',
+   ?'Teams, players and matches are saved on this device <b>and</b> in your private cloud account. They restore automatically on any device you sign into.'
+   :'Data lives only on this device. Connect to the cloud to sync across devices.',
   body:`<div class="act-grid">${actionTile({act:'export',ic:'download',label:'Export backup',desc:'Download everything as a file',primary:true})}${canWipeData()?fileTile({id:'restore',ic:'upload',label:'Restore',desc:'Load a backup file'}):''}</div>
   ${canWipeData()?`<details class="danger-zone"><summary>${icon('info')}<span>Advanced &amp; danger zone</span>${icon('chevdown','dz-chev')}</summary><div class="act-grid">${actionTile({act:'demo',ic:'star',label:'Load demo league',desc:'Replaces data with sample teams'})}${actionTile({act:'wipe',ic:'trash',label:'Erase all data',desc:'Cannot be undone — export first',danger:true})}${actionTile({act:'deleteunassigned',ic:'users',label:'Delete unassigned players',desc:'Players not in any squad',danger:true})}</div></details>`:''}`})
+ +setCard({ic:'clock',title:'Automatic backups',desc:'A copy of your league is kept on this device once a day (last 7 days). Use it to go back if something gets changed by mistake.',body:(S.snaps?.length?`<ul class="snap-list">${S.snaps.map(x=>{const lb=dayStr(x.id);return `<li><div><b>${esc(lb)}</b><span class="muted">${x.teams} teams · ${x.matches} matches</span></div><div class="snap-btns"><button class="btn sm ghost" data-act="snapdl" data-id="${esc(x.id)}">Download</button>${canWipeData()?`<button class="btn sm" data-act="snaprestore" data-id="${esc(x.id)}" data-label="${esc(lb)}">Restore</button>`:''}</div></li>`}).join('')}</ul>`:'<p class="muted">No automatic backup yet. The first one is saved after you add some data.</p>')})
  +((isAdmin()||!cloudReady())&&releaseHistory(S.db,'',1).length?setCard({ic:'swap',title:'Release log',cls:'rl-card wide',desc:'Every player released from a team, newest first. Restore puts the player back into the same team.',body:releaseLogHtml('',{limit:12,showTeam:true})}):'')
  +(cloudReady()?'':setCard({ic:'lock',title:'Security',desc:pinIsDefault()?'Still using the old factory PIN, which is public. Change it so only your scorers can unlock the studio.':'Your device PIN is set. Change it any time — you will need the current one.',body:`<div class="act-grid">${actionTile({act:'changepin',ic:'lock',label:'Change PIN',desc:'Locks the studio on this device',primary:true})}</div>`}));
 
@@ -326,18 +351,18 @@ export function settings({embedded=false}={}){
 
  /* ── System ── */
  const rules=cloudReady()&&loggedIn()&&sa?setCard({ic:'shield',title:'Match rules &amp; health',badge:roleBadge,tone:'gold',desc:'Set who may score matches, check the system and read the audit log. The database enforces these rules.',
-  body:(S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need <code>010_match_assignments.sql</code>.</p>')
+  body:(S.settings?`<div class="setup-status"><span class="chip ${S.settings.require_scorer_assignment?'done':'bad'}">${icon(S.settings.require_scorer_assignment?'check':'info','chip-ic')} ${S.settings.require_scorer_assignment?'One assigned scorer per match':'Assignment NOT required'}</span><span class="chip ${S.settings.lock_completed_matches?'done':''}">${S.settings.lock_completed_matches?'Finished results locked':'Results unlocked'}</span><span class="chip">Device lock ${esc(S.settings.session_ttl_seconds)} s</span></div>`:'<p class="mini">Match rules need the latest database update.</p>')
   +`<div class="act-grid">${actionTile({act:'matchrules',ic:'sliders',label:'Match rules',desc:'Assignment, locking, device lock',primary:true})}${actionTile({act:'healthcheck',ic:'check',label:'Health check',desc:'Is the database set up right?'})}${actionTile({act:'auditlog',ic:'info',label:'Audit log',desc:'Who changed what'})}</div>`}):'';
- const supa=setCard({ic:'globe',title:'Supabase connection',desc:'This is what makes data appear on other devices. The same credentials must be in <code>public-config.js</code> (or Vercel env vars) so viewers can read live scores without signing in.',
+ const supa=setCard({ic:'globe',title:'Cloud connection',desc:'This is what makes data appear on other devices. The same connection details must also be set in the hosting settings of the app so viewers can read live scores without signing in.',
   body:`<div class="setup-status">${cloudReady()?`<span class="chip done">${icon('check','chip-ic')} Connected</span>`:`<span class="chip bad">${icon('info','chip-ic')} Not connected</span>`}${loggedIn()?`<span class="chip ok">${icon('check','chip-ic')} Signed in as ${esc(who())}</span>`:cloudReady()?`<span class="chip">${icon('lock','chip-ic')} Not signed in</span>`:''}</div>
-  ${cloudReady()&&loggedIn()&&!sa?`<p class="mini">The connection is managed by the Super Admin. Only they can change the project URL or key on a connected app.</p>`:`<form class="form" data-form="cloud">
+  ${viaGateway()?`<p class="mini">The cloud connection is built into this app and managed by whoever hosts it. Nothing to set up here.</p>`:cloudReady()&&loggedIn()&&!sa?`<p class="mini">The connection is managed by the Super Admin. Only they can change the project URL or key on a connected app.</p>`:`<form class="form" data-form="cloud">
    <label for="sburl">Project URL</label>
-   <input id="sburl" name="url" placeholder="https://xxxx.supabase.co" value="${esc(cfg.url||'')}" autocomplete="off">
-   <label for="sbkey">Publishable / anon key <small>(NOT the service_role key)</small></label>
-   <div class="pw-wrap"><input id="sbkey" name="key" type="password" placeholder="sb_publishable_… or eyJ…" value="${esc(cfg.key||'')}" autocomplete="off" spellcheck="false"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show key" aria-pressed="false">${icon('eye')}</button></div>
+   <input id="sburl" name="url" placeholder="Paste your project web address" value="${esc(cfg.url||'')}" autocomplete="off">
+   <label for="sbkey">Public key <small>(never use the secret key)</small></label>
+   <div class="pw-wrap"><input id="sbkey" name="key" type="password" placeholder="Paste your public key" value="${esc(cfg.key||'')}" autocomplete="off" spellcheck="false"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show key" aria-pressed="false">${icon('eye')}</button></div>
    <div class="row"><button class="btn primary" type="submit">${icon('check')} Save connection</button></div>
   </form>`}
-  <p class="mini mt">Required SQL migrations (run in order in Supabase → SQL Editor):<br><code>001_complete.sql</code> → … → <code>013_presence.sql</code> → <code>014_password_nudge.sql</code> (the file list is in <code>README.md</code>)</p>`});
+  <p class="mini mt">Database setup: run the numbered setup scripts that came with the app, in order. The full list is in the setup guide.</p>`});
  const systemHtml=rules+supa;
 
  const panel=(k,html)=>`<div class="set-panel" data-panel="${k}"${k===cur?'':' hidden'}>${html}</div>`;
@@ -359,7 +384,7 @@ export function me(){
  const both=hasRole('team_admin')&&(hasRole('player')||!!p);
  const portal=S.playerPortal,ps=portal?.stats;
  const playerDashboard=p?`<section class="card pad"><h3>My player stats</h3><p class="muted">Your performances from matches that were published with Go live.</p>
-  ${portal?.loading?'<p class="muted">Loading your published matches…</p>':portal?.error?`<p class="muted">Could not load match history: ${esc(portal.error)}</p>`:ps?.matches?`<div class="stat-strip">${tile('Matches',ps.matches)}${tile('Runs',ps.runs)}${tile('Batting average',ps.outs?fx(ps.runs/ps.outs,1):'—')}${tile('Strike rate',ps.ballsFaced?fx(100*ps.runs/ps.ballsFaced,1):'—')}${tile('Wickets',ps.wickets)}${tile('Bowling economy',ps.bowlingBalls?fx(6*ps.bowlingRuns/ps.bowlingBalls,2):'—')}</div>
+  ${portal?.loading?'<p class="muted">Loading your published matches…</p>':portal?.error?`<p class="muted">Could not load match history: ${esc(friendlyErr(portal.error))}</p>`:ps?.matches?`<div class="stat-strip">${tile('Matches',ps.matches)}${tile('Runs',ps.runs)}${tile('Batting average',ps.outs?fx(ps.runs/ps.outs,1):'—')}${tile('Strike rate',ps.ballsFaced?fx(100*ps.runs/ps.ballsFaced,1):'—')}${tile('Wickets',ps.wickets)}${tile('Bowling economy',ps.bowlingBalls?fx(6*ps.bowlingRuns/ps.bowlingBalls,2):'—')}</div>
    <div class="sect"><h3>Recent performances</h3></div><div class="picklist">${portal.history.slice(0,8).map(m=>`<div class="pick"><span><b>vs ${esc(m.opponent||'—')}</b><small>${esc(dateStr(m.updatedAt))}${m.teamScore?` · ${esc(m.teamScore)}`:''}${m.result?` · ${esc(m.result)}`:''}</small></span><em>${m.bat.balls||m.bat.runs?`Bat ${m.bat.runs}${m.bat.outs?'':'*'} (${m.bat.balls})`:''}${m.bat.balls||m.bat.runs?' · ':''}${m.bowl.balls||m.bowl.wickets?`Bowl ${m.bowl.wickets}/${m.bowl.runs}`:''}</em></div>`).join('')}</div>`:'<p class="muted">No published matches found yet. Your scorer or Team Admin must publish a match with Go live before it appears here.</p>'}
   <p class="mini mt">Only intentionally published scorecards are available here. Offline or unpublished matches remain private to the scorer.</p></section>`:'';
  const playerCard=p

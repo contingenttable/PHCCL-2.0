@@ -1,5 +1,5 @@
 /* Release Desk — UI. One sheet for single AND bulk release, a live impact check, reason chips, and a restorable history. */
-import {esc,icon} from './util.js';
+import {esc,icon,friendlyErr} from './util.js';
 import {S} from './state.js';
 import {av} from './ui.js';
 import {openSheet} from './sheets.js';
@@ -69,7 +69,7 @@ export async function releaseDesk(team,pre='',ctx={}){
    ctx.save?.();await ctx.sync?.(t);changed=true;
    ctx.notice?.(rows.length===1?`${rows[0].playerName} released from ${t.name}`:`${rows.length} players released from ${t.name}`,'ok');
    s.close(true);
-  }catch(ex){err.textContent=ex.message||'Could not release';err.hidden=false;go.disabled=false}};
+  }catch(ex){err.textContent=friendlyErr(ex.message)||'Could not release';err.hidden=false;go.disabled=false}};
  await s.done;return changed;
 }
 

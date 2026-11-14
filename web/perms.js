@@ -10,6 +10,7 @@
    Device-PIN mode (no Supabase): the PIN holder is the owner → everything allowed.
    NOTE: this is a UI guard. Real enforcement needs shared server tables with RLS (see audit). */
 import {S} from './state.js';
+import {xiLocked} from './xi.js';
 import {cloudReady,loggedIn,myRoles} from './cloud.js';
 
 const owns=(ids,t)=>!!t&&(ids||[]).some(i=>i===t.id||i===t.cloudId);
@@ -37,6 +38,9 @@ export const canWipeData=()=>open()||mayWipeData(ctx().roles);
 export const linkTeamFor=(roles,ids,teamsOfPlayer)=>{const ts=teamsOfPlayer||[];const t=ts.find(x=>mayEditTeam(roles,ids,x));return t||(top(roles)?{}:null)};
 export const canLinkPlayer=pid=>cloudReady()&&loggedIn()&&!!linkTeamFor(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const linkTeamOf=pid=>linkTeamFor(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
+/* Playing XI: admins any time; a Team Admin only for their own team and only until the match has started. */
+export const mayDeclareXi=(roles,ids,team,locked)=>top(roles)||(roles.includes('team_admin')&&owns(ids,team)&&!locked);
+export const canDeclareXi=(team,f)=>open()||mayDeclareXi(ctx().roles,ctx().ids,team,xiLocked(f));
 export const canSplitPlayer=pid=>open()||maySplitPlayer(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const canReleasePlayer=t=>open()||mayReleasePlayer(ctx().roles,ctx().ids,t);
 export const canForceRelease=()=>open()||mayForceRelease(ctx().roles);

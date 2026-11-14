@@ -20,6 +20,7 @@ Two numbers are reused (`001`, `002`, `003`, `004`) because the project grew fro
 | 13 | `013_presence.sql` | |
 | 14 | `014_password_nudge.sql` | optional |
 | 15 | `015_league_directory.sql` | **Players see all teams + squads** (read-only directory, admin team backfill) |
+| 16 | `016_fan_zone.sql` | optional · **Predict the winner + live reactions** for viewers (anonymous, rate-limited) |
 
 **Not part of a fresh install:** the older line (`001_phccl`, `002_live_publish`, `003_admin_roles`, `004_league_sync`) now lives in `legacy/` so the numbers no longer clash.
 Run only the ones your database is missing, and run `supabase/diagnostics.sql` afterwards.

@@ -63,7 +63,7 @@ const SET={require_scorer_assignment:true,scorers_may_self_assign:true,lock_comp
 test('Super Admin sees match rules, health check, audit log and the rule chips',async()=>{
  const h=await page(['super_admin'],SET);
  for(const a of ['matchrules','healthcheck','auditlog','listmatches','listallusers'])assert.ok(h.includes(`data-act="${a}"`),a);
- assert.match(h,/One assigned scorer per match/);assert.match(h,/Device lock 90 s/);assert.match(h,/014_password_nudge\.sql/);
+ assert.match(h,/One assigned scorer per match/);assert.match(h,/Device lock 90 s/);assert.match(h,/Database setup: run the numbered setup scripts/);assert.doesNotMatch(h,/<code>/);
 });
 test('rules switched off are shown as a warning chip',async()=>{
  const h=await page(['super_admin'],{...SET,require_scorer_assignment:false});assert.match(h,/Assignment NOT required/);
