@@ -141,6 +141,7 @@ export const friendlyErr=raw=>{
  let m=String(raw?.message??raw??'').trim();
  if(!m)return '';
  if(/failed to fetch|networkerror when attempting|load failed|network request failed/i.test(m))return 'No internet connection — check your network and try again';
+ if(/failed to parse filter|server http 5\d\d|service unavailable|bad gateway|not found$/i.test(m))return 'Scoreboard is not responding right now — please tap Retry in a moment';
  if(/jwt expired|invalid jwt|token (is )?expired/i.test(m))return 'Your session expired — please sign in again';
  if(/row-level security|permission denied|\b42501\b/i.test(m))return 'You do not have permission to do that';
  if(/PGRST\d+|schema cache|could not find the (function|table)|relation \S+ does not exist/i.test(m))return 'A database update is needed — ask the administrator to apply the latest update first';

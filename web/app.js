@@ -1058,6 +1058,7 @@ const A={
   if(!(await confirmSheet(`Delete ${p.name}?`,msg,{ok:'Delete player',danger:true})))return;
   try{deletePlayer(S.db,p.id);save();location.hash='#/teams';notice(`${p.name} deleted`,'ok')}catch(err){notice(err.message,'bad')}
  },
+ retrypub(){dispatchEvent(new CustomEvent('phccl:refresh'))},
  async snaprestore(el){if(!canWipeData())return deny('restore a backup (it replaces all league data)');if(!(await confirmSheet('Restore this backup?','This replaces all data on this device with the automatic backup from '+el.dataset.label+'.',{ok:'Restore',danger:true})))return;const r=await getSnap(el.dataset.id);try{if(!r?.data)throw Error('Backup not found');applyBackup({format:'phccl-backup',data:r.data})}catch(err){notice(friendlyErr(err.message),'bad')}},
  async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},

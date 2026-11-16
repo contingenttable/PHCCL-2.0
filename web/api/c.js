@@ -30,8 +30,8 @@ export default async function handler(req){
   const target=base+'/'+p+(q?'?'+q:'');
   let res;
   try{
-    res=await fetch(target,{method:req.method,headers:h,body:['GET','HEAD'].includes(req.method)?undefined:await req.arrayBuffer(),redirect:'manual'});
-  }catch{return json(502,{message:'Service unavailable'})}
+    res=await fetch(target,{method:req.method,headers:h,body:['GET','HEAD'].includes(req.method)?undefined:await req.arrayBuffer(),redirect:'manual',signal:AbortSignal.timeout(15000)});
+  }catch(e){return e?.name==='TimeoutError'?json(504,{message:'Service timed out'}):json(502,{message:'Service unavailable'})}
 
   // Public, read-only scoreboard reads are identical for every viewer, so let the CDN answer most of them:
   // many viewers -> one upstream call every few seconds (keeps free-plan quotas safe).
