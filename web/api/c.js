@@ -14,6 +14,9 @@ export default async function handler(req){
   const u=new URL(req.url);
   const p=(u.searchParams.get('p')||'').replace(/^\/+/,'');
   u.searchParams.delete('p');
+  // Vercel's rewrite can also leak the matched path into the query as a bare key (e.g. ?rest/v1/phccl_league_state).
+  // PostgREST then reads it as a filter -> "failed to parse filter (rest/v1/...)". Strip those keys.
+  for(const k of [...u.searchParams.keys()]){if(k===p||k==='path'||/^(rest|auth|storage|functions)\/v1\//.test(k))u.searchParams.delete(k)}
   if(!ALLOWED_PATH.test(p)||p.split('/').some(s=>s==='..'||s==='.'))return json(404,{message:'Not found'});
   if(!['GET','HEAD','POST','PATCH','PUT','DELETE'].includes(req.method))return json(405,{message:'Method not allowed'});
 
