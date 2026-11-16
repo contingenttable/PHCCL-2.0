@@ -7,3 +7,6 @@
 * **While scoring:** only the declared XI is offered for batters, bowlers and fielders.
 * **Viewers:** the Squads tab shows the Playing XI first with C / WK tags.
 * **Sync:** the declaration lives in the league data, which is saved to the cloud by signed-in scorers/admins. Ask the team admin to declare a little before the match and the scorer to refresh the league (reopen the app) before starting.
+
+## Printable team sheet
+On the Playing XI bar, "Print team sheet" opens both declared XIs (with C and WK) as a print / save-as-PDF page.

@@ -25,8 +25,8 @@ export function openSheet(title,html,{cls=''}={}){
 }
 export const closeAllSheets=()=>document.querySelectorAll('#sheetRoot .sheet-wrap [data-close]').forEach(b=>b.closest('.sheet-wrap')&&b.click());
 
-export function confirmSheet(title,msg,{ok='Confirm',danger=false}={}){
- const s=openSheet(title,`<p class="muted">${esc(msg)}</p><div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn ${danger?'danger':'primary'}" data-ok>${esc(ok)}</button></div>`,{cls:'sm'});
+export function confirmSheet(title,msg,{ok='Confirm',cancel='Cancel',danger=false}={}){
+ const s=openSheet(title,`<p class="muted">${esc(msg)}</p><div class="sheet-actions"><button class="btn" data-close>${esc(cancel)}</button><button class="btn ${danger?'danger':'primary'}" data-ok>${esc(ok)}</button></div>`,{cls:'sm'});
  s.body.querySelector('[data-ok]').onclick=()=>s.close(true);return s.done.then(v=>!!v);
 }
 

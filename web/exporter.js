@@ -122,3 +122,14 @@ export function openPrint(title,bodyHtml){
  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>body{font:14px system-ui,sans-serif;margin:24px;color:#111}h1{margin:0 0 4px}.res{margin:0 0 16px;font-weight:700}table{border-collapse:collapse;width:100%;margin-bottom:18px}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f1f1f1}.ft{color:#777;font-size:12px}</style>${bodyHtml}`);
  w.document.close();w.focus();setTimeout(()=>w.print(),300);return true;
 }
+
+/* Printable team sheet: both Playing XIs for one fixture (for the umpires / match referee). */
+export function teamSheetHtml(db,f,nameOf=id=>id){
+ const esc2=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ const pn=id=>db.players.find(p=>p.id===id)?.name||id;
+ const side=tid=>{const t=db.teams.find(x=>x.id===tid),x=f.xi?.[tid];
+  const rows=x?x.ids.map((id,i)=>`<tr><td>${i+1}</td><td>${esc2(pn(id))}${id===x.captain?' (C)':''}${id===x.keeper?' (WK)':''}</td></tr>`).join(''):'<tr><td colspan="2">Not declared yet</td></tr>';
+  return `<h2>${esc2(t?.name||nameOf(tid))}</h2><table><tr><th>#</th><th>Player</th></tr>${rows}</table>`};
+ const tn=db.tournaments.find(t=>t.id===f.tournamentId);
+ return `<h1>${esc2(nameOf(f.home))} vs ${esc2(nameOf(f.away))}</h1><p class="res">${esc2(tn?.name||'')}${f.label?' · '+esc2(f.label):''}${f.venue?' · '+esc2(f.venue):''}</p>${side(f.home)}${side(f.away)}<p class="ft">Playing XI · PHCCL</p>`;
+}

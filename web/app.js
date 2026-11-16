@@ -19,9 +19,11 @@ const EX=()=>import('./exporter.js');
 import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
+import {momentsBetween,showMoments} from './moments.js';
 import * as BC from './broadcast.js';
 import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
+import {startSO,needsSO,soWinner} from './engine.js';
 import {xiSheet} from './xi-ui.js';
 import {setXi,clearXi,xiOf,xiLocked,sizeFor,copyXiToMatch,squadFor} from './xi.js';
 import {canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
@@ -31,7 +33,7 @@ import './luxe.js';
 import './lux-pro.js';
 import './luxe-max.js';
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
-import {assignTeamAdmin} from './cloud.js';
+import {assignTeamAdmin,fanReset} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';
 import {registerMatch,reassignMatch,cancelMatch,reopenMatch,myAssignedMatches,listMatchAssignments,claimScoring,releaseScoring,getSettings,setSetting,systemHealth,listAdminLog,toEmail,shortName} from './cloud.js';
 import {classify,stopsBroadcast,mayAssignOthers,buildSetup,matchTitle,applyAssignment,scoringBlock} from './assign.js';
@@ -189,6 +191,7 @@ export function render(){
  transition(()=>paint(r),r);
 }function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
+ if(r.mode==='viewer'&&page==='live'&&key!==lastKey)S.pub.viewerTab='live';   // opening #/v/live must show Live, not whichever tab was open last
  const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
  view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.dataset.page=r.page;document.body.classList.toggle('is-gate',r.mode==='gate');
  
@@ -263,7 +266,7 @@ addEventListener('hashchange',()=>{BC.stopMesh();render()});addEventListener('on
 let pubBusy=false,pubCache=new Map();
 async function refreshPub(){
  if(!cloudReady()||pubBusy)return;pubBusy=true;
- const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null;
+ const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
  try{
   // Only changed matches are downloaded in full; the schedule row rides along in the same list.
   const all=await syncPublic(pubCache);
@@ -275,6 +278,7 @@ async function refreshPub(){
  }catch(err){S.pub.err=err.message;S.pub.rows??=[];S.pub.schedule??=null}
  S.pub.at=Date.now();pubBusy=false;
  const r=route();if(r.mode!=='viewer'&&r.mode!=='broadcast')return;
+ if(r.mode==='viewer'&&oldRows&&!S.pub.err){try{showMoments(momentsBetween(oldRows,VW.snaps()))}catch{}}
  const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':'live';
  if(first||oldErr!==S.pub.err){paint(r);return}
  if(VW.sigOf()===oldSig)return;
@@ -308,7 +312,8 @@ function updateGoLive(){
 async function pushNow(){
  const m=matchById(bcId);if(!m){setBc('');return setSync('off')}
  if(!navigator.onLine)return setSync('syncing','Offline — will sync when back online');
- try{await publish(m,S.db,project);setSync('live');if(isFinal(m)){setBc('');setTimeout(()=>setSync('off'),2500)}}
+ const pm=m.parentId?S.db.matches.find(x=>x.id===m.parentId):null;           // a Super Over is published inside its match
+ try{await publish(pm||m,S.db,project);setSync('live');if(isFinal(m)){setBc('');setTimeout(()=>setSync('off'),2500)}}
  catch(err){const c=classify(err);
   if(stopsBroadcast(c.kind)){                                      // not ours any more / finished / another device took over → stop publishing, keep scoring locally
    clearTimeout(bcTimer);setBc('');setSync('off');
@@ -485,7 +490,21 @@ async function ensurePlayers(){
 function closeInnings(){
  const c=current();if(!c)return;const{m,inn}=c;
  if(m.innings.length===1){inn.status='completed';const s=project(inn,m.rules),nx=emptyInnings(inn.bowling,inn.batting);nx.target=s.runs+1;m.innings.push(nx);carryPenalties(m,nx);save();notice(`Innings break · ${name(inn.batting)} ${s.runs}/${s.wickets} · target ${nx.target}`);setTimeout(()=>A.setup(),350)}
- else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f)f.status='played';if(f){const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');FX.burst({big:true})}
+ else if(m.isSuperOver){                                              // the Super Over itself finished
+  inn.status='completed';m.status='completed';
+  const pm=S.db.matches.find(x=>x.id===m.parentId);
+  if(pm){pm.result=resultText(pm,name);const w=soWinner(pm);if(w)pm.soPending=false;
+   const f=S.db.fixtures.find(x=>x.matchId===pm.id),tt=f&&S.db.tournaments.find(x=>x.id===f.tournamentId);if(w&&f){f.status='played';if(tt)resolveBracket(S.db,tt)}
+   save();notice(w?`${name(w)} won the Super Over`:'Super Over tied too','ok');if(w)FX.burst({big:true});else setTimeout(()=>askSO(pm),400)}
+  else save()}
+ else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(needsSO(m))m.soPending=true;if(f&&!m.soPending){f.status='played';const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');if(m.soPending)setTimeout(()=>askSO(m),700);else FX.burst({big:true})}
+}
+/* Tied match: offer a Super Over (the public result stays "live" until the scorer decides, because finished results are locked on the server). */
+async function askSO(m){
+ if(!needsSO(m)&&!m.soPending)return;
+ const go=await confirmSheet('Match tied',`${name(m.teamA)} and ${name(m.teamB)} finished level. Play a Super Over to decide the winner?`,{ok:'Start Super Over',cancel:'Keep as tie'});
+ if(go)return A.startso({dataset:{id:m.id}});
+ m.soPending=false;const f=S.db.fixtures.find(x=>x.matchId===m.id);if(f){f.status='played';const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();notice('Match kept as a tie','ok');
 }
 async function addBall(d){
  const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
@@ -847,6 +866,18 @@ const A={
     if(ko){if(v.ids.length<ko)throw Error(`A ${ko}-team knockout needs at least ${ko} teams`);t.knockout={size:ko,perGroup:Math.ceil(ko/groups),thirdPlace:v.ko==='sf3'};fixtures.push(...buildKnockout(t,{size:ko,thirdPlace:v.ko==='sf3'}))}
     S.db.tournaments.push(t);S.db.fixtures.push(...fixtures);save();notice('Tournament created','ok')
    }catch(err){notice(err.message,'bad')}},
+ async startso(el){
+  const m=S.db.matches.find(x=>x.id===el.dataset.id);if(!m)return;
+  if(cloudReady()&&loggedIn()){const blk=scoringBlock(m,myEmail(),myRoles());if(blk)return notice(blk,'bad')}
+  if(!needsSO(m))return notice('This match does not need a Super Over','bad');
+  try{const so=startSO(m);m.soPending=true;S.selected=so.id;save();location.hash='#/score';render();notice(`Super Over${so.round>1?' #'+so.round:''} · ${name(so.teamA)} bat first`,'ok');setTimeout(()=>A.setup(),350)}catch(err){notice(friendlyErr(err.message),'bad')}
+ },
+ async resetfan(el){const id=el.dataset.id;if(!(await confirmSheet('Reset fan zone','This clears all predictions and reactions for this match. It cannot be undone.',{ok:'Reset',danger:true})))return;
+  try{const r=await fanReset(id);notice(`Fan zone cleared (${r?.predictions??0} predictions, ${r?.reactions??0} reaction counters)`,'ok')}catch(err){notice(/42883|PGRST202|does not exist/i.test(String(err.message))?'Run migration 017 first':classify(err).text,'bad')}},
+ openmain(el){S.selected=el.dataset.id;save();render()},
+ openso(el){const m=S.db.matches.find(x=>x.id===el.dataset.id);if(!m?.so)return;S.selected=m.so.id;save();location.hash='#/score';render()},
+ keeptie(el){const m=S.db.matches.find(x=>x.id===el.dataset.id);if(m)askSO(m)},
+ async printxi(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;const {teamSheetHtml,openPrint}=await EX();if(!openPrint(`${name(f.home)} vs ${name(f.away)}`,teamSheetHtml(S.db,f,name)))notice('Allow pop-ups to print or save as PDF','bad')},
  async declarexi(el){
   const f=S.db.fixtures.find(x=>x.id===el.dataset.id),t=teamById(el.dataset.team);if(!f||!t)return;
   if(!canDeclareXi(t,f))return deny(xiLocked(f)?'change the Playing XI after the match has started':'declare this team\u2019s Playing XI');
@@ -1336,8 +1367,8 @@ const A={
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
   if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');
-  if(bcId===c.m.id){if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
-   clearTimeout(bcTimer);try{await unpublish(c.m.id)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(c.m.id).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
+  if(bcId===c.m.id){const pubId=c.m.parentId||c.m.id;if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
+   clearTimeout(bcTimer);try{await unpublish(pubId)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(pubId).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
   const blk=scoringBlock(c.m,myEmail(),myRoles());if(blk)return notice(blk,'bad');
   if(!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
   const reg=await registerForMatch(c.m);if(!reg)return;               // the match must have ONE assigned scorer

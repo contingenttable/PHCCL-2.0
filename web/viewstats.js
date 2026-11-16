@@ -21,3 +21,25 @@ export function partnershipRuns(inn,maxWickets=10){
  if(inn&&(inn.balls>0)&&(inn.wickets||0)<maxWickets&&f.length===(inn.wickets||0)){const tail=Math.max(0,(inn.runs||0)-prev);if(tail>0||!f.length)out.push({wkt:f.length+1,runs:tail,unbroken:true})}
  return out;
 }
+
+/* Rivalry between two teams, from published matches: record, meetings, form, standout players. */
+export function rivalryOf(rows,a,b){
+ const r={a,b,aWins:0,bWins:0,ties:0,played:0,meetings:[],formA:[],formB:[],topBat:null,topBowl:null};
+ if(!a||!b||a===b)return r;
+ const bat=new Map(),bowl=new Map(),done=(rows||[]).filter(x=>x?.snap?.status==='completed'&&(x.snap.winner||x.snap.tie));
+ const form=(t,list)=>{for(const x of done){const s=x.snap;if(s.teamA!==t&&s.teamB!==t)continue;list.push(s.tie?'T':s.winner===t?'W':'L');if(list.length>=5)break}};
+ form(a,r.formA);form(b,r.formB);
+ for(const x of done){
+  const s=x.snap;if(!((s.teamA===a&&s.teamB===b)||(s.teamA===b&&s.teamB===a)))continue;
+  r.played++;if(s.tie)r.ties++;else if(s.winner===a)r.aWins++;else r.bWins++;
+  if(r.meetings.length<5)r.meetings.push({id:x.id,winner:s.tie?'':s.winner,result:s.result||''});
+  for(const i of s.innings||[]){
+   for(const p of i.batters||[]){const k=p.name,v=bat.get(k)||{name:k,team:i.batting,runs:0};v.runs+=p.runs;bat.set(k,v)}
+   for(const p of i.bowlers||[]){const k=p.name,v=bowl.get(k)||{name:k,team:i.bowling,wkts:0,runs:0};v.wkts+=p.wickets;v.runs+=p.runs;bowl.set(k,v)}
+  }
+ }
+ r.topBat=[...bat.values()].sort((p,q)=>q.runs-p.runs)[0]||null;
+ r.topBowl=[...bowl.values()].filter(p=>p.wkts>0).sort((p,q)=>q.wkts-p.wkts||p.runs-q.runs)[0]||null;
+ if(r.topBat&&r.topBat.runs<=0)r.topBat=null;
+ return r;
+}

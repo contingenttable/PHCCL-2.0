@@ -1,6 +1,7 @@
 /* Public snapshot: the ONLY shape of data that leaves the scorer's device, plus the read-side helpers the
    viewer arena uses. Pure functions (no DOM, no network) so they can be unit-tested. */
 import {outcome,lastOver,overSeries} from './insights.js';
+import {soWinner} from './engine.js';
 
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
 const str=(v,max=80)=>String(v??'').slice(0,max);
@@ -26,7 +27,7 @@ export function buildSnapshot(m,db,project){
    commentary:p.commentary.slice(-40).map(x=>({ball:x.ball,text:x.text})),
    ovr:overSeries(inn,m.rules).slice(0,40).map(o=>[o.runs,o.wickets])};
  });
- return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',venue:m.venue||'',
+ return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',so:soBlock(db,m,project,nm),venue:m.venue||'',
   toss:m.toss?{winner:nm(m.toss.winner),elected:m.toss.elected==='bowl'?'bowl':'bat'}:undefined,
   squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
 }
@@ -36,7 +37,7 @@ export function normalizeRow(row){
  const x=row?.score_snapshot||{};
  const ints=(a,f)=>(Array.isArray(a)?a:[]).slice(0,40).map(f);
  return {id:str(row?.id,40),updatedAt:str(row?.updated_at||x.updatedAt,40),snap:{
-  teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),
+  teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),so:cleanSo(x.so),
   venue:str(x.venue),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   toss:x.toss?{winner:str(x.toss.winner),elected:x.toss.elected==='bowl'?'bowl':'bat'}:null,
   xi:cleanXi(x.xi),
@@ -90,6 +91,7 @@ export function aggregate(snaps){
  const by=(m,k,asc=false)=>[...m.values()].sort((p,q)=>asc?p[k]-q[k]:q[k]-p[k]);
  return {
   totals:{matches,runs,wickets:wkts,fours,sixes},
+  allBat:[...bat.values()],allBowl:[...bowl.values()],
   batters:by(bat,'runs').filter(x=>x.runs>0).slice(0,10),
   sixers:by(bat,'sixes').filter(x=>x.sixes>0).slice(0,10),
   bowlers:[...bowl.values()].sort((p,q)=>q.wickets-p.wickets||p.runs-q.runs).filter(x=>x.wickets>0).slice(0,10),
@@ -103,3 +105,11 @@ export const dcOf=i=>(i.balls||0)+(i.extras?.wide||0)+(i.extras?.noBall||0);
 /* Declared Playing XI (names only) so viewers can see who is in the team. */
 const xiSide=(db,m,tid)=>{const d=m.xi?.[tid];if(!d?.ids?.length)return null;const n=id=>db.players.find(p=>p.id===id)?.name||'';return{names:d.ids.map(n).filter(Boolean),captain:n(d.captain),keeper:n(d.keeper)}};
 const cleanXi=x=>{const side=v=>v&&Array.isArray(v.names)&&v.names.length?{names:v.names.slice(0,15).map(n=>String(n).slice(0,60)),captain:String(v.captain||'').slice(0,60),keeper:String(v.keeper||'').slice(0,60)}:null;const a=side(x?.a),b=side(x?.b);return a||b?{a,b}:undefined};
+
+/* Super Over summary for viewers: two short lines and who won. */
+const soBlock=(db,m,project,nm)=>{const s=m.so;if(!s?.innings?.length)return undefined;
+ const w=soWinner(m);
+ return{round:s.round||1,status:s.status==='completed'?'completed':'live',winner:w?nm(w):'',teams:s.innings.map(i=>{const p=project(i,s.rules);return{name:nm(i.batting),runs:p.runs,wickets:p.wickets,overs:String(p.overs)}})};
+};
+const cleanSo=x=>{if(!x||!Array.isArray(x.teams)||!x.teams.length)return undefined;
+ return{round:Math.max(1,Math.min(9,+x.round||1)),status:x.status==='completed'?'completed':'live',winner:String(x.winner||'').slice(0,60),teams:x.teams.slice(0,2).map(t=>({name:String(t?.name||'').slice(0,60),runs:Math.max(0,+t?.runs||0),wickets:Math.max(0,+t?.wickets||0),overs:String(t?.overs??'').slice(0,8)}))};};

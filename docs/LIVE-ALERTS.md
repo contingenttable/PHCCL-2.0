@@ -1,0 +1,2 @@
+# Live alerts (viewers)
+While a viewer has the app open, each refresh is compared with the previous one. New wickets, sixes, fours, 50/100 milestones, team 50/100/150/200, Super Over start and final results pop up as a small banner (tap to open the match; vibrates on phones). The bell-off button mutes alerts until the tab is closed. No extra server calls: it uses the data already being polled. Limit: 3 banners per refresh.

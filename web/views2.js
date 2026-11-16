@@ -174,7 +174,7 @@ export function player(id){
 /* ---------- TOURNAMENTS ---------- */
 function xiBar(f,m){if(m||!f.home||!f.away||['cancelled','played'].includes(f.status))return '';
     return `<div class="fx-xi" role="group" aria-label="Playing XI">${['home','away'].map(k=>{const t=teamById(f[k]);if(!t)return '';const ok=!!xiOf(f,t.id),can=canDeclareXi(t,f);
-     return can?`<button class="btn sm ${ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(t.id)}">${ok?icon('check'):icon('users')}<span>${esc(t.name)} · Playing XI</span></button>`:`<span class="chip ${ok?'done':''}">${esc(t.name)} · XI ${ok?'ready':'pending'}</span>`}).join('')}</div>`}
+     return can?`<button class="btn sm ${ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(t.id)}">${ok?icon('check'):icon('users')}<span>${esc(t.name)} · Playing XI</span></button>`:`<span class="chip ${ok?'done':''}">${esc(t.name)} · XI ${ok?'ready':'pending'}</span>`}).join('')}${[f.home,f.away].some(id=>xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}<span>Print team sheet</span></button>`:''}</div>`}
 
 /* Playing XI page: the Team Admin's own upcoming fixtures, with one button per team they may declare for. */
 export function lineup(){

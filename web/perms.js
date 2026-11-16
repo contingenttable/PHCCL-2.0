@@ -32,6 +32,8 @@ const ctx=()=>({roles:loggedIn()?myRoles():[],ids:S.myAdminTeamIds||S.myTeamIds|
 export const canCreateTeam=()=>open()||mayCreateTeam(ctx().roles);
 export const canEditTeam=t=>open()||mayEditTeam(ctx().roles,ctx().ids,t);
 export const canEditPlayer=pid=>open()||mayEditPlayer(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
+export const mayResetFan=roles=>top(roles);
+export const canResetFan=()=>cloudReady()&&loggedIn()&&mayResetFan(ctx().roles);
 export const canWipeData=()=>open()||mayWipeData(ctx().roles);
 /* Link a login to a player: admins any player; a Team Admin only through a team they manage (the database re-checks this).
    Returns the team to link on ({} for a free player an admin links), or null when not allowed. */

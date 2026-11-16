@@ -9,3 +9,6 @@ Run `supabase/migrations/016_fan_zone.sql` once in the database editor. Until th
 * Cost: one tiny request every 30 s per viewer on a match page (not cached). Direct mode keeps this off Vercel.
 
 Player pages (`#/v/player/<name>`) need no setup: they are built from published matches (latest 40) and matched by player name.
+
+## Admin reset (migration 017)
+Run `017_fan_reset.sql` (after 016). Admins then see **Reset fan zone** on the scoring page of a match; it clears that match's predictions and reactions. Viewers and scorers cannot call it. Tested on a local Postgres engine: anon blocked, non-admin blocked, admin clears.

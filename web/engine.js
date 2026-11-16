@@ -187,7 +187,9 @@ export function standings(db,tournamentId,groupId=null){
   const ba=(a.wickets>=m.rules.maxWickets?m.overs*bp:a.balls),bb=(b.wickets>=m.rules.maxWickets?oversFor(m,m.innings[1])*bp:b.balls);
   x.p++;y.p++;x.for+=a.runs;x.against+=b.runs;x.ballsFor+=ba;x.ballsAgainst+=bb;y.for+=b.runs;y.against+=a.runs;y.ballsFor+=bb;y.ballsAgainst+=ba;
   const res=chaseResult(m,a,b);
-  if(res==='tie'){x.t++;y.t++;x.pts+=P.tie;y.pts+=P.tie}
+  const sw=res==='tie'?soWinner(m):null;
+  if(res==='tie'&&!sw){x.t++;y.t++;x.pts+=P.tie;y.pts+=P.tie}
+  else if(sw){const win=sw===x.id?x:y,lose=win===x?y:x;win.w++;win.pts+=P.win;lose.l++;beat(win.id,lose.id)}
   else{const win=res==='defend'?x:y,lose=win===x?y:x;win.w++;win.pts+=P.win;lose.l++;beat(win.id,lose.id)}
  }
  return rankRows(Object.values(tab).map(z=>({...z,nrr:z.ballsFor&&z.ballsAgainst?(z.for*(z.bp||6)/z.ballsFor-z.against*(z.bp||6)/z.ballsAgainst):0})),h2h,normalizeTieBreakers(t.tieBreakers));
@@ -297,6 +299,31 @@ export function chaseResult(m,x,y){
  const inn=m.innings[1],t=inn?.revised?inn.target:null;
  if(t!=null)return y.runs>=t?'chase':y.runs===t-1?'tie':'defend';
  return y.runs>x.runs?'chase':y.runs<x.runs?'defend':'tie';
+}
+
+/* ───── Super Over ─────
+   A tied match can be settled by a Super Over. It is stored INSIDE the match as m.so (a small match of its own: same teams, 1 over, 2 wickets)
+   and is NOT part of m.innings, so batting / bowling statistics and net run rate of the real match never change.
+   Winner = whoever scored more in the Super Over; a tied Super Over gives no winner (start another). */
+export const SO_DEFAULTS={overs:1,maxWickets:2};
+export function soWinner(m){
+ const s=m?.so;if(!s||s.status!=='completed'||(s.innings||[]).length<2)return null;
+ const x=project(s.innings[0],s.rules),y=project(s.innings[1],s.rules),r=chaseResult(s,x,y);
+ return r==='chase'?s.innings[1].batting:r==='defend'?s.innings[0].batting:null;
+}
+/* A match that ended level (not abandoned) and has no Super Over winner yet */
+export function needsSO(m){
+ if(!m||m.status!=='completed'||(m.innings||[]).length<2||soWinner(m))return false;
+ return chaseResult(m,project(m.innings[0],m.rules),project(m.innings[1],m.rules))==='tie';
+}
+export function startSO(m,{overs=SO_DEFAULTS.overs,maxWickets=SO_DEFAULTS.maxWickets}={}){
+ if(!needsSO(m))throw Error('A Super Over is only for a tied match');
+ if(m.so&&m.so.status==='live')throw Error('A Super Over is already in progress');
+ overs=Math.max(1,Math.min(5,Math.floor(+overs||1)));maxWickets=Math.max(1,Math.min(10,Math.floor(+maxWickets||2)));
+ const first=m.innings[1].batting,second=m.innings[1].bowling;            // the side that chased bats first
+ if(m.so){m.soHistory=[...(m.soHistory||[]),m.so]}
+ m.so={id:uid(),teamA:first,teamB:second,overs,rules:{...m.rules,maxWickets,maxOversPerBowler:overs},innings:[emptyInnings(first,second)],status:'live',createdAt:new Date().toISOString(),result:'',tournamentId:m.tournamentId||null,parentId:m.id,isSuperOver:true,round:(m.soHistory?.length||0)+1,scorerEmail:m.scorerEmail||'',xi:m.xi?JSON.parse(JSON.stringify(m.xi)):undefined};
+ return m.so;
 }
 
 /* ───── undo with redo ─────

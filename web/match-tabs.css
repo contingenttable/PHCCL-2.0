@@ -194,3 +194,72 @@ button.fz-r:active{transform:scale(.94)}.fz-r b{color:var(--muted);font-variant-
 .xi-up-r:first-child{border-top:0}.xi-up-r>div{display:grid;gap:2px;min-width:0}.xi-up-r small{color:var(--muted)}
 .xi-row input{appearance:auto;-webkit-appearance:auto;background:none;border:0;box-shadow:none;padding:0;margin:0;min-height:0;height:20px;width:20px}
 .lineup-card{display:grid;gap:10px}
+
+/* Live moments (viewer alerts) */
+#moments{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 60px);transform:translateX(-50%);z-index:60;display:grid;gap:8px;width:min(92vw,420px);pointer-events:none}
+.moment{pointer-events:auto;display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;background:var(--surface-2,#fff);color:var(--text,#111);border:1px solid var(--line,#ddd);box-shadow:0 10px 30px rgba(0,0,0,.22);text-decoration:none;animation:mo-in .35s cubic-bezier(.2,1.3,.4,1)}
+.moment.out{opacity:0;transform:translateY(-8px);transition:.35s}
+.moment .mo-e{font-size:26px;line-height:1}
+.moment .mo-t{flex:1;display:grid;min-width:0}.moment .mo-t b{font-size:14px}.moment .mo-t small{opacity:.65;font-size:12px}
+.moment .mo-x{background:none;border:0;font-size:15px;opacity:.55;cursor:pointer;padding:6px}
+.moment.wicket{border-left:5px solid #e5484d}.moment.six,.moment.hundred,.moment.fifty{border-left:5px solid #f5a524}.moment.four{border-left:5px solid #3b82f6}.moment.result,.moment.so{border-left:5px solid #22c55e}
+@keyframes mo-in{from{opacity:0;transform:translateY(-14px) scale(.92)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.moment{animation:none}}
+
+/* Awards */
+.aw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;padding:4px 0}
+.aw-c{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--line,#ddd);background:var(--surface-2,rgba(128,128,128,.12));color:var(--text,inherit);animation:mo-in .4s both;animation-delay:calc(var(--i,0)*60ms)}
+.aw-c .aw-e{font-size:28px}.aw-c div{display:grid;flex:1;min-width:0}.aw-c small{opacity:.65;text-transform:uppercase;letter-spacing:.06em;font-size:11px}.aw-c em{font-style:normal;opacity:.65;font-size:12px}.aw-c strong{font-size:13px;text-align:right}
+.aw-c.orange{border-left:5px solid #f97316}.aw-c.purple{border-left:5px solid #8b5cf6}.aw-c.sixer{border-left:5px solid #f5a524}.aw-c.blaster{border-left:5px solid #eab308}.aw-c.miser{border-left:5px solid #38bdf8}.aw-c.hs{border-left:5px solid #22c55e}
+.aw-xi{list-style:none;margin:0;padding:0;display:grid;gap:6px;counter-reset:x}.aw-xi li{counter-increment:x;display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:center;padding:8px 10px;border-radius:10px;background:var(--surface-2,rgba(128,128,128,.12))}
+.aw-xi li::before{content:counter(x);grid-row:span 2;font-weight:800;opacity:.45;width:20px}.aw-xi li small{opacity:.65;grid-column:2}.aw-xi li span{grid-row:span 2;grid-column:3;font-size:12px;display:flex;gap:4px;align-items:center}
+
+/* Audit fixes: viewer match header keeps room for the title (status pill drops to its own row on phones);
+   light-mode team hero eyebrow was gold-on-pink. */
+@media (max-width:520px){.vhead:has(>.icon-btn)>div{flex:1 1 calc(100% - 64px)}.vhead:has(>.icon-btn) .sync-pill{order:3;flex:0 0 auto;margin:2px 0 0 60px}}
+:root[data-theme=light] .bp-t .eyebrow{color:color-mix(in srgb,var(--text) 78%,transparent);opacity:1}
+.icon-btn,.acct-btn{font-family:inherit}                      /* header buttons (initials, language) fell back to Arial */
+.pchip{min-height:36px}
+
+/* ===== Premium consistency pass (v20) ===== */
+/* 1. One back affordance: the text "crumb" now looks like the round back button used everywhere else. */
+.crumb{gap:6px;min-height:40px;padding:0 14px 0 10px;margin-bottom:14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--text);font-weight:700;box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 4px 14px rgba(0,0,0,.12);transition:transform .15s,border-color .15s}
+.crumb:hover{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));transform:translateX(-2px)}
+.crumb .ic{width:18px;height:18px}
+/* page titles: same size/rhythm in admin and viewer, long names wrap instead of squeezing */
+.vhead:has(>.icon-btn) h1,.phead h1{font-size:clamp(26px,5.2vw,38px);overflow-wrap:anywhere;text-wrap:balance}
+/* 2. One match card (admin .mc and viewer .lcard share it): status rail, LIVE pulse, winner emphasis. */
+.mc{position:relative;overflow:hidden}
+.mc::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;background:var(--line);transition:background .3s}
+.mc:has(.chip.live)::before{background:linear-gradient(180deg,var(--acc),#ef4444)}
+.mc:has(.chip.done)::before{background:color-mix(in srgb,var(--acc) 60%,transparent)}
+.mc:has(.chip.warn)::before{background:#f5a524}
+.mc.mc-upcoming::before{background:repeating-linear-gradient(180deg,var(--line) 0 6px,transparent 6px 10px)}
+.mc:has(.chip.done) .mc-row:not(.win){opacity:.72}
+.mc .mc-row.win .mc-team b,.mc .mc-row.win .mc-sc b{color:var(--acc-text,var(--text))}
+.mc .chip.live{display:inline-flex;align-items:center;gap:6px}
+.mc .chip.live::before{content:"";width:7px;height:7px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.6);animation:mc-pulse 1.6s infinite}
+@keyframes mc-pulse{70%{box-shadow:0 0 0 7px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+.mc .mc-foot .res{font-weight:600}
+@media (prefers-reduced-motion:reduce){.mc .chip.live::before{animation:none}.crumb{transition:none}}
+
+/* Match story */
+.story .story-l{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:10px}
+.story .story-l li{display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:start;font-size:14px;line-height:1.45}
+.story .st-i{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:color-mix(in srgb,var(--acc) 16%,transparent);color:var(--acc)}
+.story .st-i .ic{width:16px;height:16px}
+
+/* Rivalry */
+.rv-link{margin-left:auto;font-size:13px}
+.rv-hero{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center;padding:18px}
+.rv-side strong{display:block;font:800 44px/1 Manrope,'DM Sans',system-ui,sans-serif}.rv-side span{font-size:13px;opacity:.75}
+.rv-mid small{opacity:.6;text-transform:uppercase;letter-spacing:.08em}
+.rv-bar{grid-column:1/-1;display:flex;height:10px;border-radius:99px;overflow:hidden;background:var(--line);margin-top:10px}
+.rv-bar .a{background:var(--acc)}.rv-bar .t{background:#f5a524}.rv-bar .b{background:#3b82f6}
+.rv-form{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0}.rv-form span{display:flex;gap:5px}
+.rv-f{font-style:normal;font-weight:800;font-size:12px;width:26px;height:26px;display:grid;place-items:center;border-radius:8px;color:#fff}
+.rv-f.W{background:#22a55b}.rv-f.L{background:#e5484d}.rv-f.T{background:#d99a1f}
+.rv-list{display:grid;gap:6px}.rv-m{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface-2,rgba(128,128,128,.12));text-decoration:none;color:inherit}.rv-m small{opacity:.7}
+.rv-star{display:flex;gap:12px;align-items:center}.rv-star div{display:grid}.rv-star small,.rv-star em{opacity:.7;font-style:normal}
+.fan-adm{display:flex;align-items:center;justify-content:space-between;gap:12px}.fan-adm p{margin:2px 0 0}
+.rchip{min-height:36px}

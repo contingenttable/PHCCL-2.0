@@ -50,5 +50,6 @@ export function persist({touch=true}={}){
  }catch{return false}}
 export const name=id=>S.db.players.find(x=>x.id===id)?.name||S.db.teams.find(x=>x.id===id)?.name||'—';
 export const teamById=id=>S.db.teams.find(t=>t.id===id);
-export const matchById=id=>S.db.matches.find(m=>m.id===id);
+/* A Super Over lives inside its parent match (m.so) but can be opened by its own id for scoring. */
+export const matchById=id=>S.db.matches.find(m=>m.id===id)||S.db.matches.find(m=>m.so?.id===id)?.so;
 export const current=()=>{const m=matchById(S.selected);return m?{m,inn:m.innings.at(-1),idx:m.innings.length-1}:null};

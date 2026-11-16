@@ -1,5 +1,5 @@
 /* local analytics: pure functions over the db + engine projections (no DOM). */
-import {project,career,chaseResult,ballsFor} from './engine.js';
+import {project,career,chaseResult,ballsFor,soWinner} from './engine.js';
 const totalRuns=e=>(e.bat||0)+(e.wide||0)+(e.noBall||0)+(e.bye||0)+(e.legBye||0);
 const isLegal=e=>!e.wide&&!e.noBall;
 const f1=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'—';
@@ -36,6 +36,8 @@ export function outcome(m){
  const res=chaseResult(m,x,y),rev=b.revised?' (revised target)':'';
  if(res==='chase'){const w=Math.max(0,(m.rules.maxWickets??10)-y.wickets);return {winner:b.batting,loser:a.batting,tie:false,by:'wickets',margin:w,text:`won by ${w} wicket${w===1?'':'s'}${rev}`,x,y,revised:!!b.revised}}
  if(res==='defend'){const r=(b.revised?b.target-1:x.runs)-y.runs;return {winner:a.batting,loser:b.batting,tie:false,by:'runs',margin:r,text:`won by ${r} run${r===1?'':'s'}${rev}`,x,y,revised:!!b.revised}}
+ const sw=soWinner(m);
+ if(sw)return {winner:sw,loser:sw===a.batting?b.batting:a.batting,tie:false,by:'super_over',margin:0,text:'won the Super Over (match tied)',x,y,superOver:true};
  return {winner:null,loser:null,tie:true,text:'Match tied',x,y};
 }
 export const resultText=(m,name)=>{const o=outcome(m);return !o?'':o.tie?'Match tied':`${name(o.winner)} ${o.text}`};
