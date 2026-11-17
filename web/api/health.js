@@ -8,6 +8,12 @@ export default async function handler(){
     const r=await fetch(base+'/rest/v1/phccl_public_scores?select=id&limit=1',{headers:{apikey:key,authorization:'Bearer '+key},signal:AbortSignal.timeout(6000)});
     status=r.status;database=r.ok?'up':'error';
   }catch{database='unreachable'}
+  /* the "watching now" counter needs migration 013 — report whether its function answers */
+  let presence='unknown';
+  try{
+    const r=await fetch(base+'/rest/v1/rpc/phccl_online_stats',{method:'POST',headers:{apikey:key,authorization:'Bearer '+key,'content-type':'application/json'},body:'{}',signal:AbortSignal.timeout(6000)});
+    presence=r.ok?'ready':(r.status===404?'missing: run supabase/migrations/013_presence.sql':'error '+r.status);
+  }catch{presence='unreachable'}
   const ok=database==='up';
-  return new Response(JSON.stringify({ok,gateway:'up',database,env:envSet()?'set':'using built-in fallback',status,ms:Date.now()-t}),{status:ok?200:503,headers:{'content-type':'application/json','cache-control':'no-store'}});
+  return new Response(JSON.stringify({ok,checkedAt:new Date().toISOString(),gateway:'up',database,presence,env:envSet()?'set':'using built-in fallback',status,ms:Date.now()-t}),{status:ok?200:503,headers:{'content-type':'application/json','cache-control':'no-store'}});
 }

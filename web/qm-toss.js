@@ -6,8 +6,8 @@
 import {countdown,clock} from './qm-time.js';
 
 export const TOSS_DEFAULTS=Object.freeze({open_min:30,grace_min:0,caller:'visitor',policy:'virtual_flip',elect_min:10});
-export const POLICIES=[['virtual_flip','Virtual coin flip'],['home_bats','Home team bats first'],['visitor_bats','Visiting team bats first']];
-export const CALLERS=[['visitor','Visiting captain calls'],['home','Home captain calls'],['either','Either captain']];
+export const POLICIES=[['virtual_flip','Virtual coin flip'],['home_bats','Team A bats first'],['visitor_bats','Team B bats first']];
+export const CALLERS=[['visitor','Team B captain calls'],['home','Team A captain calls'],['either','Either captain']];
 export const WINDOWS=[[0,'Opens at the start'],[15,'15 min before'],[30,'30 min before'],[60,'1 hour before'],[180,'3 hours before'],[1440,'24 hours before']];
 
 export const sidesOf=m=>m.sides&&m.sides.a&&m.sides.b?m.sides:{a:m.teamA,b:m.teamB};

@@ -73,6 +73,28 @@ export function buildKnockout(t,{size=4,thirdPlace=false}={}){
 }
 export const isKnockout=f=>!!f.stage&&f.stage!=='group';
 
+/* ───────────── ready-made custom formats ─────────────
+   league17: 17 teams in 4 groups (4+4+4+5, filled in the order the teams were picked), single round robin in each group,
+   top two of every group go through. Quarter-finals cross the groups (A1 v C2, B1 v D2, C1 v A2, D1 v B2), then two
+   semi-finals, a third-place match and the Final = 28 + 8 = 36 matches. Teams are just "Team A v Team B" — no home / visitor. */
+export const CUSTOM_FORMATS={
+ league17:{label:'17 teams · 4 groups, then QF, SF, 3rd place & Final',teams:17,groupSizes:[4,4,4,5],
+  qf:[[[0,1],[2,2]],[[1,1],[3,2]],[[2,1],[0,2]],[[3,1],[1,2]]]}   // [[groupIndex, rank], [groupIndex, rank]]
+};
+export function buildCustomFormat(key,t,teamIds){
+ const c=CUSTOM_FORMATS[key];if(!c)throw Error('Unknown tournament format');
+ if(teamIds.length!==c.teams)throw Error(`This format needs exactly ${c.teams} teams`);
+ if(new Set(teamIds).size!==teamIds.length)throw Error('A team is listed twice');
+ let i=0;const groups=c.groupSizes.map((n,gi)=>{const g={id:uid(),name:`Group ${String.fromCharCode(65+gi)}`,teamIds:teamIds.slice(i,i+n)};i+=n;return g});
+ t.groups=groups;
+ const league=groupFixtures(t),src=([gi,rank])=>({type:'rank',groupId:groups[gi].id,rank,label:`${rank===1?'Winner':'Runner-up'} of ${groups[gi].name}`});
+ const qf=c.qf.map(([a,b],k)=>newFixture(t,{stage:'qf',round:1,slot:k+1,label:`Quarter-final ${k+1}`,homeFrom:src(a),awayFrom:src(b)}));
+ const sf=[0,1].map(k=>newFixture(t,{stage:'sf',round:2,slot:k+1,label:`Semi-final ${k+1}`,homeFrom:{type:'winner',fixtureId:qf[2*k].id},awayFrom:{type:'winner',fixtureId:qf[2*k+1].id}}));
+ const third=newFixture(t,{stage:'third',round:3,slot:1,label:STAGE_LABEL.third,homeFrom:{type:'loser',fixtureId:sf[0].id},awayFrom:{type:'loser',fixtureId:sf[1].id}});
+ const fin=newFixture(t,{stage:'final',round:3,slot:1,label:STAGE_LABEL.final,homeFrom:{type:'winner',fixtureId:sf[0].id},awayFrom:{type:'winner',fixtureId:sf[1].id}});
+ return {groups,fixtures:[...league,...qf,...sf,third,fin],knockout:{size:8,perGroup:2,thirdPlace:true,custom:key}};
+}
+
 /* Who qualifies, in seed order. With groups: all group winners first (best first), then all runners-up, and so on, so
    with 2 groups and 4 qualifiers the bracket is A1 v B2 and B1 v A2. `ready` is true when every league / group fixture is finished. */
 export function qualifiers(db,t,{size,perGroup}={}){
@@ -111,6 +133,13 @@ export function setKnockoutWinner(db,fixtureId,teamId,reason){
 export function resolveBracket(db,t){
  const fx=db.fixtures.filter(f=>f.tournamentId===t.id&&isKnockout(f)),byId=new Map(fx.map(f=>[f.id,f])),changes=[];
  const q=t.knockout?qualifiers(db,t,{size:t.knockout.size,perGroup:t.knockout.perGroup}):{ready:false,seeds:[]};
+ const tables=new Map();
+ const rankTeam=({groupId,rank})=>{
+  const own=db.fixtures.filter(f=>f.tournamentId===t.id&&f.groupId===groupId&&(!f.stage||f.stage==='group'));
+  if(!own.length||!own.every(f=>DONE.includes(f.status)))return '';
+  if(!tables.has(groupId))tables.set(groupId,standings(db,t.id,groupId));
+  return tables.get(groupId)[rank-1]?.id||'';
+ };
  for(let pass=0;pass<8;pass++){
   let moved=false;
   for(const f of fx){
@@ -118,7 +147,8 @@ export function resolveBracket(db,t){
    for(const side of ['home','away']){
     const from=f[side+'From'];if(!from||f[side])continue;
     let team='';
-    if(from.type==='seed')team=q.ready?q.seeds[from.seed-1]||'':'';
+    if(from.type==='rank')team=rankTeam(from);
+    else if(from.type==='seed')team=q.ready?q.seeds[from.seed-1]||'':'';
     else{const r=fixtureResult(db,byId.get(from.fixtureId));team=r?(from.type==='winner'?r.winner:r.loser):''}
     if(team){f[side]=team;changes.push({fixtureId:f.id,side,teamId:team});moved=true}
    }
@@ -131,6 +161,7 @@ export function champion(db,t){const f=db.fixtures.find(x=>x.tournamentId===t.id
 /* "Winner of Semi-final 1", "Seed 2" ... for a side that is not known yet */
 export function sideLabel(f,side,all){
  const from=f[side+'From'];if(!from)return 'TBD';
+ if(from.type==='rank')return from.label||'TBD';
  if(from.type==='seed')return `Qualifier ${from.seed}`;
  const src=all.find(x=>x.id===from.fixtureId);return `${from.type==='winner'?'Winner':'Loser'} of ${src?.label||'earlier match'}`;
 }

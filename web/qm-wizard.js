@@ -52,8 +52,8 @@ export function openWizard(ctx){
  const bodyFor=()=>{
   if(step===0)return `
    <datalist id="qw-teams">${(ctx.teams||[]).map(t=>`<option value="${esc(t)}">`).join('')}</datalist>
-   ${field('Team A (home)',`<input name="a" value="${esc(st.a)}" maxlength="60" list="qw-teams" placeholder="e.g. Khaata Warriors" autocomplete="off">`)}
-   ${field('Team B (visitor)',`<input name="b" value="${esc(st.b)}" maxlength="60" list="qw-teams" placeholder="e.g. Phantom Smashers" autocomplete="off">`)}
+   ${field('Team A',`<input name="a" value="${esc(st.a)}" maxlength="60" list="qw-teams" placeholder="e.g. Khaata Warriors" autocomplete="off">`)}
+   ${field('Team B',`<input name="b" value="${esc(st.b)}" maxlength="60" list="qw-teams" placeholder="e.g. Phantom Smashers" autocomplete="off">`)}
    <div><label>Format</label><div class="opts">${PRESETS.map(([l,o])=>`<button type="button" class="opt${st.overs===o?' on':''}" data-set="overs" data-v="${o}">${l}</button>`).join('')}</div></div>
    <div class="row2">${field('Overs',`<input name="overs" type="number" min="1" max="50" value="${st.overs}">`)}${field('Players per side',`<input name="players" type="number" min="2" max="15" value="${st.players}">`)}</div>
    <details><summary class="muted">Scoring rules (optional)</summary><div class="qw-body" style="margin-top:10px">

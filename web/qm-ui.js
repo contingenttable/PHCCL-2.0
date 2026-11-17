@@ -34,7 +34,7 @@ export function matchCard(row,{now=Date.now(),here=false}={}){
  const tossBtn=!broken&&['pending','overdue','choosing'].includes(tv.key)?`<button class="btn" data-act="tossopen" data-id="${id}">${icon('swap')}Toss</button>`:'';
  return `<article class="qm-card" data-tone="${tone}" data-qm="${id}">
   <div class="qm-top"><span class="qm-eyebrow">${esc(row.tournament_id||'Friendly')} · ${esc(row.my_slot==='backup'?'You are backup':'You score')}</span>${status}</div>
-  <div class="qm-teams"><div class="qm-team"><b>${esc(a)}</b><small>Home</small></div><span class="qm-vs">VS</span><div class="qm-team"><b>${esc(b)}</b><small>Visitor</small></div></div>
+  <div class="qm-teams"><div class="qm-team"><b>${esc(a)}</b><small>Team A</small></div><span class="qm-vs">VS</span><div class="qm-team"><b>${esc(b)}</b><small>Team B</small></div></div>
   <div class="qm-bento">
    <div class="qm-cell"><span>When</span><b>${esc(when)}</b>${row.setup?.venue?`<small>${esc(row.setup.venue)}</small>`:''}</div>
    <div class="qm-cell"><span>Toss</span><b>${esc(tv.label)}</b><small>${esc(tv.sub)}</small></div>

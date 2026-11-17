@@ -15,7 +15,7 @@ export function mountToss(token){
  const root=document.getElementById('qp');if(!root)return;let timer=0;
  const load=async()=>{
   let t;try{t=await tossStatusByToken(token)}catch(e){root.innerHTML=`<p class="muted">${esc(msg(e))}</p>`;return}
-  const names={a:t.team_a||'Home team',b:t.team_b||'Visiting team'},v=tossView(t,Date.now(),names),mine=names[t.my_side];
+  const names={a:t.team_a||'Team A',b:t.team_b||'Team B'},v=tossView(t,Date.now(),names),mine=names[t.my_side];
   const done=['done','auto'].includes(v.key);
   root.innerHTML=`<p class="muted" style="margin:0">You are the captain of <b>${esc(mine)}</b>.</p>
    ${coinHtml(v.key==='voided'?'void':done&&t.coin?t.coin:'idle')}

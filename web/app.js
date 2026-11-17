@@ -1,7 +1,8 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
 import * as FAN from './fan.js';
 import {initInstall} from './install.js';
-import {autoSnapshot,listSnaps,getSnap} from './backup.js';
+import {autoSnapshot,listSnaps,getSnap,needsDownloadReminder,lastExport,markExported} from './backup.js';
+import {preflightChecks,summary as pfSummary} from './preflight.js';
 import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR,carryPenalties,retire,timedOut,awardPenalty,substitute,cantPlay,reviseTarget,clearRevisedTarget,inningsState,oversFor,ballsFor,undoBall,redoBall,canRedo} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
@@ -46,7 +47,7 @@ import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} 
 import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
-import {makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
+import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
@@ -497,7 +498,7 @@ function closeInnings(){
    const f=S.db.fixtures.find(x=>x.matchId===pm.id),tt=f&&S.db.tournaments.find(x=>x.id===f.tournamentId);if(w&&f){f.status='played';if(tt)resolveBracket(S.db,tt)}
    save();notice(w?`${name(w)} won the Super Over`:'Super Over tied too','ok');if(w)FX.burst({big:true});else setTimeout(()=>askSO(pm),400)}
   else save()}
- else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(needsSO(m))m.soPending=true;if(f&&!m.soPending){f.status='played';const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');if(m.soPending)setTimeout(()=>askSO(m),700);else FX.burst({big:true})}
+ else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(needsSO(m))m.soPending=true;if(f&&!m.soPending){f.status='played';const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();autoSnapshot(S.db,{force:true}).then(ok=>ok&&refreshSnaps());if(needsDownloadReminder(lastExport(),S.db.matches.length))setTimeout(()=>notice('Match saved — download a backup file from Settings','ok'),4500);const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');if(m.soPending)setTimeout(()=>askSO(m),700);else FX.burst({big:true})}
 }
 /* Tied match: offer a Super Over (the public result stays "live" until the scorer decides, because finished results are locked on the server). */
 async function askSO(m){
@@ -591,6 +592,9 @@ hooks.persist.push(queueEventSync);
 
 const fxName=f=>`${f.home?name(f.home):'TBD'} v ${f.away?name(f.away):'TBD'}`;
 const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id===id)),when=x=>`${fxName(x)} (${x.startsAt})`;return c.type==='ground'?`${c.venue}: ${when(a)} overlaps ${when(b)} by ${c.minutes} min.`:`${name(c.teamId)} plays ${when(a)} and ${when(b)} with only ${Math.max(0,c.minutes)} min between them.`};
+/* one report layout for BOTH the database Health check and the Match-day checklist */
+const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
+const checkRowsHtml=rows=>(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('');
 const A={
  async releaseplayer(el){const t=teamById(el.dataset.t||el.dataset.id);if(!t)return;if(!canReleasePlayer(t))return deny('release players from this team');
   S.ui.teamTab='squad';await releaseDesk(t,el.dataset.p||'',{save,sync:syncTeamRecord,notice,by:(typeof myEmail==='function'?myEmail():'')})},
@@ -604,11 +608,11 @@ const A={
    if(spec.toss==='manual'&&!m.toss){                       // "In person": ask who won the toss at the ground BEFORE the match starts
     const sd=sidesOf(m),nm=id=>S.db.teams.find(t=>t.id===id)?.name||'Team';
     const v=await formSheet('Toss',[
-     {name:'w',label:'Toss won by',type:'select',options:[['a',nm(sd.a)+' (home)'],['b',nm(sd.b)+' (visitor)']],required:true},
+     {name:'w',label:'Toss won by',type:'select',options:[['a',nm(sd.a)],['b',nm(sd.b)]],required:true},
      {name:'e',label:'Chose to',type:'select',options:[['bat','Bat first'],['bowl','Bowl first']],required:true}
     ],{submit:'Record toss & start',note:'Enter the result after checking at the ground.'});
     if(!v){                                                    // closed the sheet: keep the match, do not start it
-     S.selected=m.id;save();location.hash='#/score';render();notice('Toss not recorded yet — Home team bats first by default','bad');return}
+     S.selected=m.id;save();location.hash='#/score';render();notice('Toss not recorded yet — the first team listed bats first by default','bad');return}
     try{localToss(m,v.w,v.e);save()}catch(err){notice(err.message,'bad')}
     if(spec.connected&&cloudReady()&&loggedIn()&&m.scorerEmail){
      try{await C2.setTossRules(m.id,{inPerson:true}).catch(()=>{});await C2.recordToss(m.id,v.w,v.e)}catch(err){notice('Toss saved on this device only: '+err.message,'bad')}}
@@ -842,8 +846,8 @@ const A={
  async newtour(){if(S.db.teams.length<2)return notice('Create at least two teams first','bad');
   const v=await formSheet('New tournament',[
    {name:'n',label:'Tournament name',required:true,maxlength:60,placeholder:'e.g. PHCCL Premier Cup'},
-   {name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin']]},
-   {name:'ids',label:'Teams (pick 2 or more)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]},
+   {name:'fmt',label:'Format',type:'select',value:'single',options:[['single','Single round robin'],['double','Double round robin'],['league17',CUSTOM_FORMATS.league17.label]]},
+   {name:'ids',label:'Teams (pick 2 or more — 17 for the 17-team format, in group order)',type:'checks',options:S.db.teams.map(t=>[t.id,t.name]),value:[]},
    {name:'overs',label:'Default overs per innings',type:'number',value:10,min:1,max:50,required:true},
    {name:'players',label:'Default players per side',type:'number',value:11,min:2,max:15,required:true},
    {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'},
@@ -859,6 +863,10 @@ const A={
    defaultRules:{overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})},
   points:{win:Math.max(1,+v.pw||2),tie:Math.max(0,Number.isFinite(+v.pt)?+v.pt:1),noResult:Math.max(0,Number.isFinite(+v.pn)?+v.pn:1)}};
   try{
+    if(v.fmt==='league17'){   // ready-made format: groups, quarter-finals, semi-finals, 3rd place and final are all built for you
+     t.tieBreakers=[...TIEBREAK_PRESETS[v.tb||'default'].order];t.custom='league17';
+     const c=buildCustomFormat('league17',t,v.ids);t.knockout=c.knockout;
+     S.db.tournaments.push(t);S.db.fixtures.push(...c.fixtures);save();notice('Tournament created','ok');return}
     const groups=Math.max(1,Math.round(+v.groups||1)),ko={none:0,final:2,sf:4,sf3:4,qf:8}[v.ko]||0,dbl=v.fmt==='double';
     t.tieBreakers=[...TIEBREAK_PRESETS[v.tb||'default'].order];
     if(groups>1)t.groups=makeGroups(v.ids,{count:groups});
@@ -918,8 +926,8 @@ const A={
   }catch(err){notice(err.message,'bad')}},
  async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
   const v=await formSheet('Edit fixture',[
-   {name:'home',label:'Home team',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.home,required:true},
-   {name:'away',label:'Away team',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.away,required:true},
+   {name:'home',label:'Team A',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.home,required:true},
+   {name:'away',label:'Team B',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.away,required:true},
    {name:'d',label:'Date / time',value:f.startsAt,placeholder:'e.g. 2026-11-10 10:00'},
    {name:'venue',label:'Venue',value:f.venue,maxlength:80,placeholder:'e.g. Sector 21 Ground'},
    {name:'s',label:'Status',type:'select',value:f.status,options:[['scheduled','Scheduled'],['postponed','Postponed'],['cancelled','Cancelled']]},
@@ -1010,8 +1018,8 @@ const A={
   const teamOpts=t.teamIds.map(id=>[id,name(id)]);
   if(teamOpts.length<2)return notice('Tournament needs at least 2 teams','bad');
   const v=await formSheet('Add fixture',[
-   {name:'home',label:'Home team',type:'select',options:teamOpts,required:true},
-   {name:'away',label:'Away team',type:'select',options:teamOpts,required:true},
+   {name:'home',label:'Team A',type:'select',options:teamOpts,required:true},
+   {name:'away',label:'Team B',type:'select',options:teamOpts,required:true},
    {name:'d',label:'Date / time (optional)',placeholder:'e.g. 2026-11-20 10:00'},
    {name:'venue',label:'Venue (optional)',maxlength:80,placeholder:'e.g. Sector 21 Ground'},
   ],{submit:'Add fixture'});
@@ -1060,8 +1068,8 @@ const A={
  },
  retrypub(){dispatchEvent(new CustomEvent('phccl:refresh'))},
  async snaprestore(el){if(!canWipeData())return deny('restore a backup (it replaces all league data)');if(!(await confirmSheet('Restore this backup?','This replaces all data on this device with the automatic backup from '+el.dataset.label+'.',{ok:'Restore',danger:true})))return;const r=await getSnap(el.dataset.id);try{if(!r?.data)throw Error('Backup not found');applyBackup({format:'phccl-backup',data:r.data})}catch(err){notice(friendlyErr(err.message),'bad')}},
- async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
- export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
@@ -1347,13 +1355,21 @@ const A={
    const ttl=Math.round(+v.ttl);if(ttl!==cur?.session_ttl_seconds)await setSetting('session_ttl_seconds',ttl);
    notice('Match rules saved','ok');await refreshAssigned();render()}catch(err){notice(classify(err).text,'bad')}
  },
+ async preflight(){
+  try{UM.pf?.close?.()}catch{}UM.pf=null;   // one report at a time
+  const snaps=await listSnaps().catch(()=>[]);
+  const rows=preflightChecks({online:navigator.onLine,cloud:cloudReady(),signedIn:loggedIn(),sync:S.sync.state,teamSizes:S.db.teams.map(t=>(t.roster||[]).length),matches:S.db.matches.length,lastSnapAt:snaps[0]?.at||0,lastExportAt:lastExport()});
+  const {fail,warn}=pfSummary(rows);
+  UM.pf=openSheet(fail?`Match-day checklist — ${fail} to fix`:warn?`Match-day checklist — ${warn} warning${warn>1?'s':''}`:'Match-day checklist — ready to play',
+   `<div class="stack">${checkRowsHtml(rows)}</div><p class="mini"><b>Checked ${esc(new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}</b> · fresh result</p><div class="sheet-actions"><button type="button" class="btn" data-act="preflight">Run again</button></div><p class="mini">Read-only. It changes nothing.</p>`);
+ },
  async healthcheck(){
   if(!isSuperAdmin())return deny('run the health check');
+  try{UM.hc?.close?.()}catch{}UM.hc=null;   // one report at a time — never stack an old one under the new one
   let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
-  const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
   const bad=(rows||[]).filter(r=>r.status==='FAIL').length,warn=(rows||[]).filter(r=>r.status==='WARN').length;
   const s2=openSheet(bad?`Health check — ${bad} to fix`:warn?`Health check — ${warn} warning${warn>1?'s':''}`:'Health check — all good',
-   `<div class="stack">${(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('')}</div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in your cloud sign-in settings — those two cannot be checked from here.</p>`);
+   `<div class="stack">${checkRowsHtml(rows)}</div><p class="mini"><b>Checked ${esc(new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}))}</b> · fresh result</p><div class="sheet-actions"><button type="button" class="btn" data-act="healthcheck">Run again</button></div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in your cloud sign-in settings — those two cannot be checked from here.</p>`);
   UM.hc=s2;
  },
  async auditlog(){

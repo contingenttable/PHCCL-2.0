@@ -44,7 +44,7 @@ export function makeActions(ctx){
     <p class="qm-note" style="text-align:center" data-sub>${esc(v.sub)}</p>
     ${tossTimeline(t,names)}
     ${v.key==='pending'||v.key==='overdue'?`<form class="form" id="tf">
-      <label>Who calls?</label><select name="side"><option value="b">${esc(names.b)} (visitor)</option><option value="a">${esc(names.a)} (home)</option></select>
+      <label>Who calls?</label><select name="side"><option value="b">${esc(names.b)}</option><option value="a">${esc(names.a)}</option></select>
       <label>Call</label><select name="call"><option value="heads">Heads</option><option value="tails">Tails</option></select>
       <button class="btn primary" type="submit">${icon('swap')}Flip the coin</button></form>
      <details><summary class="muted">Toss was done in person</summary><form class="form" id="tr">
@@ -75,7 +75,7 @@ export function makeActions(ctx){
  /* ───── repair a match that was saved without team details (the "registered without team details" bug) ───── */
  A.repairsetup=async el=>{
   const id=el.dataset.id,row=rowOf(id),m=localOf(id),names=namesOf(row);
-  const v=await formSheet('Fix team details',[{name:'a',label:'Home team',value:m?ctx.name(sidesOf(m).a):names.a,required:true,maxlength:60},{name:'b',label:'Visiting team',value:m?ctx.name(sidesOf(m).b):names.b,required:true,maxlength:60}],
+  const v=await formSheet('Fix team details',[{name:'a',label:'Team A',value:m?ctx.name(sidesOf(m).a):names.a,required:true,maxlength:60},{name:'b',label:'Team B',value:m?ctx.name(sidesOf(m).b):names.b,required:true,maxlength:60}],
    {submit:'Save team details',note:'This match was saved without team names. Enter them once and it opens normally. Players can be added when you start scoring.'});
   if(!v)return;
   if(v.a.toLowerCase()===v.b.toLowerCase())return notice('The two teams must be different','bad');

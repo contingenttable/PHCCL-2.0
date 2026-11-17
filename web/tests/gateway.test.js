@@ -1,6 +1,8 @@
 /* The gateway must never forward a leaked path key (e.g. ?rest/v1/x) to the database. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+const mem=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
+globalThis.localStorage=mem();
 import handler from '../api/c.js';
 import {friendlyErr} from '../util.js';
 
@@ -26,4 +28,12 @@ test('gateway answers 504 when the database hangs',async()=>{
   globalThis.fetch=async()=>{const e=new Error('t');e.name='TimeoutError';throw e};
   try{const res=await handler(new Request('https://x.test/api/c?p=rest/v1/phccl_public_scores'));assert.equal(res.status,504)}
   finally{globalThis.fetch=real}
+});
+
+test('every friendlyErr message has a Hindi translation',async()=>{
+  const {setLang,tr}=await import('../i18n.js');setLang('hi');
+  for(const raw of ['Failed to fetch','Server HTTP 404','failed to parse filter (x)','jwt expired','row-level security','PGRST202']){
+    const m=friendlyErr(raw);assert.notEqual(tr(m),m,'missing Hindi for: '+m);
+  }
+  assert.notEqual(tr('Retry'),'Retry');setLang('en');
 });
