@@ -1,5 +1,6 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
 import * as FAN from './fan.js';
+import {watchUpdates} from './update.js';
 import {initInstall} from './install.js';
 import {autoSnapshot,listSnaps,getSnap,needsDownloadReminder,lastExport,markExported} from './backup.js';
 import {preflightChecks,summary as pfSummary} from './preflight.js';
@@ -191,7 +192,7 @@ export function render(){
  if(r.mode==='gate'&&isSignedIn()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
 }function paint(r){
- const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;
+ const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;view?.removeAttribute('aria-busy');
  if(r.mode==='viewer'&&page==='live'&&key!==lastKey)S.pub.viewerTab='live';   // opening #/v/live must show Live, not whichever tab was open last
  const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
  view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.dataset.page=r.page;document.body.classList.toggle('is-gate',r.mode==='gate');
@@ -1469,4 +1470,4 @@ document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
 initI18n();FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('./sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{})}

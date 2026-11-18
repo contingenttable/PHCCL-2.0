@@ -25,3 +25,9 @@
 2. Migrate the 20 radius literals and 10 durations in each file to the tokens, one file at a time with screenshot diffs.
 3. Split the studio (scorer) and public viewer into separate entry chunks so spectators never download scorer code.
 4. Rotate any credential that was ever committed (see README, Security essentials).
+
+## Addendum: runtime polish
+- `web/update.js`: "A new version is ready — Refresh" bar on a service-worker upgrade (never auto-reloads a scorer mid-over; not shown on first install).
+- First paint now shows a skeleton instead of a bare "Loading…" card; `aria-busy` is cleared when the first real view renders.
+- `<meta name="color-scheme" content="dark light">` avoids a white flash before the theme boots.
+- Tests: 457 passing (4 new in `tests/update.test.js`). Build passes; headless Chromium (phone) shows zero page errors, skeleton replaced by the real view.
