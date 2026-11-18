@@ -1,0 +1,27 @@
+# v3 consistency upgrade
+
+## Audit findings
+- 22 stacked stylesheets (285 kB CSS), each adding its own tokens: `--lx-*`, `--vp-*`, `--ease-*`, `--dur-*`.
+- 20+ distinct border-radius literals (3px … 28px); 10 different transition durations; ~20 magic z-index values.
+- Tabular numerals applied in only 9 of 22 files, so live scores could jitter.
+- Reduced-motion handled in 15 places, forced-colors / high-contrast / print barely at all.
+- exporter.js is both statically and dynamically imported (Vite warning; harmless but defeats the lazy chunk).
+- One 518 kB JS chunk (Hindi packs and QR library bundled into the main chunk).
+
+## Changes
+- `web/tokens.css` (loaded first): 4px spacing grid, 6-step radius, type scale, motion durations and curves, 3 elevations, named z-layers, 44px hit target.
+- `web/consistency.css` (loaded last): re-points every legacy namespace to the token scale; one focus ring; 44px touch targets; shared radii on primitives; tabular numerals on scores and tables; one reduced-motion rule; prefers-contrast and forced-colors support; hover only on hover-capable devices; safe-area padding; print stylesheet for scorecards.
+- `vite.config.js`: separate `vendor-qr` and `lang-hi` chunks (main JS 518 kB to 468 kB, better cache reuse).
+- `sw.js`: cache bumped to `phccl2-v37-consistency`.
+- `tests/consistency.test.js` (6 new tests); `tests/prestige.test.js` updated for the new final layer.
+
+## Verification
+- `npm test`: 453 / 453 pass. `npm run build`: passes.
+- Headless Chromium, phone 390 px dark and desktop 1280 px light: renders, zero page errors.
+- Not done: physical devices, live Supabase, and a pixel-level visual regression across every screen.
+
+## Next steps (deliberately not done in one pass)
+1. Merge the 22 stylesheets into ordered layers (`@layer tokens, base, components, views, overrides`), deleting the `!important` overrides (~80).
+2. Migrate the 20 radius literals and 10 durations in each file to the tokens, one file at a time with screenshot diffs.
+3. Split the studio (scorer) and public viewer into separate entry chunks so spectators never download scorer code.
+4. Rotate any credential that was ever committed (see README, Security essentials).

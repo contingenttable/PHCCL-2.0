@@ -1,0 +1,59 @@
+/* PHCCL consistency layer (v3) — loaded LAST. Unifies the legacy namespaces and
+   enforces the shared primitives: focus, touch targets, numerals, motion, contrast modes, print. */
+
+/* 1 ▸ legacy token namespaces now resolve to the one scale */
+:root:root{
+ --lx-ease:var(--e-out);--vp-ease:var(--e-out);--ease-out:var(--e-out);--ease-std:var(--e-std);--ease-in:var(--e-in);--ease-pop:var(--e-pop);
+ --dur-1:var(--t-fast);--dur-2:var(--t-base);--dur-3:var(--t-slow);--dur-4:var(--t-slower);
+ --lx-r-s:var(--r-xs);--lx-r-m:var(--r-md);--lx-r-l:var(--r-lg);
+ --lx-sh-1:var(--el-1);--lx-sh-2:var(--el-2);
+}
+
+/* 2 ▸ one focus ring everywhere (keyboard only; never clipped by overflow containers) */
+:focus{outline:none}
+:focus-visible{outline:var(--ring) solid var(--acc-text);outline-offset:2px}
+:is(input,select,textarea):focus-visible{outline-offset:0}
+
+/* 3 ▸ primitives share radius + touch target */
+:is(.btn,.icon-btn,.ni,.vn,.acct-btn){min-height:var(--hit);-webkit-tap-highlight-color:transparent}
+.icon-btn,.acct-btn{min-width:var(--hit)}
+:is(.chip,.status,.tag,.pill,.nb){border-radius:var(--r-pill)}
+:is(.card,.vcard,.lcard,.sheet){border-radius:var(--r-lg)}
+:is(input,select,textarea){border-radius:var(--r-sm)}
+:is(.btn,.icon-btn){border-radius:var(--r-sm)}
+
+/* 4 ▸ numbers never jitter while a match is live */
+:is(.big,.tv,.score,.sc,.rr,.rrr,.ov,.stat,.tbl td,.tbl th,table td,table th,.vc-score,.cnt){font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1,"lnum" 1}
+
+/* 5 ▸ type polish */
+body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2,h3{text-wrap:balance}p,li{text-wrap:pretty}
+::selection{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--text)}
+:root{scrollbar-color:var(--line-2) transparent;scrollbar-width:thin}
+
+/* 6 ▸ safe areas + overscroll for installed (PWA / Capacitor) mode */
+body{overscroll-behavior-y:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.toast{z-index:var(--z-toast)}
+
+/* 7 ▸ motion: honour the OS setting in one place, keep tiny state fades */
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+ .aurora,.grain{animation:none!important}
+}
+
+/* 8 ▸ contrast + forced-colors users keep every boundary visible */
+@media(prefers-contrast:more){:root{--line:var(--line-2);--muted:var(--text)}.card,.vcard,.lcard{border-color:var(--line-2)}}
+@media(forced-colors:active){
+ .btn,.icon-btn,.chip,.card,.vcard,.lcard,input,select,textarea{border:1px solid ButtonText}
+ .btn.primary,.ni.on,.vn.on{outline:2px solid Highlight}
+}
+
+/* 9 ▸ hover only where hover exists (no sticky hover on touch) */
+@media(hover:none){.btn:hover,.card:hover,.vcard:hover,.lcard:hover{filter:none;transform:none}}
+
+/* 10 ▸ print: clean scorecards */
+@media print{
+ .aurora,.grain,.syncbar,.top,.vtop,.nav,.vnav,.toast,.foot,#sheetRoot,.skip{display:none!important}
+ body{background:#fff!important;color:#000!important}main{max-width:none;padding:0;margin:0}
+ .card,.vcard,.lcard{box-shadow:none!important;background:#fff!important;color:#000!important;border:1px solid #bbb!important;break-inside:avoid}
+}

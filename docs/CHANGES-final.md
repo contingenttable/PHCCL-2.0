@@ -2,7 +2,7 @@
 
 **Fixes**
 - `web/api/c.js` gateway: strips the stray path key that caused "failed to parse filter (rest/v1/...)"; 15 s upstream timeout (504).
-- Service worker never caches `/api/` (health reports are always live). Cache version: `phccl2-v36-rev32`.
+- Service worker never caches `/api/` (health reports are always live). Cache version: `phccl2-v37-consistency`.
 
 **New**
 - `/api/health`: database, env (set / fallback), presence (watching-now) status, `checkedAt` stamp.

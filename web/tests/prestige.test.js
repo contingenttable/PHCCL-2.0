@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const html=fs.readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const css=fs.readFileSync(new URL('../prestige.css',import.meta.url),'utf8');
-test('prestige.css is linked after every other stylesheet',()=>{
+test('prestige.css is the last visual layer; only consistency.css (the unifier) follows it',()=>{
  const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+\.css)"/g)].map(m=>m[1]);
- assert.equal(links.at(-1),'prestige.css');
+ assert.equal(links.at(-1),'consistency.css');assert.equal(links.at(-2),'prestige.css');
 });
 test('uses theme tokens only (no hard-coded surface colours) so dark and light both work',()=>{
  assert.match(css,/var\(--surface/);assert.match(css,/var\(--acc/);
