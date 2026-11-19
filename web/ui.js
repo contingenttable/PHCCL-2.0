@@ -1,5 +1,5 @@
 /* Reusable view components (return HTML strings; every dynamic value is escaped). */
-import {whenStr} from './dt.js';
+import {whenStr,matchAt,matchWhenStr} from './dt.js';
 import {captionForMatch} from './resultcard.js';
 import {esc,icon,avatar,oversStr,fx} from './util.js';
 import {S,name} from './state.js';
@@ -60,16 +60,12 @@ export function matchCard(m){
  const chaseStrip=(()=>{if(!live||!started||!last?.target)return '';const c=chase(m,last),pr=project(last,m.rules);if(!c)return '';
   return `<div class="mc-chase"><div class="mc-bar" role="progressbar" aria-label="Chase progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(c.pct)}"><i style="width:${c.pct.toFixed(1)}%"></i></div><div class="mc-rates"><span>CRR <b>${fx(pr.runRate,2)}</b></span><span>RRR <b>${fx(c.rrr,2)}</b></span></div></div>`})();
  // Unstarted scheduled match: show a "Start scoring" action button inline
- const schedLine=!started&&(live||postponed)&&m.scheduledAt?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(fmtMatchDate(m.scheduledAt))}</span></div>`:'';
+ const played=started||isFinal(m),at=played?matchAt(m):(m.scheduledAt||''),schedLine=at?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(matchWhenStr(at,{started:played}))}</span></div>`:'';
  const startBtn=!started&&live?`<button class="btn primary sm mc-start" data-act="startscheduled" data-id="${esc(m.id)}" title="Start scoring this match">${icon('zap')}Start</button>`:'';
  const chipCls=postponed?'warn':live?'live':'done';
  const chipLabel=postponed?'POSTPONED':live?(started?'LIVE':'UPCOMING'):isNR(m)?'NO RESULT':'RESULT';
  const state=postponed?'postponed':live?(started?'live':'upcoming'):'done';
- return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}" data-state="${state}" role="group" aria-label="${esc(name(m.teamA))} versus ${esc(name(m.teamB))}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc(t?.name||'Friendly')} · ${m.overs} ov</small></div>${rows}${chaseStrip}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
+ return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}" data-state="${state}" role="group" aria-label="${esc(name(m.teamA))} versus ${esc(name(m.teamB))}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc([t?.name||'Friendly',`${m.overs} ov`,m.venue].filter(Boolean).join(' · '))}</small></div>${rows}${chaseStrip}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
 }
 
-function fmtMatchDate(str){
- if(!str)return '';
- return whenStr(str)||String(str);
-}
 export function shareText(m){return captionForMatch(m,S.db)}

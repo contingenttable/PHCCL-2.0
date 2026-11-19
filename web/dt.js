@@ -41,3 +41,13 @@ export function whenStr(v,now=Date.now()){
 }
 /** local calendar day "2026-11-19" (toISOString().slice(0,10) is the UTC day: before 5:30 am IST it is yesterday) */
 export const localDay=(v=new Date())=>{const d=toDate(v);return d?`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`:''};
+
+/* ---- match date / time (one rule for every card, hero, caption and image) ----
+   matchAt     the moment a match is / was due to start: the fixture time when there is one, otherwise when the match was created
+   matchWhenStr  in-app label. Not started yet: "Today · 4:30 pm".  Started / finished: "19 Nov 2026 · 4:30 pm"
+   absStr      always absolute ("19 Nov 2026 · 4:30 pm"): shared captions and images live on in chats, so they must never say "Today"
+   A date-only value ("2026-11-19") gives just the date, never an invented 12:00 am. */
+const hasTime=v=>v instanceof Date||typeof v==='number'||/[T ]\d{2}:\d{2}/.test(String(v??''));
+export const absStr=v=>{const d=toDate(v);return d?(hasTime(v)?fullStr(d):dateStr(d)):''};
+export const matchAt=x=>x?.scheduledAt||x?.startedAt||x?.createdAt||'';
+export const matchWhenStr=(v,{started=false,now=Date.now()}={})=>!toDate(v)?'':started?absStr(v):(whenStr(v,now)||absStr(v));

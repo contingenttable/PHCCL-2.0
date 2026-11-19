@@ -9,7 +9,7 @@ import {awardsOf} from './awards.js';
 import {storyOf} from './story.js';
 import {qrSvg} from './qm-ui.js';
 import {shareCard,cardArgs,captionOf} from './sharecard.js';
-import {whenStr,timeStr,stampStr} from './dt.js';
+import {whenStr,timeStr,stampStr,matchAt,matchWhenStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
 import {esc,icon,avatar,friendlyErr} from './util.js';
@@ -51,6 +51,10 @@ function formatUpcomingDate(str){
  if(!str)return 'Date TBD';
  return whenStr(str)||String(str);
 }
+/* Match date / time: same wording and markup as the scorer's cards and hero (a match that has not started shows its scheduled time only). */
+const whenOf=s=>{const on=started(s)||isDone(s),at=on?matchAt(s):(s.scheduledAt||'');return at?matchWhenStr(at,{started:on}):''};
+const schedRow=s=>{const w=whenOf(s);return w?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(w)}</span></div>`:''};
+const whenHero=s=>{const w=whenOf(s);return w?`<p class="mh-when">${icon('clock')}<span>${esc(w)}</span></p>`:''};
 const KIND={bowled:'bowled',caught:'caught',lbw:'lbw',stumped:'stumped',run_out:'run out',hit_wicket:'hit wicket',retired_out:'retired',timed_out:'timed out',obstructing:'obstructing the field',handled_ball:'handled the ball',hit_twice:'hit the ball twice'};
 export const ago=at=>{if(!at)return 'just now';const s=Math.max(0,Math.round((Date.now()-at)/1000));return s<5?'just now':s<60?`${s}s ago`:`${Math.round(s/60)}m ago`};
 
@@ -233,7 +237,7 @@ function liveCard({id,snap:s}){
   ${progHtml(id,s,i)}${meterHtml(id,s,i)}${nbHtml(id,i)}
   <div class="lc-over" data-k="${esc(id)}:over" data-sig="${esc(over.map(e=>JSON.stringify(e)).join(''))}"><span class="to-l">This over</span><div class="balls">${over.map(ballHtml).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
   ${i&&(i.striker||i.bowler)?`<p class="lc-crease" data-k="${esc(id)}:crease" data-sig="${esc(i.striker+i.nonStriker+i.bowler)}">${i.striker?`<span>${esc(i.striker)} <em>*</em></span>`:''}${i.nonStriker?`<span>${esc(i.nonStriker)}</span>`:''}${i.bowler?`<span class="bw">${icon('ball')}${esc(i.bowler)}</span>`:''}</p>`:''}
-  <div class="mc-foot"><span class="res">${esc(footerMsg)}</span><span class="btn sm" aria-hidden="true">${icon('next','chev')}</span></div></a>`;
+  ${schedRow(s)}<div class="mc-foot"><span class="res">${esc(footerMsg)}</span><span class="btn sm" aria-hidden="true">${icon('next','chev')}</span></div></a>`;
 }
 function miniResult({id,snap:s}){
  const sc=t=>{const i=inningsOf(s,t);return i?`${i.runs}/${i.wickets}`:'–'};
@@ -264,6 +268,7 @@ function resultCard({id,snap:s}){
  return `<a class="vcard mc" data-state="done" href="#/v/match/${esc(id)}" data-vt="${esc(id)}">
   <div class="mc-top"><span class="chip done">RESULT</span><small>${esc(meta)}</small></div>
   ${teamRows}
+  ${schedRow(s)}
   <div class="mc-foot">
    <span class="res">${esc(s.result||'Match completed')}</span>
    <span class="btn sm" aria-hidden="true">${icon('next','chev')}</span>
@@ -384,6 +389,7 @@ function matchHero(id,s){
  const toss=s.toss&&s.toss.winner?`<p class="mini c">${esc(s.toss.winner)} won the toss and chose to ${s.toss.elected==='bowl'?'bowl':'bat'}</p>`:'';
  return `<section class="mhero card" data-live="${esc(id)}">
   <div class="mh-top"><span class="chip ${done?'done':liveNow?'live':''}">${done?'RESULT':liveNow?'LIVE':'UPCOMING'}</span><small>${esc(meta)}</small></div>
+  ${whenHero(s)}
   <div class="mh-row">${side(s.teamA)}<span class="vs">VS</span>${side(s.teamB)}</div>
   <p class="mh-res" data-k="${esc(id)}:res" data-sig="${esc(res)}">${esc(res)}</p>${toss}${soLine(s)}
   ${liveNow&&cur?progHtml(id,s,cur)+meterHtml(id,s,cur)+nbHtml(id,cur):''}

@@ -18,4 +18,4 @@ test('every var(--x) used by the consistency layer is defined somewhere',()=>{
 test('accessibility guarantees: focus ring, reduced motion, forced colors, touch target, print',()=>{
  for(const s of [':focus-visible','prefers-reduced-motion','forced-colors','prefers-contrast','@media print','min-height:var(--hit)','tabular-nums'])assert.ok(con.includes(s),s);
 });
-test('service worker cache name was bumped for the new stylesheets',()=>assert.match(read('sw.js'),/phccl2-v37-consistency/));
+test('service worker cache name was bumped for the new stylesheets',()=>assert.match(read('sw.js'),/phccl2-v38-matchdate/));
