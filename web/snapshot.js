@@ -5,6 +5,8 @@ import {soWinner} from './engine.js';
 
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
 const str=(v,max=80)=>String(v??'').slice(0,max);
+/* scheduledAt / createdAt may be a Date, an ISO string or a plain 'YYYY-MM-DD HH:mm' (kept as typed so a date-only value stays date-only) */
+const atOf=v=>v instanceof Date?(isNaN(v)?'':v.toISOString()):String(v??'').trim().slice(0,40);
 const logoData=v=>{const x=String(v??'');return x.length<=120000&&/^data:image\/(?:jpe?g|png|gif|webp|bmp|avif|heif|heic);base64,[a-z0-9+/]+=*$/i.test(x)?x:''};
 
 /* Build the public snapshot of one match. Never includes ids, tokens or audit data. */
@@ -27,7 +29,7 @@ export function buildSnapshot(m,db,project){
    commentary:p.commentary.slice(-40).map(x=>({ball:x.ball,text:x.text})),
    ovr:overSeries(inn,m.rules).slice(0,40).map(o=>[o.runs,o.wickets])};
  });
- return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',so:soBlock(db,m,project,nm),venue:m.venue||'',
+ return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',so:soBlock(db,m,project,nm),venue:m.venue||'',scheduledAt:atOf(m.scheduledAt),startedAt:atOf(m.createdAt),
   toss:m.toss?{winner:nm(m.toss.winner),elected:m.toss.elected==='bowl'?'bowl':'bat'}:undefined,
   squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
 }
@@ -38,7 +40,7 @@ export function normalizeRow(row){
  const ints=(a,f)=>(Array.isArray(a)?a:[]).slice(0,40).map(f);
  return {id:str(row?.id,40),updatedAt:str(row?.updated_at||x.updatedAt,40),snap:{
   teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),so:cleanSo(x.so),
-  venue:str(x.venue),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
+  venue:str(x.venue),scheduledAt:str(x.scheduledAt,40),startedAt:str(x.startedAt,40),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   toss:x.toss?{winner:str(x.toss.winner),elected:x.toss.elected==='bowl'?'bowl':'bat'}:null,
   xi:cleanXi(x.xi),
   squads:{a:(Array.isArray(x.squads?.a)?x.squads.a:[]).slice(0,25).map(n=>str(n,60)),b:(Array.isArray(x.squads?.b)?x.squads.b:[]).slice(0,25).map(n=>str(n,60))},

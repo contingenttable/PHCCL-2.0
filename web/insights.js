@@ -61,8 +61,8 @@ export const playerOfMatch=m=>m.status==='completed'?matchPoints(m)[0]||null:nul
 export function playerLog(db,id){
  const bat=[],bowl=[];
  for(const m of db.matches)m.innings.forEach(inn=>{const p=project(inn,m.rules),dots=bowlerDots(inn);
-  const b=p.batters[id];if(b)bat.push({matchId:m.id,at:m.createdAt,vs:inn.bowling,team:inn.batting,runs:b.runs,balls:b.balls,fours:b.fours,sixes:b.sixes,out:!!b.out,kind:b.out?.kind||null});
-  const w=p.bowlers[id];if(w)bowl.push({matchId:m.id,at:m.createdAt,vs:inn.batting,team:inn.bowling,balls:w.balls,runs:w.runs,wickets:w.wickets,dots:dots[id]||0})});
+  const b=p.batters[id];if(b)bat.push({matchId:m.id,at:m.createdAt,on:m.scheduledAt||m.createdAt,vs:inn.bowling,team:inn.batting,runs:b.runs,balls:b.balls,fours:b.fours,sixes:b.sixes,out:!!b.out,kind:b.out?.kind||null});
+  const w=p.bowlers[id];if(w)bowl.push({matchId:m.id,at:m.createdAt,on:m.scheduledAt||m.createdAt,vs:inn.batting,team:inn.bowling,balls:w.balls,runs:w.runs,wickets:w.wickets,dots:dots[id]||0})});
  const by=(a,b)=>a.at<b.at?-1:a.at>b.at?1:0;return {bat:bat.sort(by),bowl:bowl.sort(by)};
 }
 export const blankRow=id=>({id,runs:0,balls:0,fours:0,sixes:0,outs:0,wickets:0,bowlingRuns:0,bowlingBalls:0,catches:0,stumpings:0,runOuts:0,assists:0,matches:0,average:null,strikeRate:0,economy:0});

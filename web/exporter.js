@@ -3,6 +3,7 @@
 import {project,standings,isNR} from './engine.js';
 import {careerFor} from './insights.js';
 import {phaseStats as getPhaseStats} from './winprob-calc.js';
+import {absStr,matchAt,localDay} from './dt.js';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const cell=v=>{
  if(v===null||v===undefined)return '';
@@ -26,8 +27,13 @@ export function scorecardRows(m,db){
  });
  return {batting:rows,bowling:bow};
 }
+/* Who / where / when, for the top of every scorecard export (CSV and print): same facts as the match card. */
+export function matchInfo(m,db){
+ const t=db.tournaments.find(x=>x.id===m.tournamentId);
+ return [['Tournament',t?.name||'Friendly'],['Overs',m.overs],...(m.venue?[['Venue',m.venue]]:[]),...(matchAt(m)?[['Date',absStr(matchAt(m))]]:[])];
+}
 export function scorecardCsv(m,db){
- const {batting,bowling}=scorecardRows(m,db),head=[[`${pname(db,m.teamA)} vs ${pname(db,m.teamB)}`],['Result',m.result||(isNR(m)?'No result':m.status)],[]];
+ const {batting,bowling}=scorecardRows(m,db),head=[[`${pname(db,m.teamA)} vs ${pname(db,m.teamB)}`],...matchInfo(m,db),['Result',m.result||(isNR(m)?'No result':m.status)],[]];
  return toCsv([...head,['BATTING'],...batting,[],['BOWLING'],...bowling]);
 }
 export function ballByBallCsv(m,db){
@@ -90,7 +96,7 @@ export function matchSummaryCsv(db,tournamentId=''){
   const t=db.tournaments.find(x=>x.id===m.tournamentId);
   rows.push([
    m.id,
-   m.createdAt?.slice(0,10)||'',
+   localDay(matchAt(m))||'',   // the match's own date on the device clock (the old UTC slice was a day early before 5:30 am IST)
    pname(db,m.teamA),
    pname(db,m.teamB),
    m.overs,
@@ -110,7 +116,7 @@ export function matchSummaryCsv(db,tournamentId=''){
 /* Printable scorecard (Save as PDF from the print dialog). Every value is HTML-escaped. */
 export function scorecardHtml(m,db){
  const {batting,bowling}=scorecardRows(m,db),tbl=r=>`<table>${r.map((x,i)=>`<tr>${x.map(c=>i?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
- return `<h1>${esc(pname(db,m.teamA))} vs ${esc(pname(db,m.teamB))}</h1><p class="res">${esc(m.result||'')}</p><h2>Batting</h2>${tbl(batting)}<h2>Bowling</h2>${tbl(bowling)}<p class="ft">PHCCL · scored on PHCCL</p>`;
+ return `<h1>${esc(pname(db,m.teamA))} vs ${esc(pname(db,m.teamB))}</h1><p class="res">${esc(m.result||'')}</p><p class="mi">${matchInfo(m,db).map(r=>esc(r.join(': '))).join(' · ')}</p><h2>Batting</h2>${tbl(batting)}<h2>Bowling</h2>${tbl(bowling)}<p class="ft">PHCCL · scored on PHCCL</p>`;
 }
 /* ---- browser helpers (not unit-tested) ---- */
 export function downloadText(filename,text,mime='text/csv;charset=utf-8'){

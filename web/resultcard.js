@@ -49,7 +49,7 @@ export async function shareResultCard(m,db,notice=()=>{}){
  const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap;
  const model=cardModel({score_snapshot:snap}),url=matchLink(m.id),asOf=new Date(),text=captionOf(model,{url,asOf});
  const r=await shareCard(cardArgs(model,{url,text,asOf}),`PHCCL-${model.sides.map(t=>t.name.replace(/\W+/g,'-')).join('-vs-')}.png`);
- if(r==='saved')notice('Result card saved as an image','ok');
+ if(r==='saved'){if(url){try{await navigator.clipboard.writeText(url)}catch{}}notice(url?'Image saved · link copied — paste it with the image':'Result card saved as an image','ok')}
 }
 
 /** Caption text for a match on the scorer's device (same words as the image caption). */

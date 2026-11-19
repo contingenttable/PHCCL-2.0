@@ -1,6 +1,6 @@
 /* Premium match card as a PNG (drawn on a canvas) for sharing to WhatsApp / social apps.
    The card always shows BOTH teams and a "status as of <time>" stamp, so a screenshot taken later still says when it was true. */
-import {stampStr} from './dt.js';
+import {stampStr,absStr} from './dt.js';
 import {cloudReady} from './cloud.js';
 export const FONT='"DM Sans","Manrope","Inter","Noto Sans Devanagari",system-ui,sans-serif';
 export const GOLD=['#ffe08a','#ffc440','#e0911b'];
@@ -81,13 +81,14 @@ export function wrap(x,text,maxW,maxLines){
 /** card = {title, state, meta, teams:[{name,score,overs,win,logo,batting}], result, url, asOf} */
 export async function cardBlob(card){
  try{await document.fonts?.ready}catch{}
- const W=1080,H=1250,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
+ const hw=!!card.when,W=1080,H=hw?1280:1250,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
  const st=card.state||(card.live?'LIVE':'RESULT');
  const teams=(card.teams||[]).slice(0,2);while(teams.length<2)teams.push({name:teams.length?'Team B':'Team A'});
  const imgs=await Promise.all(teams.map(t=>loadImg(t.logo)));
  stage(x,W,H);header(x,W,st);
- x.textAlign='left';x.fillStyle='rgba(255,255,255,.82)';x.font=`700 31px ${FONT}`;x.fillText(clip(x,card.meta||card.title||'',W-160),80,236);
- const PH=292,gap=36,y0=284;
+ x.textAlign='left';x.fillStyle='rgba(255,255,255,.82)';x.font=`700 31px ${FONT}`;x.fillText(clip(x,card.meta||card.title||'',W-160),80,hw?222:236);
+ if(hw){x.fillStyle=GOLD[1];x.font=`800 28px ${FONT}`;x.fillText(clip(x,card.when,W-160),80,268)}
+ const PH=292,gap=36,y0=hw?312:284;
  teams.forEach((t,k)=>{
   const y=y0+k*(PH+gap),cy=y+PH/2;
   glassPanel(x,80,y,W-160,PH,40,{win:!!t.win});
@@ -121,10 +122,11 @@ export const matchLink=id=>cloudReady()&&/^[A-Za-z0-9_-]{1,40}$/.test(String(id|
 /** The caption that travels with a shared image: same facts as the image + a tappable link. One builder for viewer, scorer and rivalry shares. */
 export function captionOf(m,{url='',asOf=new Date(),extra=''}={}){
  const sc=m.sides.filter(t=>t.score!=='—').map(t=>`${t.name} ${t.score} ${t.overs}`.trim());
- return [`🏏 ${m.title}${m.state==='LIVE'?' · 🔴 LIVE':''}`,extra,...sc,m.line,`⏱ As of ${stampStr(asOf)}`,url&&`🔗 Open live match: ${url}`].filter(Boolean).join('\n');
+ const when=absStr(m.at);
+ return [`🏏 ${m.title}${m.state==='LIVE'?' · 🔴 LIVE':''}`,m.meta&&`🏆 ${m.meta}`,when&&`📅 ${when}`,extra,...sc,m.line,`⏱ As of ${stampStr(asOf)}`,url&&`🔗 Open live match: ${url}`].filter(Boolean).join('\n');
 }
 /** cardModel() output -> the object cardBlob() draws. One mapping used by the viewer AND the scorer, so both always share the same card. */
-export const cardArgs=(m,{url='',text='',asOf=new Date()}={})=>({title:m.title,state:m.state,meta:m.meta,result:m.line,live:m.state==='LIVE',url,text,asOf,
+export const cardArgs=(m,{url='',text='',asOf=new Date()}={})=>({title:m.title,state:m.state,meta:m.meta,when:absStr(m.at),result:m.line,live:m.state==='LIVE',url,text,asOf,
  teams:m.sides.map(t=>({name:t.name,win:t.win,batting:t.batting,logo:t.logo,score:t.score==='—'?'':t.score,overs:t.score==='—'?'Yet to bat':t.overs.replace(/[()]/g,'')}))});
 export async function shareCard(card,filename='result.png'){
  return shareBlob(await cardBlob(card),{title:card.title||'PHCCL',text:card.text||card.url||'',filename});

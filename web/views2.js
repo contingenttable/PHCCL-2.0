@@ -10,6 +10,7 @@ import {playerDirectory} from './directory.js';
 import {canDeclareXi} from './perms.js';
 import {xiOf} from './xi.js';
 import {fixtureCard,dateBlock} from './fixture-card.js';
+import {whenStr} from './dt.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
@@ -144,10 +145,10 @@ export function player(id){
   ${badgeCard}`;
  }else if(tab==='batting'){
   body=`<div class="card"><h3>Career batting</h3>${tbl(['Inns','NO','Runs','HS','Avg','SR','30s','50s','100s','4s','6s','Duck'],[[p.inns,p.notOuts,`<b>${p.runs}</b>`,p.hs?`${p.hs.runs}${p.hs.out?'':'*'}`:'—',fx(p.average,1),fx(p.strikeRate,1),p.thirties,p.fifties,p.hundreds,p.fours,p.sixes,p.ducks]])}</div>
-  <div class="card"><h3>Innings log</h3>${p.log.bat.length?tbl(['Date','vs','Runs','Balls','4/6','SR','How out'],p.log.bat.slice().reverse().map(x=>[esc(dateStr(x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,`<b>${x.runs}${x.out?'':'*'}</b>`,x.balls,`${x.fours}/${x.sixes}`,x.balls?fx(100*x.runs/x.balls):'—',esc(x.out?x.kind.replace('_',' '):'not out')])):'<p class="muted">No innings yet.</p>'}</div>`;
+  <div class="card"><h3>Innings log</h3>${p.log.bat.length?tbl(['Date','vs','Runs','Balls','4/6','SR','How out'],p.log.bat.slice().reverse().map(x=>[esc(dateStr(x.on||x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,`<b>${x.runs}${x.out?'':'*'}</b>`,x.balls,`${x.fours}/${x.sixes}`,x.balls?fx(100*x.runs/x.balls):'—',esc(x.out?x.kind.replace('_',' '):'not out')])):'<p class="muted">No innings yet.</p>'}</div>`;
  }else if(tab==='bowling'){
   body=`<div class="card"><h3>Career bowling</h3>${tbl(['Overs','Runs','Wkts','Best','Avg','Eco','SR','3W','Dot %'],[[oversStr(p.bowlingBalls),p.bowlingRuns,`<b>${p.wickets}</b>`,p.bb?`${p.bb.wickets}/${p.bb.runs}`:'—',fx(p.bowlAvg,1),p.bowlingBalls?fx(p.economy,2):'—',fx(p.bowlSR,1),p.threeW,p.bowlingBalls?fx(p.dotPct,0):'—']])}</div>
-  <div class="card"><h3>Spell log</h3>${p.log.bowl.length?tbl(['Date','vs','O','R','W','Eco','Dots'],p.log.bowl.slice().reverse().map(x=>[esc(dateStr(x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,oversStr(x.balls),x.runs,`<b>${x.wickets}</b>`,x.balls?fx(6*x.runs/x.balls,2):'—',x.dots])):'<p class="muted">Has not bowled yet.</p>'}</div>`;
+  <div class="card"><h3>Spell log</h3>${p.log.bowl.length?tbl(['Date','vs','O','R','W','Eco','Dots'],p.log.bowl.slice().reverse().map(x=>[esc(dateStr(x.on||x.at)),`<a class="pl" href="#/match/${esc(x.matchId)}">${esc(name(x.vs))}</a>`,oversStr(x.balls),x.runs,`<b>${x.wickets}</b>`,x.balls?fx(6*x.runs/x.balls,2):'—',x.dots])):'<p class="muted">Has not bowled yet.</p>'}</div>`;
  }else if(tab==='fielding'){
   body=`<div class="card disc field${dismissals?'':' dim'}"><div class="disc-h">${icon('check')}<h3>Fielding</h3></div><div class="disc-big"><b>${dismissals}</b><small>total dismissals</small></div><div class="disc-grid">${mini('Catches',p.catches)}${mini('Stumpings',p.stumpings)}${mini('Run-outs',p.runOuts)}${mini('Assists',p.assists)}</div></div>`;
  }else{
@@ -182,7 +183,7 @@ export function lineup(){
  if(!mine.length)return head('Playing XI',{eyebrow:'Before the match'})+empty('No upcoming matches','When a fixture for your team is scheduled, you can declare the Playing XI here.');
  return head('Playing XI',{eyebrow:'Before the match',sub:'Pick the players, captain and wicket-keeper before the match starts.'})
   +`<div class="stack">${mine.map(f=>{const t=S.db.tournaments.find(x=>x.id===f.tournamentId);
-   return `<div class="card lineup-card"><div class="fx-t"><span>${esc(name(f.home))}</span><small>vs</small><span>${esc(name(f.away))}</span></div><small class="muted">${esc(t?.name||'')}${f.label?' · '+esc(f.label):''} · ${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>${xiBar(f,null)}</div>`}).join('')}</div>`;
+   return `<div class="card lineup-card"><div class="fx-t"><span>${esc(name(f.home))}</span><small>vs</small><span>${esc(name(f.away))}</span></div><small class="muted">${esc(t?.name||'')}${f.label?' · '+esc(f.label):''} · ${esc(f.startsAt?(whenStr(f.startsAt)||f.startsAt):'Date TBD')} · ${esc(f.venue||'Venue TBD')}</small>${xiBar(f,null)}</div>`}).join('')}</div>`;
 }
 export function tournaments(){
  const db=S.db;
@@ -237,7 +238,7 @@ export function tournaments(){
      </div>
      <div class="fx-m">
       ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(({scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'})[f.status]||f.status)}</span>
-      <small><span>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>${m&&outcome(m)?`<span class="fx-res">${icon('trophy')}${esc(resultText(m,name))}</span>`:''}
+      <small><span>${esc(f.startsAt?(whenStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>${m&&outcome(m)?`<span class="fx-res">${icon('trophy')}${esc(resultText(m,name))}</span>`:''}
      </div>
      <div class="fx-a">
       ${xiBar(f,m)}
