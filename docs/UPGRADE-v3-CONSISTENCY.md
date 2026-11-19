@@ -45,3 +45,13 @@
 - **Shared pieces** in `fixture-card.js`: `dateBlock`, `whenLabel`, `whenParts`, `dayDistance`.
 - **Hindi**: every new label is translated, plus previously untranslated ones that these screens show (Start scoring, Toss, Time, Backup, Set winner, Start, Match not started, Today, Tomorrow, "In N days" and the Playing XI labels).
 - **Tests**: 471 passing (14 new in `tests/cards.test.js`). Verified by rendering the real views with the demo league in headless Chromium (phone dark, desktop light).
+
+## Addendum: end-to-end + visual safety net (`npm run e2e`)
+- `web/scripts/e2e.mjs`: serves `dist/`, opens the real app headless in local mode (no Supabase) with the demo league and a frozen clock, and visits 14 screens on a phone (dark) and a desktop (light) = 28 checks. Fails on uncaught/console errors, content past the screen edge, icon-only controls with no accessible name, images without alt, and visual change against `web/visual/baseline/` (0.02% pixel tolerance).
+- Verified it is not vacuous: two clean runs give 0 diffs; a deliberately changed chip radius and a deliberately oversized heading are both caught.
+- First real finding: the tournament fixture edit / swap / delete buttons had no accessible name. Fixed (`aria-label` + title, English and Hindi).
+- Fixed in the runner itself: the app sets `overflow-x: clip`, so `scrollWidth` can never show overflow; the check now measures every element instead.
+- Public viewer cards (live / result / upcoming) now carry the same `data-state` hooks as the studio cards, and upcoming ones show a "Today · 4:30 pm" chip.
+- New dev dependencies: `playwright-core`, `pngjs`, `pixelmatch`. See `web/visual/README.md`. Baselines are only comparable on the same OS/browser; record your own with `npm run e2e:update` first.
+- Tests: 473 passing.
+- Deliberately NOT done: splitting the scorer code out of the spectator bundle. About 386 KB of the 722 KB source graph is studio-only, but `app.js` imports it all statically and uses it from about 40 handlers; splitting needs an interaction test suite (create team, start match, score balls) first, because this net only covers rendering.

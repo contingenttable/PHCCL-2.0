@@ -245,9 +245,9 @@ export function tournaments(){
       ${m&&ties.has(f.id)?`<button class="btn sm primary" data-act="kowinner" data-id="${esc(f.id)}">${icon('trophy')}Set winner</button>`:''}
        ${f.status==='scheduled'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
       ${f.status==='postponed'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
-      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}">${icon('edit')}</button>`:''}
-      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}">${icon('swap')}</button>`:''}
-      ${!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}">${icon('trash')}</button>`:''}
+      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture" title="Edit fixture">${icon('edit')}</button>`:''}
+      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams" title="Swap teams">${icon('swap')}</button>`:''}
+      ${!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture" title="Delete fixture">${icon('trash')}</button>`:''}
      </div>
     </div>`;
    }).join('')||'<p class="muted pad">No fixtures yet.</p>'}</div>

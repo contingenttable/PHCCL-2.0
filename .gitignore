@@ -6,3 +6,5 @@ web/dist/
 .env.*
 *.log
 .DS_Store
+web/visual/current/
+web/visual/diff/

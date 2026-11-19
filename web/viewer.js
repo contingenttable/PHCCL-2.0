@@ -1,6 +1,7 @@
 /* Viewer arena — the public, read-only experience. It only ever reads published snapshots
    (or, when Supabase is not connected, a preview built from this device). No scoring controls live here. */
 import {get as fanGet,enabled as fanOn,record as fanRecord,KINDS} from './fan.js';
+import {whenLabel} from './fixture-card.js';
 import {careerOf} from './career.js';
 import {getLang} from './i18n.js';
 import {topPerformer,dayHighlights} from './highlights.js';
@@ -262,7 +263,7 @@ function liveCard({id,snap:s}){
   </div>`;
  }).join('');
  
- return `<a class="lcard vcard mc" href="#/v/match/${esc(id)}" data-vt="${esc(id)}" data-live="${esc(id)}">
+ return `<a class="lcard vcard mc" data-state="live" href="#/v/match/${esc(id)}" data-vt="${esc(id)}" data-live="${esc(id)}">
   <div class="mc-top"><span class="chip live">LIVE</span><small>${esc(s.tournament||'Friendly')} · ${s.overs} ov${s.venue?` · ${esc(s.venue)}`:''}</small></div>
   ${teamRows}
   ${progHtml(id,s,i)}${meterHtml(id,s,i)}${nbHtml(id,i)}
@@ -296,7 +297,7 @@ function resultCard({id,snap:s}){
   </div>`;
  }).join('');
  
- return `<a class="vcard mc" href="#/v/match/${esc(id)}" data-vt="${esc(id)}">
+ return `<a class="vcard mc" data-state="done" href="#/v/match/${esc(id)}" data-vt="${esc(id)}">
   <div class="mc-top"><span class="chip done">RESULT</span><small>${esc(meta)}</small></div>
   ${teamRows}
   <div class="mc-foot">
@@ -326,8 +327,9 @@ function upcomingCardSimple(item){
   </div>
  `).join('');
  
- return `<div class="vcard mc mc-upcoming">
-  <div class="mc-top"><span class="chip${chipCls}">${chipLabel}</span><small>${esc(meta)}</small></div>
+ const when=!item.postponed&&item.startsAt?whenLabel(item.startsAt):null;
+ return `<div class="vcard mc mc-upcoming" data-state="${item.postponed?'postponed':'upcoming'}">
+  <div class="mc-top"><span class="chip${chipCls}">${chipLabel}</span>${when?`<em class="fx-when" data-tone="${when.tone}">${esc(when.text)}</em>`:''}<small>${esc(meta)}</small></div>
   ${teamRows}
   <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(item.postponed?(item.postponedReason||'Postponed'):dateStr)}</span>${!item.postponed&&item.startsAt&&!isNaN(new Date(item.startsAt))?`<button type="button" class="btn sm mc-cal" data-act="vcal" data-id="${esc(item.id||item.matchId||'')}" data-h="${esc(item.home)}" data-a="${esc(item.away)}" data-s="${esc(item.startsAt)}" data-v="${esc(item.venue||'')}" data-t="${esc(item.tournament||'')}" data-o="${+item.overs||0}" aria-label="Add to calendar">${icon('clock')}Add to calendar</button>`:''}</div>
  </div>`;

@@ -73,3 +73,11 @@ test('source wiring: result card, tournament rows, home rows use the new pieces'
  assert.match(ui,/mc-chase/);assert.match(ui,/mc-tro/);assert.match(ui,/data-state=/);assert.match(ui,/role="progressbar"/);
  assert.match(v2,/fxrow fxp/);assert.match(v2,/dateBlock\(f\.startsAt/);assert.match(v2,/fx-res/);assert.match(v1,/whenLabel\(f\.startsAt\)/);
 });
+test('tournament fixture icon buttons have accessible names, in English and Hindi',()=>{
+ const v2=read('views2.js');
+ for(const [a,l] of [['editfix','Edit fixture'],['swapfix','Swap teams'],['delfix','Delete fixture']]){assert.match(v2,new RegExp(`data-act="${a}"[^>]*aria-label="${l}"`));assert.notEqual(tr(l,'hi'),l,l)}
+});
+test('public viewer cards carry the same data-state hooks and a when-chip on upcoming',()=>{
+ const v=read('viewer.js');
+ assert.match(v,/lcard vcard mc" data-state="live"/);assert.match(v,/vcard mc" data-state="done"/);assert.match(v,/mc-upcoming" data-state=/);assert.match(v,/whenLabel\(item\.startsAt\)/);
+});

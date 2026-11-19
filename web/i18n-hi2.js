@@ -1,6 +1,9 @@
 /* Extra Hindi UI strings (second pass). Merged into HI/PAT by i18n.js without overriding any existing entry.
    Names of teams/players/tournaments are data, not UI, and are intentionally left as typed. */
 export const HI2={
+ 'Edit fixture':'फ़िक्सचर बदलें',
+ 'Swap teams':'टीमें बदलें',
+ 'Delete fixture':'फ़िक्सचर हटाएँ',
  'Today':'आज',
  'Tomorrow':'कल',
  'Past due':'तारीख निकल चुकी',
