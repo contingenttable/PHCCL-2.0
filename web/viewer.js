@@ -8,12 +8,13 @@ import {topPerformer,dayHighlights} from './highlights.js';
 import {awardsOf} from './awards.js';
 import {storyOf} from './story.js';
 import {qrSvg} from './qm-ui.js';
-import {shareCard} from './sharecard.js';
+import {shareCard,stampText} from './sharecard.js';
+import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
 import {esc,icon,avatar,friendlyErr} from './util.js';
 import {S} from './state.js';
 import {project} from './engine.js';
-import {cloudReady} from './cloud.js';
+import {cloudReady,fetchPublicOne} from './cloud.js';
 import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
 import {tabs,tile,tbl} from './ui.js';
 import {openSheet} from './sheets.js';
@@ -496,15 +497,32 @@ export function match(id){
 /* Shared link: /m/<id> is a server page with Open Graph tags (score image preview in WhatsApp/Telegram/X), then opens the match. Offline preview has no server page, so it keeps the plain #/ link. */
 export const shareUrl=id=>cloudReady()?`${location.origin}/m/${encodeURIComponent(id)}`:`${location.href.split('#')[0]}#/v/match/${encodeURIComponent(id)}`;
 const shareTextOf=(s,id)=>{const parts=s.innings.filter(i=>i.balls>0).map(i=>`${i.batting} ${i.runs}/${i.wickets} (${i.overs})`);
- return `🏏 ${s.teamA} vs ${s.teamB}\n${parts.join('\n')}\n${statusLine(s,isLive(s))}\nFollow live on PHCCL\n${shareUrl(id)}`};
+ return `🏏 ${s.teamA} vs ${s.teamB}\n${parts.join('\n')}\n${statusLine(s,isLive(s))}\n⏱ As of ${stampText()}\nFollow live on PHCCL\n${shareUrl(id)}`};
+/* The newest snapshot of one match, fetched at the moment of sharing: the list on screen can be a refresh behind, which is how a share image
+   could show an old score or "not started". Falls back to what is on screen when offline. */
+async function freshRow(id){
+ const cur=snaps().find(x=>x.id===id);
+ try{if(cloudReady()){const r=await fetchPublicOne(id);if(r)return normalizeRow(r)}}catch{}
+ return cur;
+}
 export function shareMatch(id){
- const row=snaps().find(x=>x.id===id);if(!row)return;
- const text=shareTextOf(row.snap,id);
- const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-link>Copy link</button><button class="btn" data-img>Share image</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(shareUrl(id))}</div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
- s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const m=cardModel({score_snapshot:row.snap}),url=shareUrl(id);const r=await shareCard({title:m.title,state:m.state,meta:m.meta,teams:m.sides.map(t=>({name:t.name,win:t.win,score:t.score==='—'?'':t.score,overs:t.score==='—'?'Yet to bat':t.overs.replace(/[()]/g,'')})),result:m.line,live:m.state==='LIVE',url,text},'result.png');if(r==='saved'){try{await navigator.clipboard.writeText(url)}catch{}notice('Image saved · link copied — paste it with the image','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
+ let row=snaps().find(x=>x.id===id);if(!row)return;
+ let text=shareTextOf(row.snap,id);
+ const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-link>Copy link</button><button class="btn" data-img>Share image</button><button class="btn" data-vs>Rivalry VS card</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(shareUrl(id))}</div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
+ const pre=s.body.querySelector('.sharebox'),wa=s.body.querySelector('a.btn.primary');
+ const adopt=r=>{if(!r||r.id!==id)return row;row=r;text=shareTextOf(r.snap,id);if(pre)pre.textContent=text;if(wa)wa.href='https://wa.me/?text='+encodeURIComponent(text);return row};
+ freshRow(id).then(adopt);   // the sheet text catches up to the live score within a moment
+ const imgTeams=(m)=>m.sides.map(t=>({name:t.name,win:t.win,batting:t.batting,logo:t.logo,score:t.score==='—'?'':t.score,overs:t.score==='—'?'Yet to bat':t.overs.replace(/[()]/g,'')}));
+ s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=adopt(await freshRow(id)),m=cardModel({score_snapshot:r.snap}),url=shareUrl(id);const res=await shareCard({title:m.title,state:m.state,meta:m.meta,teams:imgTeams(m),result:m.line,live:m.state==='LIVE',url,text,asOf:new Date()},'result.png');if(res==='saved'){try{await navigator.clipboard.writeText(url)}catch{}notice('Image saved · link copied — paste it with the image','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
+ s.body.querySelector('[data-vs]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=adopt(await freshRow(id)),res=await shareVs(vsModel(snaps(),r.snap,{id,url:shareUrl(id)}),'rivalry.png');if(res==='saved'){try{await navigator.clipboard.writeText(shareUrl(id))}catch{}notice('Rivalry card saved · link copied','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
  s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
  s.body.querySelector('[data-link]').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl(id));notice('Link copied — it shows the score card when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
  const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
+}
+/* Rivalry card for two teams (from the Rivalry page): built around their most recent published match. */
+export async function shareRivalry(a,b){
+ const rows=snaps(),hit=rows.find(x=>(x.snap.teamA===a&&x.snap.teamB===b)||(x.snap.teamA===b&&x.snap.teamB===a));if(!hit)return;
+ try{const r=(await freshRow(hit.id))||hit,res=await shareVs(vsModel(rows,r.snap,{id:hit.id,url:shareUrl(hit.id)}),'rivalry.png');if(res==='saved')notice('Rivalry card saved','ok')}catch(err){notice(friendlyErr(err.message),'bad')}
 }
 export function exportMatch(id){
  const row=snaps().find(x=>x.id===id);if(!row)return;const s=row.snap,bp=bpOf(s);
@@ -589,6 +607,7 @@ export function rivalry(arg){
  return vhead('Rivalry',`${a} vs ${b}`,`${r.played} meeting${r.played>1?'s':''}`,back)+banner()+`
  <div class="vcard rv-hero"><div class="rv-side"><strong>${r.aWins}</strong><span>${esc(a)}</span></div><div class="rv-mid"><small>${r.ties?`${r.ties} tied`:'vs'}</small></div><div class="rv-side"><strong>${r.bWins}</strong><span>${esc(b)}</span></div>
   <div class="rv-bar" role="img" aria-label="${esc(a)} ${r.aWins} wins, ${esc(b)} ${r.bWins} wins"><i class="a" style="width:${pct(r.aWins)}%"></i><i class="t" style="width:${pct(r.ties)}%"></i><i class="b" style="width:${pct(r.bWins)}%"></i></div></div>
+ <div class="vcard rv-share"><button type="button" class="btn primary" data-act="vsshare" data-a="${esc(a)}" data-b="${esc(b)}">Share rivalry card</button></div>
  <div class="vcard"><h3 class="pl-h">Recent form</h3>${form(a,r.formA)}${form(b,r.formB)}</div>
  <div class="grid2">${r.topBat?star('bat','Top run-scorer in this rivalry',r.topBat.name,`${r.topBat.runs} runs · ${r.topBat.team}`):''}${r.topBowl?star('ball','Top wicket-taker in this rivalry',r.topBowl.name,`${r.topBowl.wkts} wickets · ${r.topBowl.team}`):''}</div>
  <div class="vcard"><h3 class="pl-h">Last meetings</h3><div class="rv-list">${meet}</div></div>`;

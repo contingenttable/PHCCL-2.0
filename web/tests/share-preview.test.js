@@ -43,5 +43,31 @@ test('both teams are always on the card, even when only one has batted', () => {
 });
 test('Share image carries both teams + link to the share sheet', async () => {
   const fs = await import('node:fs'), sc = fs.readFileSync(new URL('../sharecard.js', import.meta.url), 'utf8'), v = fs.readFileSync(new URL('../viewer.js', import.meta.url), 'utf8');
-  assert.match(sc, /text:card\.text/); assert.match(v, /teams:m\.sides\.map/); assert.ok(!/innings\.filter\(i=>i\.balls>0\)\.map\(i=>\(\{name:i\.batting/.test(v));
+  assert.match(sc, /text:card\.text/); assert.match(v, /teams:imgTeams\(m\)/); assert.match(v, /m\.sides\.map\(t=>\(\{name:t\.name/); assert.ok(!/innings\.filter\(i=>i\.balls>0\)\.map\(i=>\(\{name:i\.batting/.test(v));
+});
+
+test('share image: a side that batted is never "Yet to bat" because of a name mismatch', () => {
+  const c = cardModel({score_snapshot: {teamA: 'Khaata  Warriors', teamB: 'Panthers XI', status: 'completed', winner: 'Panthers XI', result: 'Panthers XI won by 3 wickets',
+    innings: [{batting: 'khaata warriors', runs: 101, wickets: 6, overs: '12.0', balls: 72}, {batting: 'Panthers XI', runs: 102, wickets: 7, overs: '11.2', balls: 68}]}});
+  assert.equal(c.state, 'RESULT'); assert.equal(c.sides[0].score, '101/6'); assert.equal(c.sides[1].score, '102/7'); assert.ok(c.sides[1].win && !c.sides[0].win);
+  const r = cardModel({score_snapshot: {teamA: 'Old Name', teamB: 'Panthers XI', status: 'live', innings: [{batting: 'Renamed FC', runs: 50, wickets: 2, overs: '5.0', balls: 30}, {batting: 'Panthers XI', runs: 10, wickets: 0, overs: '1.0', balls: 6, live: true}]}});
+  assert.equal(r.sides[0].score, '50/2'); assert.equal(r.sides[1].score, '10/0'); assert.ok(r.sides[1].batting);
+});
+test('a recorded winner means RESULT even if the status field lags', () => {
+  const c = cardModel({score_snapshot: {teamA: 'A', teamB: 'B', status: 'live', winner: 'A', result: 'A won by 5 runs', innings: [{batting: 'A', runs: 90, wickets: 3, overs: '10.0', balls: 60}, {batting: 'B', runs: 85, wickets: 8, overs: '10.0', balls: 60}]}});
+  assert.equal(c.state, 'RESULT');
+});
+test('rivalry VS card model: record, form, today line; the shared match is not double counted', async () => {
+  const {vsModel} = await import('../vscard.js'), {normalizeRow} = await import('../snapshot.js');
+  const mk = (id, w, res) => normalizeRow({id, score_snapshot: {teamA: 'A', teamB: 'B', status: 'completed', winner: w, result: res, overs: 10, innings: [{batting: 'A', runs: 90, wickets: 3, overs: '10.0', balls: 60, batters: [{name: 'Ravi', runs: 55, balls: 30}], bowlers: []}, {batting: 'B', runs: 80, wickets: 8, overs: '10.0', balls: 60, bowlers: [{name: 'Sam', balls: 24, runs: 20, wickets: 3}]}]}});
+  const rows = [mk('m3', 'A', 'A won by 10 runs'), mk('m2', 'B', 'B won'), mk('m1', 'A', 'A won')];
+  const v = vsModel(rows, rows[0].snap, {id: 'm3', url: 'x.app/m/m3'});
+  assert.equal(v.played, 2); assert.equal(v.a.wins, 1); assert.equal(v.b.wins, 1); assert.equal(v.state, 'RESULT'); assert.equal(v.a.score, '90/3');
+  assert.equal(v.topBat.name, 'Ravi'); assert.equal(v.topBowl.name, 'Sam'); assert.deepEqual(v.a.form, ['L', 'W']);
+  const live = vsModel(rows, normalizeRow({id: 'n', score_snapshot: {teamA: 'A', teamB: 'B', status: 'live', innings: [{batting: 'A', runs: 20, wickets: 1, overs: '2.0', balls: 12, live: true}]}}).snap, {id: 'n'});
+  assert.equal(live.state, 'LIVE'); assert.equal(live.b.score, ''); assert.equal(live.played, 3);
+});
+test('share stamp shows the share-time clock', async () => {
+  const {stampText} = await import('../sharecard.js');
+  assert.match(stampText(new Date('2026-11-19T10:00:00Z')), /\d{1,2}:\d{2} [AP]M · 19 Nov/);
 });

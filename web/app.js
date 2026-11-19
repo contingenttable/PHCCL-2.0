@@ -1284,6 +1284,7 @@ const A={
  vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
  vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
  vshare(el){VW.shareMatch(el.dataset.id)},
+ vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
  fanpick(el){const row=VW.snaps().find(x=>x.id===el.dataset.id);FAN.predict(el.dataset.id,el.dataset.pick,{a:row?.snap.teamA,b:row?.snap.teamB}).catch(err=>notice(friendlyErr(err.message),'bad'))},
  fanreact(el){FAN.react(el.dataset.id,el.dataset.kind)},
  vplayershare(el){VW.sharePlayer(el.dataset.name)},
