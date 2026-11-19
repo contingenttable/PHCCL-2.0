@@ -1,6 +1,9 @@
 /* Reusable view components (return HTML strings; every dynamic value is escaped). */
 import {whenStr} from './dt.js';
+<<<<<<< HEAD
 import {captionForMatch} from './resultcard.js';
+=======
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 import {esc,icon,avatar,oversStr,fx} from './util.js';
 import {S,name} from './state.js';
 import {project,isFinal,isNR} from './engine.js';
@@ -71,5 +74,12 @@ export function matchCard(m){
 function fmtMatchDate(str){
  if(!str)return '';
  return whenStr(str)||String(str);
+<<<<<<< HEAD
+=======
+}
+export function shareText(m){
+ const parts=m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const p=project(i,m.rules);return `${name(i.batting)} ${p.runs}/${p.wickets} (${p.overs})`});
+ const o=outcome(m);return `🏏 ${name(m.teamA)} vs ${name(m.teamB)}\n${parts.join('\n')}\n${o?resultText(m,name):m.status==='completed'?'Completed':isNR(m)?(m.result||'No result'):'LIVE'}\nScored on PHCCL`;
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 }
 export function shareText(m){return captionForMatch(m,S.db)}

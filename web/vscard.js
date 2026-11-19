@@ -48,6 +48,7 @@ export async function vsBlob(v){
  x.fillStyle='rgba(255,255,255,.6)';x.font=`600 25px ${FONT}`;x.fillText(clip(x,v.meta,W-200),W/2,262);
 
  /* crests + names */
+<<<<<<< HEAD
  const cy=384,lx=250,rx=W-250,R=100;
  crest(x,ia,v.a.name,lx,cy,R,'#22c55e');crest(x,ib,v.b.name,rx,cy,R,'#f43f5e');
  vsBadge(x,W/2,cy,60);
@@ -56,13 +57,27 @@ export async function vsBlob(v){
 
  /* head-to-head */
  const hp=560,hh=300;
+=======
+ const cy=388,lx=250,rx=W-250,R=100;
+ crest(x,ia,v.a.name,lx,cy,R,'#22c55e');crest(x,ib,v.b.name,rx,cy,R,'#f43f5e');
+ vsBadge(x,W/2,cy,60);
+ x.textAlign='center';x.fillStyle='#fff';
+ for(const [t,cx] of [[v.a,lx],[v.b,rx]]){const s=fitFont(x,t.name,400,44,'900',26);x.font=`900 ${s}px ${FONT}`;x.fillText(clip(x,t.name,400),cx,cy+R+62)}
+
+ /* head-to-head */
+ const hp=578,hh=306;
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
  glassPanel(x,80,hp,W-160,hh,40);
  x.textAlign='center';x.fillStyle=GOLD[1];x.font=`900 20px ${FONT}`;spaced(x,5);x.fillText('HEAD TO HEAD',W/2,hp+42);spaced(x,0);
  x.fillStyle=goldGrad(x,0,hp+60,0,hp+160);x.font=`900 116px ${FONT}`;
  x.fillText(String(v.a.wins),lx,hp+158);x.fillText(String(v.b.wins),rx,hp+158);
  x.fillStyle='rgba(255,255,255,.8)';x.font=`700 26px ${FONT}`;x.fillText(v.ties?`${v.ties} tied`:'wins',W/2,hp+112);
  x.fillStyle='rgba(255,255,255,.5)';x.font=`600 22px ${FONT}`;x.fillText(v.tagline,W/2,hp+148);
+<<<<<<< HEAD
  const bx=130,bw=W-260,by=hp+184,tot=v.a.wins+v.b.wins+v.ties;
+=======
+ const bx=130,bw=W-260,by=hp+188,tot=v.a.wins+v.b.wins+v.ties;
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
  x.fillStyle='rgba(255,255,255,.1)';rr(x,bx,by,bw,20,10);x.fill();
  if(tot){
   const wa=bw*v.a.wins/tot,wt=bw*v.ties/tot,wb=bw*v.b.wins/tot;
@@ -73,7 +88,11 @@ export async function vsBlob(v){
  formRow(x,v.a.form,lx,by+36);formRow(x,v.b.form,rx,by+36);
 
  /* today's match */
+<<<<<<< HEAD
  const ty=hp+hh+18,th=168;
+=======
+ const ty=hp+hh+22,th=172;
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
  glassPanel(x,80,ty,W-160,th,36);
  x.textAlign='center';x.fillStyle=GOLD[1];x.font=`900 20px ${FONT}`;spaced(x,5);x.fillText(v.state==='RESULT'?'MATCH RESULT':v.state==='LIVE'?'TODAY · LIVE':'TODAY · UP NEXT',W/2,ty+40);spaced(x,0);
  if(v.started){
@@ -87,7 +106,11 @@ export async function vsBlob(v){
  x.fillText(clip(x,v.line,W-240),W/2,ty+(v.started?th-16:112));
 
  /* stars of the rivalry */
+<<<<<<< HEAD
  const sy=ty+th+18,sh=90;
+=======
+ const sy=ty+th+20,sh=92;
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
  if(v.topBat||v.topBowl){
   const half=(W-160-24)/2;x.textAlign='left';
   [[v.topBat&&{k:'TOP RUN-SCORER',n:v.topBat.name,d:`${v.topBat.runs} runs`},80],[v.topBowl&&{k:'TOP WICKET-TAKER',n:v.topBowl.name,d:`${v.topBowl.wkts} wickets`},80+half+24]].forEach(([it,X])=>{
@@ -101,6 +124,10 @@ export async function vsBlob(v){
  return new Promise(r=>c.toBlob(b=>r(b),'image/png'));
 }
 export async function shareVs(v,filename='rivalry.png'){
+<<<<<<< HEAD
  const text=[`⚔️ ${v.a.name} vs ${v.b.name}`,`${v.a.wins}–${v.b.wins}${v.ties?` (${v.ties} tied)`:''} · ${v.tagline}`,v.line,`⏱ As of ${stampText(v.asOf)}`,v.url&&`🔗 Open live match: ${v.url}`].filter(Boolean).join('\n');
  return shareBlob(await vsBlob(v),{title:`${v.a.name} vs ${v.b.name}`,text,filename});
+=======
+ return shareBlob(await vsBlob(v),{title:`${v.a.name} vs ${v.b.name}`,text:`⚔️ ${v.a.name} vs ${v.b.name} — ${v.tagline}\n${v.line}\n${v.url||''}`.trim(),filename});
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 }

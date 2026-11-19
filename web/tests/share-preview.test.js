@@ -75,6 +75,7 @@ test('share stamp shows the share-time clock', async () => {
 test('scorer-side share uses the same card as the viewer (both teams, state, time stamp)', async () => {
   const fs = await import('node:fs'), r = fs.readFileSync(new URL('../resultcard.js', import.meta.url), 'utf8');
   assert.match(r, /cardModel\(\{score_snapshot:snap\}\)/); assert.match(r, /cardArgs\(model/); assert.ok(!/drawResultPng\(d\)\s*,\s*f=/.test(r.split('export async function shareResultCard')[1]));
+<<<<<<< HEAD
 });
 test('caption that travels with a shared image: same facts as the image + time + tappable link', async () => {
   const {captionOf} = await import('../sharecard.js');
@@ -82,4 +83,6 @@ test('caption that travels with a shared image: same facts as the image + time +
   const t = captionOf(c, {url: 'https://x.app/m/abc', asOf: new Date(2026, 10, 19, 15, 30)});
   assert.match(t, /A vs B · 🔴 LIVE/); assert.match(t, /A 30\/1 \(3\.0\)/); assert.match(t, /⏱ As of 3:30 pm · 19 Nov/); assert.match(t, /🔗 Open live match: https:\/\/x\.app\/m\/abc$/);
   assert.ok(!/🔗/.test(captionOf(c, {asOf: new Date()})));   // no cloud → no dead link
+=======
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 });

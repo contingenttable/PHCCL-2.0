@@ -1,8 +1,12 @@
 /* Premium match card as a PNG (drawn on a canvas) for sharing to WhatsApp / social apps.
    The card always shows BOTH teams and a "status as of <time>" stamp, so a screenshot taken later still says when it was true. */
+<<<<<<< HEAD
 import qrcode from 'qrcode-generator';
 import {stampStr} from './dt.js';
 import {cloudReady} from './cloud.js';
+=======
+import {stampStr} from './dt.js';
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 export const FONT='"DM Sans","Manrope","Inter","Noto Sans Devanagari",system-ui,sans-serif';
 export const GOLD=['#ffe08a','#ffc440','#e0911b'];
 
@@ -67,6 +71,7 @@ export function glassPanel(x,X,Y,W,H,R,{win=false}={}){
  x.fillStyle=g;rr(x,X,Y,W,H,R);x.fill();
  x.strokeStyle=win?'rgba(74,222,128,.75)':'rgba(255,255,255,.14)';x.lineWidth=win?3:2;x.stroke();
 }
+<<<<<<< HEAD
 /** QR code drawn straight on the canvas (white tile so every phone camera reads it) */
 export function drawQr(x,text,X,Y,size){
  try{
@@ -89,6 +94,16 @@ export function footer(x,W,H,{stamp,url,label='Status as of'}){
   x.fillStyle=GOLD[1];x.font=`900 17px ${FONT}`;spaced(x,3);x.fillText('OPEN LIVE MATCH',80,H-64);spaced(x,0);
   x.fillStyle='#fff';x.font=`700 25px ${FONT}`;x.fillText(clip(x,url.replace(/^https?:\/\//,''),pw),80,H-34);
  }else{x.fillStyle='rgba(255,255,255,.5)';x.font=`600 24px ${FONT}`;x.fillText('Scored on PHCCL',80,H-48)}
+=======
+export function footer(x,W,H,{stamp,url,label='Status as of'}){
+ const y=H-152;
+ x.fillStyle='rgba(255,255,255,.07)';rr(x,80,y,W-160,70,35);x.fill();
+ x.strokeStyle='rgba(255,196,64,.5)';x.lineWidth=2;x.stroke();
+ const cx=126,cy=y+35;x.strokeStyle=GOLD[1];x.lineWidth=3.5;x.beginPath();x.arc(cx,cy,15,0,7);x.stroke();x.beginPath();x.moveTo(cx,cy-8);x.lineTo(cx,cy);x.lineTo(cx+7,cy+4);x.stroke();
+ x.fillStyle='rgba(255,255,255,.75)';x.font=`600 27px ${FONT}`;x.fillText(label,158,cy+9);const lw=x.measureText(label+' ').width;
+ x.fillStyle=GOLD[0];x.font=`800 27px ${FONT}`;x.fillText(clip(x,stamp||'',W-160-lw-110),158+lw+4,cy+9);
+ x.fillStyle='rgba(255,255,255,.5)';x.font=`600 24px ${FONT}`;x.fillText(clip(x,url?url.replace(/^https?:\/\//,''):'Scored on PHCCL',W-160),80,H-52);
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 }
 export function wrap(x,text,maxW,maxLines){
  const words=String(text||'').split(/\s+/).filter(Boolean),lines=[];let line='';
@@ -136,6 +151,7 @@ export async function shareBlob(blob,{title='PHCCL',text='',filename='phccl.png'
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title,text});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);return 'saved';
 }
+<<<<<<< HEAD
 /** Public link for a published match (the /m/<id> page shows the same score card as a link preview in WhatsApp / Telegram / X). '' when there is no cloud. */
 export const matchLink=id=>cloudReady()&&/^[A-Za-z0-9_-]{1,40}$/.test(String(id||''))?`${location.origin}/m/${encodeURIComponent(id)}`:'';
 /** The caption that travels with a shared image: same facts as the image + a tappable link. One builder for viewer, scorer and rivalry shares. */
@@ -143,6 +159,8 @@ export function captionOf(m,{url='',asOf=new Date(),extra=''}={}){
  const sc=m.sides.filter(t=>t.score!=='—').map(t=>`${t.name} ${t.score} ${t.overs}`.trim());
  return [`🏏 ${m.title}${m.state==='LIVE'?' · 🔴 LIVE':''}`,extra,...sc,m.line,`⏱ As of ${stampStr(asOf)}`,url&&`🔗 Open live match: ${url}`].filter(Boolean).join('\n');
 }
+=======
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 /** cardModel() output -> the object cardBlob() draws. One mapping used by the viewer AND the scorer, so both always share the same card. */
 export const cardArgs=(m,{url='',text='',asOf=new Date()}={})=>({title:m.title,state:m.state,meta:m.meta,result:m.line,live:m.state==='LIVE',url,text,asOf,
  teams:m.sides.map(t=>({name:t.name,win:t.win,batting:t.batting,logo:t.logo,score:t.score==='—'?'':t.score,overs:t.score==='—'?'Yet to bat':t.overs.replace(/[()]/g,'')}))});

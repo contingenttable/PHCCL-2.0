@@ -8,8 +8,13 @@ import {topPerformer,dayHighlights} from './highlights.js';
 import {awardsOf} from './awards.js';
 import {storyOf} from './story.js';
 import {qrSvg} from './qm-ui.js';
+<<<<<<< HEAD
 import {shareCard,cardArgs,captionOf} from './sharecard.js';
 import {whenStr,timeStr,stampStr} from './dt.js';
+=======
+import {shareCard,cardArgs,stampText} from './sharecard.js';
+import {whenStr,timeStr} from './dt.js';
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
 import {esc,icon,avatar,friendlyErr} from './util.js';
@@ -488,7 +493,12 @@ export function match(id){
 /* Share (WhatsApp / copy / native) and Export (CSV / print) for a published match — built from the public snapshot only. */
 /* Shared link: /m/<id> is a server page with Open Graph tags (score image preview in WhatsApp/Telegram/X), then opens the match. Offline preview has no server page, so it keeps the plain #/ link. */
 export const shareUrl=id=>cloudReady()?`${location.origin}/m/${encodeURIComponent(id)}`:`${location.href.split('#')[0]}#/v/match/${encodeURIComponent(id)}`;
+<<<<<<< HEAD
 const shareTextOf=(s,id)=>captionOf(cardModel({score_snapshot:s}),{url:shareUrl(id),asOf:new Date()});
+=======
+const shareTextOf=(s,id)=>{const parts=s.innings.filter(i=>i.balls>0).map(i=>`${i.batting} ${i.runs}/${i.wickets} (${i.overs})`);
+ return `🏏 ${s.teamA} vs ${s.teamB}\n${parts.join('\n')}\n${statusLine(s,isLive(s))}\n⏱ As of ${stampText()}\nFollow live on PHCCL\n${shareUrl(id)}`};
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 /* The newest snapshot of one match, fetched at the moment of sharing: the list on screen can be a refresh behind, which is how a share image
    could show an old score or "not started". Falls back to what is on screen when offline. */
 async function freshRow(id){

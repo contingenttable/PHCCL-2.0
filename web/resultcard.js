@@ -2,7 +2,12 @@
 import {project} from './engine.js';
 import {buildSnapshot,normalizeRow} from './snapshot.js';
 import {cardModel} from './api/_card.js';
+<<<<<<< HEAD
 import {shareCard,cardArgs,captionOf,matchLink} from './sharecard.js';
+=======
+import {shareCard,cardArgs,stampText} from './sharecard.js';
+import {cloudReady} from './cloud.js';
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 import {outcome,resultText,playerOfMatch} from './insights.js';
 export function cardData(m,db){
  const nm=id=>db.players.find(p=>p.id===id)?.name||db.teams.find(t=>t.id===id)?.name||'—',bp=m.rules?.ballsPerOver||6;
@@ -47,6 +52,7 @@ export async function drawResultPng(d){
    always both teams, LIVE / UPCOMING / RESULT from what really happened, and the time it was made. */
 export async function shareResultCard(m,db,notice=()=>{}){
  const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap;
+<<<<<<< HEAD
  const model=cardModel({score_snapshot:snap}),url=matchLink(m.id),asOf=new Date(),text=captionOf(model,{url,asOf});
  const r=await shareCard(cardArgs(model,{url,text,asOf}),`PHCCL-${model.sides.map(t=>t.name.replace(/\W+/g,'-')).join('-vs-')}.png`);
  if(r==='saved')notice('Result card saved as an image','ok');
@@ -56,4 +62,10 @@ export async function shareResultCard(m,db,notice=()=>{}){
 export function captionForMatch(m,db){
  const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap;
  return captionOf(cardModel({score_snapshot:snap}),{url:matchLink(m.id),asOf:new Date()});
+=======
+ const model=cardModel({score_snapshot:snap}),url=cloudReady()&&/^[0-9a-f-]{36}$/i.test(m.id||'')?`${location.origin}/m/${encodeURIComponent(m.id)}`:'';
+ const text=`🏏 ${model.title}\n${model.sides.filter(t=>t.score!=='—').map(t=>`${t.name} ${t.score} ${t.overs}`).join('\n')}\n${model.line}\n⏱ As of ${stampText()}${url?`\n${url}`:''}`;
+ const r=await shareCard(cardArgs(model,{url,text,asOf:new Date()}),`PHCCL-${model.sides.map(t=>t.name.replace(/\W+/g,'-')).join('-vs-')}.png`);
+ if(r==='saved')notice('Result card saved as an image','ok');
+>>>>>>> 50d9bd538dbe4d6b52e0b11b594e3288ac22d0a5
 }
