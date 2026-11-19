@@ -21,12 +21,22 @@ export function dayDistance(parts,now=Date.now()){
  if(days===1)return {text:'Tomorrow',tone:'warn',days};
  return {text:`In ${days} days`,tone:'dim',days};
 }
+/* Calendar tile used by every fixture list (team page, tournament page). */
+export function dateBlock(startsAt,cls=''){
+ const p=whenParts(startsAt);
+ return p?`<time class="fxc-date${cls?' '+cls:''}" datetime="${esc(String(startsAt).replace(' ','T'))}"><b>${p.d}</b><span>${p.m}</span><small>${p.wd}</small></time>`
+  :`<div class="fxc-date tbd${cls?' '+cls:''}"><b>TBD</b><small>no date</small></div>`;
+}
+/* One-line "Today · 4:30 pm" with a tone, for compact rows (home page). */
+export function whenLabel(startsAt,now=Date.now()){
+ const p=whenParts(startsAt),dd=dayDistance(p,now);
+ return {text:p?`${dd.text}${p.time?' · '+p.time:''}`:dd.text,tone:dd.tone};
+}
 /* Opponent line for a fixture, from this team's point of view. */
 export function fixtureCard(f,{teamId,now=Date.now(),ok=false,can=false,name=x=>x,av=()=>''}={}){
  const opp=f.home===teamId?f.away:f.home,me=teamId,p=whenParts(f.startsAt),dd=dayDistance(p,now);
  const postponed=f.status==='postponed',tone=postponed?'danger':dd.tone==='danger'?'danger':dd.days===0&&!ok?'warn':ok?'ok':'';
- const date=p?`<time class="fxc-date" datetime="${esc(String(f.startsAt).replace(' ','T'))}"><b>${p.d}</b><span>${p.m}</span><small>${p.wd}</small></time>`
-  :`<div class="fxc-date tbd"><b>TBD</b><small>no date</small></div>`;
+ const date=dateBlock(f.startsAt);
  const chip=postponed?`<span class="fxc-chip" data-tone="danger">Postponed</span>`:`<span class="fxc-chip" data-tone="${dd.tone}">${esc(dd.text)}</span>`;
  const meta=[p?.time?`${icon('clock')}${esc(p.time)}`:'',f.venue?`${icon('pin')}${esc(f.venue)}`:'',f.label?esc(f.label):''].filter(Boolean).map(x=>`<span>${x}</span>`).join('');
  const xi=`<span class="fxc-xi" data-ok="${ok?1:0}" role="status">${icon(ok?'check':'users')}<span>Playing XI ${ok?'ready':'pending'}</span></span>`;

@@ -56,3 +56,20 @@ test('cards.css is token-only, linked between match-tabs and prestige',()=>{
  const css=read('cards.css'),h=read('index.html');assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b/i);
  const l=[...h.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]);assert.ok(l.indexOf('cards.css')>l.indexOf('match-tabs.css')&&l.indexOf('cards.css')<l.indexOf('prestige.css'));
 });
+
+import {dateBlock,whenLabel} from '../fixture-card.js';
+import {tr} from '../i18n.js';
+test('dateBlock + whenLabel: shared tile and compact label',()=>{
+ assert.match(dateBlock('2026-11-18 16:30','sm'),/class="fxc-date sm"[^>]*><b>18<\/b><span>Nov<\/span>/);assert.match(dateBlock(''),/TBD/);
+ assert.deepEqual(whenLabel('2026-11-18 16:30',NOW),{text:'Today · 4:30 pm',tone:'warn'});
+ assert.equal(whenLabel('',NOW).text,'Date TBD');assert.equal(whenLabel('2026-11-23 09:00',NOW).text,'In 5 days · 9:00 am');
+});
+test('every new card label has Hindi',()=>{
+ for(const k of ['Today','Tomorrow','Past due','Playing XI pending','Playing XI ready','Declare Playing XI','Edit Playing XI','Upcoming matches · Playing XI','Time','Toss','Backup','Not scheduled','Start scoring','Set winner','Start','Match not started','TBD','no date'])assert.notEqual(tr(k,'hi'),k,k);
+ assert.equal(tr('In 4 days','hi'),'4 दिन में');
+});
+test('source wiring: result card, tournament rows, home rows use the new pieces',()=>{
+ const ui=read('ui.js'),v2=read('views2.js'),v1=read('views.js');
+ assert.match(ui,/mc-chase/);assert.match(ui,/mc-tro/);assert.match(ui,/data-state=/);assert.match(ui,/role="progressbar"/);
+ assert.match(v2,/fxrow fxp/);assert.match(v2,/dateBlock\(f\.startsAt/);assert.match(v2,/fx-res/);assert.match(v1,/whenLabel\(f\.startsAt\)/);
+});

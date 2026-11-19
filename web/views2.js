@@ -9,7 +9,7 @@ import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournamen
 import {playerDirectory} from './directory.js';
 import {canDeclareXi} from './perms.js';
 import {xiOf} from './xi.js';
-import {fixtureCard} from './fixture-card.js';
+import {fixtureCard,dateBlock} from './fixture-card.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
@@ -229,7 +229,7 @@ export function tournaments(){
    <div class="stack">${fx_.map(f=>{
     const m=f.matchId&&matchById(f.matchId);
     const chipCls=f.status==='played'?'done':f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
-    return `<div class="fxrow">
+    return `<div class="fxrow fxp" data-status="${esc(f.status)}">${dateBlock(f.startsAt,'sm')}
      <div class="fx-t">
       <span>${side(f,'home')}</span>
       <small>vs</small>
@@ -237,7 +237,7 @@ export function tournaments(){
      </div>
      <div class="fx-m">
       ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(({scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'})[f.status]||f.status)}</span>
-      <small><span>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>
+      <small><span>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>${m&&outcome(m)?`<span class="fx-res">${icon('trophy')}${esc(resultText(m,name))}</span>`:''}
      </div>
      <div class="fx-a">
       ${xiBar(f,m)}

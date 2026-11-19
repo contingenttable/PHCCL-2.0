@@ -1,6 +1,26 @@
 /* Extra Hindi UI strings (second pass). Merged into HI/PAT by i18n.js without overriding any existing entry.
    Names of teams/players/tournaments are data, not UI, and are intentionally left as typed. */
 export const HI2={
+ 'Today':'आज',
+ 'Tomorrow':'कल',
+ 'Past due':'तारीख निकल चुकी',
+ 'Due now':'अभी देय',
+ 'TBD':'तय नहीं',
+ 'no date':'तारीख नहीं',
+ 'Playing XI pending':'प्लेइंग XI बाकी',
+ 'Playing XI ready':'प्लेइंग XI तैयार',
+ 'Declare Playing XI':'प्लेइंग XI घोषित करें',
+ 'Edit Playing XI':'प्लेइंग XI बदलें',
+ 'Upcoming matches · Playing XI':'आगामी मैच · प्लेइंग XI',
+ 'Time':'समय',
+ 'Toss':'टॉस',
+ 'Backup':'बैकअप',
+ 'Not scheduled':'समय तय नहीं',
+ 'Start scoring':'स्कोरिंग शुरू करें',
+ 'Set winner':'विजेता चुनें',
+ 'Start':'शुरू करें',
+ 'Match not started':'मैच शुरू नहीं हुआ',
+ 'Chase progress':'पीछा करने की प्रगति',
  'Follow every ball · Live updates':'हर गेंद का हाल · लाइव अपडेट',
  'Scores appear here the moment a scorer goes live.':'स्कोरर के लाइव होते ही स्कोर यहीं दिखेंगे।',
  'Team A':'टीम A',
@@ -133,6 +153,7 @@ const ST={complete:'पूरा',completed:'पूरा',live:'लाइव',u
 const LBL={Running:'रन आउट',Caught:'कैच आउट',Fours:'चौके',Sixes:'छक्के',Stumped:'स्टंप आउट',Lbw:'एलबीडब्ल्यू',Bowled:'बोल्ड'};
 /* PAT functions receive (match, tr) so they can translate nested pieces such as a format name. */
 export const PAT2=[
+ [/^In (\d+) days$/,m=>`${m[1]} दिन में`],
  [/^Other devices and viewers cannot see anything until you connect cloud sync below\.\s+If you clear your browser data you will lose everything — export a backup first\.$/,()=>'नीचे क्लाउड सिंक जोड़ने तक दूसरे डिवाइस और दर्शक कुछ नहीं देख सकते। ब्राउज़र डेटा साफ़ करने पर सब कुछ चला जाएगा — पहले बैकअप एक्सपोर्ट करें।'],
  [/^(\d+) runs?$/,m=>`${m[1]} रन`],
  [/^(\d+) (?:wkts?|wickets?)$/,m=>`${m[1]} विकेट`],

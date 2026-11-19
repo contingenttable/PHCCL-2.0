@@ -37,3 +37,11 @@
 - `web/qm-ui.js`: Quick Match cards get team crests (local team logos are looked up by name in `assign-ui.js`), a Time · Toss · Backup readiness meter, an accessible card name, and an animated top edge while live. All buttons and `data-act` hooks are unchanged. The open-queue card gets crests too.
 - `web/cards.css` (new): token-only styling, dark and light, reduced-motion and no-hover-on-touch aware; linked between `match-tabs.css` and `prestige.css`.
 - Tests: 468 passing (11 new in `tests/cards.test.js`). Visual check in headless Chromium: phone dark and desktop light.
+
+## Addendum: result cards, tournament fixtures, home rows, Hindi
+- **Result / live match card** (`ui.js` `matchCard`): trophy mark on the winning side; a live chase strip with progress bar (target reached %), CRR and RRR; `data-state` (live / done / upcoming / postponed) for styling; group role and "A versus B" accessible name. Existing score rows, buttons and `data-act` hooks are unchanged.
+- **Tournament fixtures** (`views2.js`): each row has a calendar tile, a status accent bar (played / live / postponed / cancelled) and the result line with trophy for played fixtures. Rows with Playing-XI buttons move the actions to their own line so team names never wrap.
+- **Home "Upcoming fixtures"** (`views.js`): the raw date text became a "Today · 4:30 pm" / "In 3 days · 9:00 am" chip, amber for today and red when past due.
+- **Shared pieces** in `fixture-card.js`: `dateBlock`, `whenLabel`, `whenParts`, `dayDistance`.
+- **Hindi**: every new label is translated, plus previously untranslated ones that these screens show (Start scoring, Toss, Time, Backup, Set winner, Start, Match not started, Today, Tomorrow, "In N days" and the Playing XI labels).
+- **Tests**: 471 passing (14 new in `tests/cards.test.js`). Verified by rendering the real views with the demo league in headless Chromium (phone dark, desktop light).

@@ -1,5 +1,6 @@
 /* Page renderers, part 1: home, scorer, matches, match centre. */
 import {canWipeData,canResetFan} from './perms.js';
+import {whenLabel} from './fixture-card.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {S,name,teamById,matchById,current} from './state.js';
 import {project,isFinal,isNR,canRedo,oversFor,ballsFor,isFour,isSix,needsSO,soWinner} from './engine.js';
@@ -32,7 +33,7 @@ export function home(){
  ${top('runs')||top('wickets')?`<div class="sect"><h2>League leaders</h2><a class="more" href="#/stats">All leaderboards ${icon('next')}</a></div><div class="leaders card flush">${brow('runs')}${brow('wickets')}${brow('mvp')}</div>`:''}
  <div class="grid2"><div><div class="sect"><h2>Recent results</h2><a class="more" href="#/matches">All matches ${icon('next')}</a></div><div class="stack">${done.slice(0,4).map(matchCard).join('')||'<div class="card muted pad">No completed matches yet.</div>'}</div></div>
  <div>${t0?`<div class="sect"><h2>${esc(t0.name)}</h2><a class="more" href="#/tournaments">Open ${icon('next')}</a></div><div class="card flush">${pointsTable(t0.id,true)}</div>`:''}
- ${up.length?`<div class="sect"><h2>Upcoming fixtures</h2></div><div class="card flush">${up.map(f=>`<div class="fx"><span>${av(f.home,'sm')}${esc(name(f.home))}</span><small>vs</small><span>${av(f.away,'sm')}${esc(name(f.away))}</span><em>${esc(f.startsAt||'Date TBD')}</em></div>`).join('')}</div>`:''}</div></div>`;
+ ${up.length?`<div class="sect"><h2>Upcoming fixtures</h2></div><div class="card flush">${up.map(f=>`<div class="fx"><span>${av(f.home,'sm')}${esc(name(f.home))}</span><small>vs</small><span>${av(f.away,'sm')}${esc(name(f.away))}</span>${(w=>`<em class="fx-when" data-tone="${w.tone}">${esc(w.text)}</em>`)(whenLabel(f.startsAt))}</div>`).join('')}</div>`:''}</div></div>`;
 }
 export function pointsTable(tid,compact=false,groupId=null){
  const rows=standings(S.db,tid,groupId);if(!rows.length)return '<p class="muted pad">No teams.</p>';
