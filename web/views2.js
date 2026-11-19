@@ -9,6 +9,7 @@ import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournamen
 import {playerDirectory} from './directory.js';
 import {canDeclareXi} from './perms.js';
 import {xiOf} from './xi.js';
+import {fixtureCard} from './fixture-card.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
@@ -40,9 +41,7 @@ export function teams(){
 function upcomingXi(db,t){
  const fx_=db.fixtures.filter(f=>(f.home===t.id||f.away===t.id)&&f.home&&f.away&&!f.matchId&&['scheduled','postponed'].includes(f.status)).sort((a,b)=>String(a.startsAt||'~').localeCompare(String(b.startsAt||'~'))).slice(0,6);
  if(!fx_.length)return '';
- return `<section class="card xi-up"><h3>Upcoming matches · Playing XI</h3><div class="stack">${fx_.map(f=>{
-  const opp=f.home===t.id?f.away:f.home,ok=!!xiOf(f,t.id),can=canDeclareXi(t,f);
-  return `<div class="xi-up-r"><div><b>vs ${esc(name(opp))}</b><small>${esc(f.startsAt?(dayStr(f.startsAt)||f.startsAt):'Date TBD')}${f.venue?' · '+esc(f.venue):''}</small></div>${can?`<button class="btn sm ${ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(t.id)}">${ok?icon('check'):icon('users')}<span>${ok?'Edit Playing XI':'Declare Playing XI'}</span></button>`:`<span class="chip ${ok?'done':''}">XI ${ok?'ready':'pending'}</span>`}</div>`}).join('')}</div></section>`;
+ return `<section class="card xi-up" aria-label="Upcoming matches"><div class="row between"><h3>Upcoming matches · Playing XI</h3><span class="chip chip-xs">${fx_.length}</span></div><div class="fxc-list">${fx_.map(f=>fixtureCard(f,{teamId:t.id,name,av,ok:!!xiOf(f,t.id),can:canDeclareXi(t,f)})).join('')}</div></section>`;
 }
 export function team(id){
  const db=S.db,p=teamProfile(db,id);if(!p&&S.dirState==='loading')return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+skelSquad(4);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');

@@ -10,6 +10,6 @@ export function assignedCard(){
  if(!a)return `<section class="card assigned-card"><h3>${icon('check')} Matches assigned to you</h3>${skeletonCards(1)}</section>`;
  const rows=a.rows||[];
  if(!rows.length)return `<section class="card assigned-card"><h3>${icon('check')} Matches assigned to you</h3>${emptyState('assigned',queueBtn)}</section>`;
- const html=assignedSection(rows,{localIds:new Set(S.db.matches.map(m=>m.id))});
+ const html=assignedSection(rows,{localIds:new Set(S.db.matches.map(m=>m.id)),logoFor:n=>(S.db.teams.find(t=>t.name===n)?.logo)||''});
  return html.replace('</section>',`<div class="qm-actions" style="margin-top:12px">${queueBtn}</div></section>`);
 }

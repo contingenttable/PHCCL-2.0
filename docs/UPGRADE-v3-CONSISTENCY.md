@@ -31,3 +31,9 @@
 - First paint now shows a skeleton instead of a bare "Loading…" card; `aria-busy` is cleared when the first real view renders.
 - `<meta name="color-scheme" content="dark light">` avoids a white flash before the theme boots.
 - Tests: 457 passing (4 new in `tests/update.test.js`). Build passes; headless Chromium (phone) shows zero page errors, skeleton replaced by the real view.
+
+## Addendum: team fixtures + Quick Match cards
+- `web/fixture-card.js` (new): team-page "Upcoming matches" are now cards — date block, both team crests (logo or initials), Today / Tomorrow / In N days chip, time, venue, round label, Playing-XI state and the same `declarexi` action as before. Status colours: amber = today and XI still pending, green = XI ready, red = postponed / past due. Dates are parsed by hand, so "YYYY-MM-DD HH:mm" works on Safari too. No Home / Away wording (project rule).
+- `web/qm-ui.js`: Quick Match cards get team crests (local team logos are looked up by name in `assign-ui.js`), a Time · Toss · Backup readiness meter, an accessible card name, and an animated top edge while live. All buttons and `data-act` hooks are unchanged. The open-queue card gets crests too.
+- `web/cards.css` (new): token-only styling, dark and light, reduced-motion and no-hover-on-touch aware; linked between `match-tabs.css` and `prestige.css`.
+- Tests: 468 passing (11 new in `tests/cards.test.js`). Visual check in headless Chromium: phone dark and desktop light.
