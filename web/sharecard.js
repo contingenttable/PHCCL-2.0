@@ -10,24 +10,29 @@ export async function cardBlob(card){
  x.fillStyle='rgba(255,196,64,.12)';x.beginPath();x.arc(W-120,140,320,0,7);x.fill();
  x.fillStyle='#ffc440';x.fillRect(80,92,10,56);
  x.fillStyle='#fff';x.font=`800 44px ${FONT}`;x.textBaseline='alphabetic';x.fillText('PHCCL',108,138);
- if(card.live){x.fillStyle='#ff4d4d';x.beginPath();x.arc(W-190,120,10,0,7);x.fill();x.fillStyle='#fff';x.font=`700 30px ${FONT}`;x.fillText('LIVE',W-170,131)}
+ /* status chip: LIVE / UPCOMING / RESULT (from what actually happened, not just the stored status) */
+ const st=card.state||(card.live?'LIVE':'RESULT'),chip=st==='LIVE'?'#dc2626':st==='UPCOMING'?'#be123c':'#16a34a';
+ x.font=`800 28px ${FONT}`;const cw=x.measureText(st).width+56;x.fillStyle=chip;x.beginPath();x.roundRect(W-80-cw,92,cw,56,28);x.fill();x.fillStyle='#fff';x.textAlign='center';x.fillText(st,W-80-cw/2,130);x.textAlign='left';
  x.fillStyle='rgba(255,255,255,.65)';x.font=`600 30px ${FONT}`;x.fillText(clip(x,card.title||'',W-160),80,222);
- const teams=(card.teams||[]).slice(0,2);let y=330;
+ if(card.meta){x.fillStyle='rgba(255,255,255,.45)';x.font=`600 26px ${FONT}`;x.fillText(clip(x,card.meta,W-160),80,262)}
+ const teams=(card.teams||[]).slice(0,2);let y=310;
  teams.forEach(t=>{
-  x.fillStyle='rgba(255,255,255,.07)';x.beginPath();x.roundRect(80,y,W-160,210,28);x.fill();
-  x.fillStyle='#fff';x.font=`700 46px ${FONT}`;x.fillText(clip(x,t.name||'',W-160-60-340),116,y+86);
-  x.textAlign='right';x.fillStyle='#ffc440';x.font=`800 84px ${FONT}`;x.fillText(t.score||'—',W-116,y+96);
-  x.fillStyle='rgba(255,255,255,.6)';x.font=`600 32px ${FONT}`;x.fillText(t.overs?`(${t.overs} ov)`:'',W-116,y+150);x.textAlign='left';
+  x.fillStyle=t.win?'rgba(74,222,128,.16)':'rgba(255,255,255,.07)';x.beginPath();x.roundRect(80,y,W-160,210,28);x.fill();
+  if(t.win){x.strokeStyle='rgba(74,222,128,.55)';x.lineWidth=3;x.stroke()}
+  x.fillStyle='#22c55e';x.beginPath();x.arc(150,y+105,34,0,7);x.fill();x.fillStyle='#fff';x.font=`800 34px ${FONT}`;x.textAlign='center';x.fillText((t.name||'?').trim().charAt(0).toUpperCase(),150,y+117);x.textAlign='left';
+  x.fillStyle='#fff';x.font=`700 44px ${FONT}`;x.fillText(clip(x,t.name||'',t.score?400:W-160-170-40),205,y+118);
+  if(t.score){x.textAlign='right';x.fillStyle='#ffc440';x.font=`800 80px ${FONT}`;x.fillText(t.score,W-116,y+98);
+   x.fillStyle='rgba(255,255,255,.6)';x.font=`600 32px ${FONT}`;x.fillText(t.overs?`(${t.overs} ov)`:'',W-116,y+152);x.textAlign='left'}
+  else{x.textAlign='right';x.fillStyle='rgba(255,255,255,.55)';x.font=`600 34px ${FONT}`;x.fillText(t.overs||'Yet to bat',W-116,y+118);x.textAlign='left'}
   y+=240});
- if(!teams.length){x.fillStyle='rgba(255,255,255,.7)';x.font=`600 40px ${FONT}`;x.fillText('Match not started yet',80,y+60)}
- const res=card.result||'';if(res){x.fillStyle='#fff';fit(x,res,W-160,52,'800');x.fillText(clip(x,res,W-160),80,y+90)}
- x.fillStyle='rgba(255,255,255,.5)';x.font=`600 28px ${FONT}`;x.fillText('Scored on PHCCL',80,H-80);
+ const res=card.result||'';if(res){x.fillStyle='#fff';fit(x,res,W-160,50,'800');x.fillText(clip(x,res,W-160),80,y+70)}
+ x.fillStyle='rgba(255,255,255,.55)';x.font=`600 28px ${FONT}`;x.fillText(clip(x,card.url?card.url.replace(/^https?:\/\//,''):'Scored on PHCCL',W-160),80,H-70);
  return new Promise(r=>c.toBlob(b=>r(b),'image/png'));
 }
 /** Share through the phone's share sheet when files are supported, otherwise download the PNG. Returns 'shared' | 'saved' | 'cancel'. */
 export async function shareCard(card,filename='result.png'){
  const blob=await cardBlob(card);if(!blob)throw Error('Could not create the image');
  const file=new File([blob],filename,{type:'image/png'});
- if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:card.title||'PHCCL'});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
+ if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:card.title||'PHCCL',text:card.text||card.url||''});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);return 'saved';
 }

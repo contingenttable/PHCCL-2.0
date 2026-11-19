@@ -9,6 +9,7 @@ import {awardsOf} from './awards.js';
 import {storyOf} from './story.js';
 import {qrSvg} from './qm-ui.js';
 import {shareCard} from './sharecard.js';
+import {cardModel} from './api/_card.js';
 import {esc,icon,avatar,friendlyErr} from './util.js';
 import {S} from './state.js';
 import {project} from './engine.js';
@@ -375,7 +376,7 @@ function statusLine(s,liveNow){
  if(s.result)return s.result;
  const i=curInn(s);
  if(liveNow&&i){const c=chaseText(s,i);return c?c.replace(/<\/?b>/g,''):`${i.batting} batting · CRR ${i.runRate.toFixed(2)}`}
- return isDone(s)?'Match completed':started(s)?'Live':'Match not started yet';
+ return started(s)?(isDone(s)?'Match completed':'Live'):'Match not started yet';
 }
 function soLine(s){const o=s.so;if(!o)return '';
  const sc=o.teams.map(t=>`${esc(t.name)} ${t.runs}/${t.wickets}${t.overs?` (${esc(t.overs)})`:''}`).join(' · ');
@@ -500,7 +501,7 @@ export function shareMatch(id){
  const row=snaps().find(x=>x.id===id);if(!row)return;
  const text=shareTextOf(row.snap,id);
  const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-link>Copy link</button><button class="btn" data-img>Share image</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(shareUrl(id))}</div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
- s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const sn=row.snap,live=isLive(sn);const r=await shareCard({title:`${sn.teamA} vs ${sn.teamB}`,teams:sn.innings.filter(i=>i.balls>0).map(i=>({name:i.batting,score:`${i.runs}/${i.wickets}`,overs:i.overs})),result:statusLine(sn,live),live},'result.png');if(r==='saved')notice('Image saved','ok')}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
+ s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const m=cardModel({score_snapshot:row.snap}),url=shareUrl(id);const r=await shareCard({title:m.title,state:m.state,meta:m.meta,teams:m.sides.map(t=>({name:t.name,win:t.win,score:t.score==='—'?'':t.score,overs:t.score==='—'?'Yet to bat':t.overs.replace(/[()]/g,'')})),result:m.line,live:m.state==='LIVE',url,text},'result.png');if(r==='saved'){try{await navigator.clipboard.writeText(url)}catch{}notice('Image saved · link copied — paste it with the image','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
  s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
  s.body.querySelector('[data-link]').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl(id));notice('Link copied — it shows the score card when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
  const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});

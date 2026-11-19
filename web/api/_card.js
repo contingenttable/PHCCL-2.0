@@ -11,14 +11,16 @@ export function cardModel(row){
   const inn=(Array.isArray(x.innings)?x.innings:[]).slice(0,6).map(i=>({batting:S(i?.batting),runs:N(i?.runs),wickets:N(i?.wickets),overs:S(i?.overs,8)||'0.0',balls:N(i?.balls),live:!!i?.live,target:i?.target?N(i.target):null,runRate:N(i?.runRate),ovs:i?.ovs?N(i.ovs):0}));
   const teams=[S(x.teamA)||'Team A',S(x.teamB)||'Team B'];
   const logos=[pngJpg(x.teamALogo),pngJpg(x.teamBLogo)];
-  const started=inn.some(i=>i.balls>0),done=x.status==='completed',live=started&&!done;
+  const started=inn.some(i=>i.balls>0),hasRes=!!S(x.result,120);
+  /* No ball bowled and no result text = not started, whatever the status field says (a bad 'completed' must never show as a finished match) */
+  const done=x.status==='completed'&&(started||hasRes),live=started&&!done;
   const cur=[...inn].reverse().find(i=>i.live)||inn.at(-1);
   let line=S(x.result,120);
   if(!line){
     if(live&&cur){
       if(cur.target){const need=Math.max(0,cur.target-cur.runs),left=Math.max(0,(cur.ovs||N(x.overs))*(N(x.bp)||6)-cur.balls);line=need>0?`${cur.batting} need ${need} from ${left} balls`:'Target reached'}
       else line=`${cur.batting} batting · CRR ${cur.runRate.toFixed(2)}`;
-    }else line=done?'Match completed':'Match not started yet';
+    }else line=done?'Match completed':started?'Live':'Match not started yet';
   }
   const sides=teams.map((name,k)=>{const i=inn.find(z=>z.batting===name);return{name,logo:logos[k],win:!!x.winner&&x.winner===name,score:i&&i.balls>0?`${i.runs}/${i.wickets}`:'—',overs:i&&i.balls>0?`(${i.overs})`:'Yet to bat'}});
   const meta=[S(x.tournament)||'Friendly',N(x.overs)?`${N(x.overs)} ov`:'',S(x.venue)].filter(Boolean).join(' · ');
