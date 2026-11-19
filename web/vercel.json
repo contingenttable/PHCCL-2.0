@@ -58,6 +58,10 @@
     {
       "source": "/_c/:path*",
       "destination": "/api/c?p=:path*"
+    },
+    {
+      "source": "/m/:id",
+      "destination": "/api/share?id=:id"
     }
   ]
 }

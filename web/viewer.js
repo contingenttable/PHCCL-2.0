@@ -492,14 +492,17 @@ export function match(id){
 }
 
 /* Share (WhatsApp / copy / native) and Export (CSV / print) for a published match — built from the public snapshot only. */
+/* Shared link: /m/<id> is a server page with Open Graph tags (score image preview in WhatsApp/Telegram/X), then opens the match. Offline preview has no server page, so it keeps the plain #/ link. */
+export const shareUrl=id=>cloudReady()?`${location.origin}/m/${encodeURIComponent(id)}`:`${location.href.split('#')[0]}#/v/match/${encodeURIComponent(id)}`;
 const shareTextOf=(s,id)=>{const parts=s.innings.filter(i=>i.balls>0).map(i=>`${i.batting} ${i.runs}/${i.wickets} (${i.overs})`);
- return `🏏 ${s.teamA} vs ${s.teamB}\n${parts.join('\n')}\n${statusLine(s,isLive(s))}\nFollow live on PHCCL\n${location.href.split('#')[0]}#/v/match/${encodeURIComponent(id)}`};
+ return `🏏 ${s.teamA} vs ${s.teamB}\n${parts.join('\n')}\n${statusLine(s,isLive(s))}\nFollow live on PHCCL\n${shareUrl(id)}`};
 export function shareMatch(id){
  const row=snaps().find(x=>x.id===id);if(!row)return;
  const text=shareTextOf(row.snap,id);
- const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-img>Share image</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(location.href.split('#')[0]+'#/v/match/'+encodeURIComponent(id))}</div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
+ const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-link>Copy link</button><button class="btn" data-img>Share image</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(shareUrl(id))}</div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
  s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const sn=row.snap,live=isLive(sn);const r=await shareCard({title:`${sn.teamA} vs ${sn.teamB}`,teams:sn.innings.filter(i=>i.balls>0).map(i=>({name:i.batting,score:`${i.runs}/${i.wickets}`,overs:i.overs})),result:statusLine(sn,live),live},'result.png');if(r==='saved')notice('Image saved','ok')}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
  s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
+ s.body.querySelector('[data-link]').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl(id));notice('Link copied — it shows the score card when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
  const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
 }
 export function exportMatch(id){
@@ -569,7 +572,7 @@ export function sharePlayer(name){
  const c=careerOf(snaps(),name);if(!c)return;
  const parts=[];if(c.bat.inns)parts.push(`${c.bat.runs} runs`+(c.bat.avg!=null?` · avg ${c.bat.avg}`:'')+(c.bat.sr!=null?` · SR ${c.bat.sr}`:''));if(c.bowl.inns)parts.push(`${c.bowl.wkts} wickets`+(c.bowl.econ!=null?` · econ ${c.bowl.econ}`:''));
  const text=`🏏 ${c.name} (${c.teams.join(', ')})\n${parts.join('\n')}\nSee full stats on PHCCL: ${location.href.split('#')[0]}#/v/player/${encodeURIComponent(c.name)}`;
- const sh=openSheet('Share player',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button></div>`,{cls:'sm'});
+ const sh=openSheet('Share player',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-link>Copy link</button></div>`,{cls:'sm'});
  sh.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
 }
 

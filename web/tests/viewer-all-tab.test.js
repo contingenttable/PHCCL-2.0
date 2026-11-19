@@ -37,3 +37,11 @@ test('Start button is never forced into the 36px circle (label was clipped)', ()
 test('upcoming list is no longer capped at 8', () => {
   assert.ok(!/slice\(0,8\)/.test(readFileSync(new URL('../viewer.js', import.meta.url), 'utf8')));
 });
+import {whenParts, whenLabel} from '../fixture-card.js';
+test('timezone-aware startsAt: chip time equals the date-strip time (no UTC/IST mismatch)', () => {
+  const iso = '2099-01-03T07:00:00.000Z', d = new Date(iso), h = d.getHours();
+  const p = whenParts(iso);
+  assert.equal(p.time, `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`);
+  assert.equal(whenParts('2099-01-03 12:30').time, '12:30 pm');   // naive local strings unchanged
+  assert.match(whenLabel(iso).text, new RegExp(p.time));
+});

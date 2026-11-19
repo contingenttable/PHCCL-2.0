@@ -6,6 +6,9 @@ import {esc,icon} from './util.js';
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],DAY=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 /* "YYYY-MM-DD[ HH:mm]" → {d,m,wd,time,ms} in local time, or null. Parsed by hand: Safari rejects the space-separated form. */
 export function whenParts(str){
+ str=String(str||'');
+ /* ISO strings with Z / +05:30 are absolute instants: convert to the viewer's local clock first (else 07:00Z shows as 7:00 am instead of 12:30 pm IST). */
+ if(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/i.test(str)){const z=new Date(str.replace(' ','T'));if(!isNaN(z)){const p=n=>String(n).padStart(2,'0');str=`${z.getFullYear()}-${p(z.getMonth()+1)}-${p(z.getDate())}T${p(z.getHours())}:${p(z.getMinutes())}`}}
  const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(str||''));if(!m)return null;
  const dt=new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));if(isNaN(dt))return null;
  const hasTime=m[4]!==undefined,h=dt.getHours(),t=hasTime?`${h%12||12}:${String(dt.getMinutes()).padStart(2,'0')} ${h<12?'am':'pm'}`:'';
