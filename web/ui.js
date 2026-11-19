@@ -1,4 +1,6 @@
 /* Reusable view components (return HTML strings; every dynamic value is escaped). */
+import {whenStr} from './dt.js';
+import {captionForMatch} from './resultcard.js';
 import {esc,icon,avatar,oversStr,fx} from './util.js';
 import {S,name} from './state.js';
 import {project,isFinal,isNR} from './engine.js';
@@ -68,13 +70,6 @@ export function matchCard(m){
 
 function fmtMatchDate(str){
  if(!str)return '';
- try{const d=new Date(str);if(isNaN(d))return str;
-  const now=new Date(),isToday=d.toDateString()===now.toDateString(),diff=Math.ceil((d-now)/864e5);
-  const day=isToday?'Today':diff===1?'Tomorrow':diff>1&&diff<7?d.toLocaleDateString('en-IN',{weekday:'short'}):d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
-  return `${day} · ${d.toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',hour12:true})}`;
- }catch{return str}
+ return whenStr(str)||String(str);
 }
-export function shareText(m){
- const parts=m.innings.filter(i=>i.events.some(e=>e.type==='ball')).map(i=>{const p=project(i,m.rules);return `${name(i.batting)} ${p.runs}/${p.wickets} (${p.overs})`});
- const o=outcome(m);return `🏏 ${name(m.teamA)} vs ${name(m.teamB)}\n${parts.join('\n')}\n${o?resultText(m,name):m.status==='completed'?'Completed':isNR(m)?(m.result||'No result'):'LIVE'}\nScored on PHCCL`;
-}
+export function shareText(m){return captionForMatch(m,S.db)}

@@ -1,4 +1,5 @@
 /* Release Desk — UI. One sheet for single AND bulk release, a live impact check, reason chips, and a restorable history. */
+import {dayStr} from './dt.js';
 import {esc,icon,friendlyErr} from './util.js';
 import {S} from './state.js';
 import {av} from './ui.js';
@@ -79,7 +80,7 @@ export function releaseLogHtml(teamId='',{limit=6,showTeam=false}={}){
  if(!rows.length)return `<p class="muted empty">No releases yet.</p>`;
  return `<ul class="rl-list">${rows.map(r=>{
   const team=S.db.teams.find(x=>x.id===r.teamId),mayRestore=!r.restoredAt&&team&&canReleasePlayer(team);
-  const when=new Date(r.at).toLocaleDateString('en-IN',{day:'numeric',month:'short'});
+  const when=dayStr(r.at);
   return `<li class="rl-item${r.restoredAt?' done':''}"><span class="rl-av">${av(r.playerId,'sm')}</span>
    <div class="rl-t"><b>${esc(r.playerName)}</b><small>${showTeam?`${esc(r.teamName)} · `:''}${esc(reasonLabel(r.reason))} · ${when}${r.note?` · ${esc(r.note)}`:''}${r.forced?' · <em>override</em>':''}</small></div>
    ${r.restoredAt?`<span class="chip ok chip-xs">Restored</span>`:mayRestore?`<button class="btn sm" data-act="restorerelease" data-id="${esc(r.id)}">${icon('undo')}Restore</button>`:''}</li>`}).join('')}</ul>`;

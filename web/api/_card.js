@@ -11,9 +11,12 @@ export function cardModel(row){
   const inn=(Array.isArray(x.innings)?x.innings:[]).slice(0,6).map(i=>({batting:S(i?.batting),runs:N(i?.runs),wickets:N(i?.wickets),overs:S(i?.overs,8)||'0.0',balls:N(i?.balls),live:!!i?.live,target:i?.target?N(i.target):null,runRate:N(i?.runRate),ovs:i?.ovs?N(i.ovs):0}));
   const teams=[S(x.teamA)||'Team A',S(x.teamB)||'Team B'];
   const logos=[pngJpg(x.teamALogo),pngJpg(x.teamBLogo)];
+  const nk=v=>String(v??'').trim().toLowerCase().replace(/\s+/g,' ');
   const started=inn.some(i=>i.balls>0),hasRes=!!S(x.result,120);
-  /* No ball bowled and no result text = not started, whatever the status field says (a bad 'completed' must never show as a finished match) */
-  const done=x.status==='completed'&&(started||hasRes),live=started&&!done;
+  /* No ball bowled and no result text = not started, whatever the status field says (a bad 'completed' must never show as a finished match).
+     A recorded winner / tie / result text on a non-live status still means the match is over. */
+  const done=(x.status==='completed'&&(started||hasRes))||(hasRes&&(!!x.winner||!!x.tie));
+  const live=started&&!done;
   const cur=[...inn].reverse().find(i=>i.live)||inn.at(-1);
   let line=S(x.result,120);
   if(!line){
@@ -22,10 +25,15 @@ export function cardModel(row){
       else line=`${cur.batting} batting · CRR ${cur.runRate.toFixed(2)}`;
     }else line=done?'Match completed':started?'Live':'Match not started yet';
   }
-  const sides=teams.map((name,k)=>{const i=inn.find(z=>z.batting===name);return{name,logo:logos[k],win:!!x.winner&&x.winner===name,score:i&&i.balls>0?`${i.runs}/${i.wickets}`:'—',overs:i&&i.balls>0?`(${i.overs})`:'Yet to bat'}});
+  /* Pair each team with ITS innings. Match by name (ignoring case / spacing); a team whose name does not match any innings
+     (renamed team, odd spacing) takes the next innings nobody else claimed, so a side that batted is never shown as "Yet to bat". */
+  const claim=[null,null],used=new Set();
+  teams.forEach((name,k)=>{const j=inn.findIndex((z,q)=>!used.has(q)&&nk(z.batting)===nk(name));if(j>=0){claim[k]=j;used.add(j)}});
+  teams.forEach((name,k)=>{if(claim[k]!==null)return;const j=inn.findIndex((z,q)=>!used.has(q)&&z.balls>0&&!teams.some(t=>nk(t)===nk(z.batting)));if(j>=0){claim[k]=j;used.add(j)}});
+  const sides=teams.map((name,k)=>{const i=claim[k]!==null?inn[claim[k]]:null;return{name,logo:logos[k],win:!!x.winner&&nk(x.winner)===nk(name),batting:!!i&&live&&i.live,score:i&&i.balls>0?`${i.runs}/${i.wickets}`:'—',overs:i&&i.balls>0?`(${i.overs})`:'Yet to bat'}});
   const meta=[S(x.tournament)||'Friendly',N(x.overs)?`${N(x.overs)} ov`:'',S(x.venue)].filter(Boolean).join(' · ');
   const state=done?'RESULT':live?'LIVE':'UPCOMING';
-  return{state,sides,line,meta,title:`${teams[0]} vs ${teams[1]}`};
+  return{state,sides,line,meta,title:`${teams[0]} vs ${teams[1]}`,asOf:S(x.updatedAt,40)};
 }
 
 /* plain-text summary for <title> / og:description / WhatsApp */

@@ -3,6 +3,7 @@
    cardHtml()  the live 3-D holographic card (pointer tilt, tier-coloured foil)
    drawPng()   the same card painted on a canvas → PNG for WhatsApp / download
    openUltimateCard(id) opens it in a sheet with Share + Download.        */
+import {stampStr} from './dt.js';
 import {S} from './state.js';
 import {esc,avatar} from './util.js';
 import {playerProfile} from './insights.js';
@@ -109,7 +110,7 @@ export function openUltimateCard(id,notice=()=>{}){
  sh.body.addEventListener('click',async e=>{const b=e.target.closest('[data-uc]');if(!b)return;
   b.dataset.busy='1';
   try{const f=await file();
-   if(b.dataset.uc==='share'&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:`${p.name} · PHCCL`,text:`${p.name} — ${r.ovr} OVR ${r.tier.name} card`}).catch(()=>{})}
+   if(b.dataset.uc==='share'&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:`${p.name} · PHCCL`,text:`🏏 ${p.name} — ${r.ovr} OVR ${r.tier.name} card\n⏱ As of ${stampStr(new Date())}\n🔗 ${location.origin}/`}).catch(()=>{})}
    else{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);notice('Card saved as an image','ok')}
   }catch(err){notice('Could not make the image: '+(err?.message||err),'bad')}
   finally{delete b.dataset.busy}});

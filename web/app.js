@@ -11,6 +11,7 @@ import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {fixHeadings} from './a11y.js';
 import {outcome,resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
+import {fullStr,timeStr,localDay} from './dt.js';
 import * as V from './views.js';
 import * as W from './views2.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
@@ -694,9 +695,8 @@ const A={
   }catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
-  const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><a class="btn primary" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(text)}">WhatsApp</a><button class="btn" data-copy>Copy text</button><button class="btn" data-img>Share image</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
+  const s=openSheet('Share scorecard',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>`,{cls:'sm'});
   s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await shareResultCard(m,S.db,notice)}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
-  s.body.querySelector('[data-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(text);notice('Copied','ok')}catch{notice('Copy failed — select the text manually','bad')}};
   const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
  },
  openscorer(el){S.selected=el.dataset.id},
@@ -1070,7 +1070,7 @@ const A={
  retrypub(){dispatchEvent(new CustomEvent('phccl:refresh'))},
  async snaprestore(el){if(!canWipeData())return deny('restore a backup (it replaces all league data)');if(!(await confirmSheet('Restore this backup?','This replaces all data on this device with the automatic backup from '+el.dataset.label+'.',{ok:'Restore',danger:true})))return;const r=await getSnap(el.dataset.id);try{if(!r?.data)throw Error('Backup not found');applyBackup({format:'phccl-backup',data:r.data})}catch(err){notice(friendlyErr(err.message),'bad')}},
  async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
- export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${new Date().toISOString().slice(0,10)}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
+ export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${localDay()}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
@@ -1237,7 +1237,7 @@ const A={
   const chip=(ro,em)=>`<span class="reg-status-badge" style="background:color-mix(in srgb,${COL[ro]||'#666'} 18%,transparent);color:${COL[ro]||'var(--dim)'};border-color:color-mix(in srgb,${COL[ro]||'#666'} 38%,transparent)">${esc(ro)}${ro==='none'?'':`<button type="button" data-act="rmrole" data-e="${esc(em)}" data-r="${esc(ro)}" aria-label="Remove role ${esc(ro)}" title="Remove ${esc(ro)}" style="all:unset;cursor:pointer;margin-left:7px;opacity:.85">×</button>`}</span>`;
   const me=myEmail();
   const row=r=>{const roles=(r.roles&&r.roles.length)?r.roles:[],self=r.email===me;
-   return `<div class="pick um-row" data-q="${esc(r.email.toLowerCase())}" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(r.email)}</b>${self?' <small>(you)</small>':''}<small style="display:block">${r.last_sign_in_at?'Last sign-in '+esc(new Date(r.last_sign_in_at).toLocaleString()):'Never signed in'}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap">${(roles.length?roles:['none']).map(x=>chip(x,r.email)).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="addrole" data-e="${esc(r.email)}">${icon('plus')}Role</button><button type="button" class="btn sm" data-act="userpw" data-e="${esc(r.email)}">${icon('lock')}Set password</button>${self?'':`<button type="button" class="btn sm danger" data-act="userdel" data-e="${esc(r.email)}">${icon('trash')}Delete</button>`}</span></div>`};
+   return `<div class="pick um-row" data-q="${esc(r.email.toLowerCase())}" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(r.email)}</b>${self?' <small>(you)</small>':''}<small style="display:block">${r.last_sign_in_at?'Last sign-in '+esc(fullStr(r.last_sign_in_at)):'Never signed in'}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap">${(roles.length?roles:['none']).map(x=>chip(x,r.email)).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="addrole" data-e="${esc(r.email)}">${icon('plus')}Role</button><button type="button" class="btn sm" data-act="userpw" data-e="${esc(r.email)}">${icon('lock')}Set password</button>${self?'':`<button type="button" class="btn sm danger" data-act="userdel" data-e="${esc(r.email)}">${icon('trash')}Delete</button>`}</span></div>`};
   const s2=openSheet(`Manage users (${(rows||[]).length})`,`<div class="row" style="gap:8px;flex-wrap:wrap;margin-bottom:10px"><button type="button" class="btn primary" data-act="createuser">${icon('plus')}Create user</button></div><input class="search" data-um-q placeholder="Search users" aria-label="Search users" maxlength="60" style="margin-bottom:10px"><div class="picklist" id="umList">${(rows||[]).map(row).join('')||'<p class="muted">No users found.</p>'}</div>`,{cls:'wide'});
   UM.sheet=s2;s2.done.then(()=>{if(UM.sheet===s2)UM.sheet=null});
   s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
@@ -1284,6 +1284,7 @@ const A={
  vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
  vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
  vshare(el){VW.shareMatch(el.dataset.id)},
+ vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
  fanpick(el){const row=VW.snaps().find(x=>x.id===el.dataset.id);FAN.predict(el.dataset.id,el.dataset.pick,{a:row?.snap.teamA,b:row?.snap.teamB}).catch(err=>notice(friendlyErr(err.message),'bad'))},
  fanreact(el){FAN.react(el.dataset.id,el.dataset.kind)},
  vplayershare(el){VW.sharePlayer(el.dataset.name)},
@@ -1324,7 +1325,7 @@ const A={
   const s2=openSheet(`Match assignments (${(rows||[]).length} ${filt==='open'?'open':'finished'})`,`<div class="row" style="gap:8px;margin-bottom:10px"><button class="btn${filt==='open'?' primary':''}" data-act="listmatches" data-s="open">Open</button><button class="btn${filt==='open'?'':' primary'}" data-act="listmatches" data-s="done">Finished</button></div><div class="stack" data-ma></div>`);
   const paint=list=>{const box=s2.body.querySelector('[data-ma]');
    box.innerHTML=list.map(r=>{const t=r.title||[r.team_a,r.team_b].filter(Boolean).join(' v ')||'Match';
-    return `<div class="pick" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(t)}</b><small style="display:block">Scorer: <b>${esc(r.scorer_email?shortName(r.scorer_email):'— none (account deleted) —')}</b> · ${esc(r.status)}${r.session_active?' · scoring now':''}${r.overs?` · ${r.overs} overs`:''}<br>Set up by ${esc(r.created_by_email?shortName(r.created_by_email):'—')} · updated ${esc(new Date(r.updated_at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small></span>
+    return `<div class="pick" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(t)}</b><small style="display:block">Scorer: <b>${esc(r.scorer_email?shortName(r.scorer_email):'— none (account deleted) —')}</b> · ${esc(r.status)}${r.session_active?' · scoring now':''}${r.overs?` · ${r.overs} overs`:''}<br>Set up by ${esc(r.created_by_email?shortName(r.created_by_email):'—')} · updated ${esc(fullStr(r.updated_at))}</small></span>
      ${r.can_manage||r.scorer_email===myEmail()?`<div class="row" style="gap:8px;flex-wrap:wrap">${filt==='open'?`<button class="btn" data-act="changescorer" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('link')}${r.can_manage?'Change scorer':'Hand over'}</button>`:''}${r.can_manage&&filt==='completed'?`<button class="btn" data-act="reopenassign" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('undo')}Re-open</button>`:''}${r.can_manage&&filt==='open'?`<button class="btn danger" data-act="cancelassign" data-id="${esc(r.match_id)}" data-t="${esc(t)}">${icon('trash')}Cancel match</button>`:''}</div>`:''}</div>`}).join('')||`<p class="muted">${filt==='open'?'No open matches.':'No finished matches.'} Matches appear here when someone starts one while signed in.</p>`};
   paint(rows||[]);UM.ma=s2;s2.done.then(()=>{if(UM.ma===s2)UM.ma=null});
  },
@@ -1362,7 +1363,7 @@ const A={
   const rows=preflightChecks({online:navigator.onLine,cloud:cloudReady(),signedIn:loggedIn(),sync:S.sync.state,teamSizes:S.db.teams.map(t=>(t.roster||[]).length),matches:S.db.matches.length,lastSnapAt:snaps[0]?.at||0,lastExportAt:lastExport()});
   const {fail,warn}=pfSummary(rows);
   UM.pf=openSheet(fail?`Match-day checklist — ${fail} to fix`:warn?`Match-day checklist — ${warn} warning${warn>1?'s':''}`:'Match-day checklist — ready to play',
-   `<div class="stack">${checkRowsHtml(rows)}</div><p class="mini"><b>Checked ${esc(new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'}))}</b> · fresh result</p><div class="sheet-actions"><button type="button" class="btn" data-act="preflight">Run again</button></div><p class="mini">Read-only. It changes nothing.</p>`);
+   `<div class="stack">${checkRowsHtml(rows)}</div><p class="mini"><b>Checked ${esc(timeStr(new Date(),true))}</b> · fresh result</p><div class="sheet-actions"><button type="button" class="btn" data-act="preflight">Run again</button></div><p class="mini">Read-only. It changes nothing.</p>`);
  },
  async healthcheck(){
   if(!isSuperAdmin())return deny('run the health check');
@@ -1370,14 +1371,14 @@ const A={
   let rows;try{rows=await systemHealth()}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
   const bad=(rows||[]).filter(r=>r.status==='FAIL').length,warn=(rows||[]).filter(r=>r.status==='WARN').length;
   const s2=openSheet(bad?`Health check — ${bad} to fix`:warn?`Health check — ${warn} warning${warn>1?'s':''}`:'Health check — all good',
-   `<div class="stack">${checkRowsHtml(rows)}</div><p class="mini"><b>Checked ${esc(new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}))}</b> · fresh result</p><div class="sheet-actions"><button type="button" class="btn" data-act="healthcheck">Run again</button></div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in your cloud sign-in settings — those two cannot be checked from here.</p>`);
+   `<div class="stack">${checkRowsHtml(rows)}</div><p class="mini"><b>Checked ${esc(timeStr(new Date(),true))}</b> · fresh result</p><div class="sheet-actions"><button type="button" class="btn" data-act="healthcheck">Run again</button></div><p class="mini">Read-only. It changes nothing. Turn off “Allow new users to sign up” and turn on “Confirm email” in your cloud sign-in settings — those two cannot be checked from here.</p>`);
   UM.hc=s2;
  },
  async auditlog(){
   if(!isSuperAdmin())return deny('read the audit log');
   let rows;try{rows=await listAdminLog(150)}catch(err){return notice(classify(err).kind==='missing-migration'?'A database update is needed — ask the administrator to apply the latest update first':err.message,'bad')}
   const s2=openSheet(`Audit log (last ${(rows||[]).length})`,`<input class="search" data-um-q placeholder="Filter by action, person or detail" aria-label="Filter audit log"><div class="stack mt">${(rows||[]).map(r=>{const t=[r.action,r.actor_email,r.target,r.detail].join(' ').toLowerCase();
-   return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(new Date(r.at).toLocaleString([], {dateStyle:'medium',timeStyle:'short'}))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
+   return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(fullStr(r.at))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
   s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
  },
  async golive(){
