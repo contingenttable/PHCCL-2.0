@@ -1,5 +1,9 @@
 /* WhatsApp-ready result card. cardData() is pure (unit-tested); drawResultPng() paints it on a canvas (browser only). */
 import {project} from './engine.js';
+import {buildSnapshot,normalizeRow} from './snapshot.js';
+import {cardModel} from './api/_card.js';
+import {shareCard,cardArgs,stampText} from './sharecard.js';
+import {cloudReady} from './cloud.js';
 import {outcome,resultText,playerOfMatch} from './insights.js';
 export function cardData(m,db){
  const nm=id=>db.players.find(p=>p.id===id)?.name||db.teams.find(t=>t.id===id)?.name||'—',bp=m.rules?.ballsPerOver||6;
@@ -40,9 +44,12 @@ export async function drawResultPng(d){
  c.fillStyle='#6f819b';c.font='600 28px "DM Sans", system-ui, sans-serif';c.fillText('Scored live on PHCCL',70,H-60);
  return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(Error('Could not render image')),'image/png'));
 }
+/* Scorer-side "Share image" / "Result card": built from the SAME public snapshot + card as the viewer, so both sides share an identical card:
+   always both teams, LIVE / UPCOMING / RESULT from what really happened, and the time it was made. */
 export async function shareResultCard(m,db,notice=()=>{}){
- const d=cardData(m,db),blob=await drawResultPng(d),f=new File([blob],`PHCCL-${d.teams.map(t=>t.name.replace(/\W+/g,'-')).join('-vs-')}.png`,{type:'image/png'});
- const text=`${d.teams.map(t=>`${t.name} ${t.runs}/${t.wkts}`).join(' vs ')}\n${d.result}\nScored on PHCCL`;
- if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'PHCCL result',text}).catch(()=>{});return}
- const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);notice('Result card saved as an image','ok');
+ const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap;
+ const model=cardModel({score_snapshot:snap}),url=cloudReady()&&/^[0-9a-f-]{36}$/i.test(m.id||'')?`${location.origin}/m/${encodeURIComponent(m.id)}`:'';
+ const text=`🏏 ${model.title}\n${model.sides.filter(t=>t.score!=='—').map(t=>`${t.name} ${t.score} ${t.overs}`).join('\n')}\n${model.line}\n⏱ As of ${stampText()}${url?`\n${url}`:''}`;
+ const r=await shareCard(cardArgs(model,{url,text,asOf:new Date()}),`PHCCL-${model.sides.map(t=>t.name.replace(/\W+/g,'-')).join('-vs-')}.png`);
+ if(r==='saved')notice('Result card saved as an image','ok');
 }

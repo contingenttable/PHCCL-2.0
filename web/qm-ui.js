@@ -2,6 +2,7 @@
 import qrcode from 'qrcode-generator';
 import {esc,icon,avatar} from './util.js';
 import {countdown,shortWhen} from './qm-time.js';
+import {fullStr} from './dt.js';
 import {tossView} from './qm-toss.js';
 import {summarizeRules,normalizeRules} from './qm-config.js';
 import {officials,shortName,TIERS} from './qm-claim.js';
@@ -84,7 +85,7 @@ export function qrSvg(text){
 /* timeline of toss history for a server toss row */
 export function tossTimeline(row,names){
  const tv=tossView(row,Date.now(),names),items=[];
- if(row?.opens_at)items.push(['',`Window opens`,new Date(row.opens_at).toLocaleString()]);
+ if(row?.opens_at)items.push(['',`Window opens`,fullStr(row.opens_at)]);
  if(row?.winner_side)items.push(['ok',`${names[row.winner_side]} won the toss`,row.coin?`Coin: ${row.coin}`:'']);
  if(row?.elected)items.push([row.state==='auto'?'auto':'ok',row.state==='auto'?'Auto-toss executed':'Choice made',`${names[row.winner_side]} chose to ${row.elected}`+(row.note?` — ${row.note}`:'')]);
  if(!items.length)items.push(['',tv.label,tv.sub]);

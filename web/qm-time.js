@@ -1,4 +1,5 @@
 /* qm-time.js — countdowns and short dates for Qwick Match cards. Pure: pass `now` in tests. */
+import {whenStr} from './dt.js';
 const pad=n=>String(n).padStart(2,'0');
 
 /* "Starts in 42 min" / "Starts in 2 h 10 min" / "Starts tomorrow 4:00 pm" / "Started 5 min ago".
@@ -19,15 +20,8 @@ export function countdown(target,now=Date.now()){
  return {text,ms,urgent:ms<6e4*10,started:false,secs:ms<6e4*10};
 }
 
-/* "Today 4:00 pm", "Tomorrow 9:30 am", "Sat 4:00 pm", "12 Nov 4:00 pm" */
-export function shortWhen(iso,now=Date.now()){
- const d=new Date(iso);if(isNaN(d))return '';
- const n=new Date(now),sod=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate()).getTime();
- const diff=Math.round((sod(d)-sod(n))/864e5);
- const time=d.toLocaleTimeString('en-IN',{hour:'numeric',minute:'2-digit',hour12:true}).replace(' am',' am').replace(' pm',' pm');
- const day=diff===0?'Today':diff===1?'Tomorrow':diff>1&&diff<7?d.toLocaleDateString('en-IN',{weekday:'short'}):d.toLocaleDateString('en-IN',{day:'numeric',month:'short'});
- return `${day} ${time}`;
-}
+/* "Today · 4:00 pm", "Tomorrow · 9:30 am", "Sat · 4:00 pm", "12 Nov · 4:00 pm" (shared formatter: see dt.js) */
+export function shortWhen(iso,now=Date.now()){return whenStr(iso,now)}
 
 /* mm:ss for a coin-flip / election deadline */
 export function clock(ms){const s=Math.max(0,Math.floor(ms/1000));return `${pad(Math.floor(s/60))}:${pad(s%60)}`}

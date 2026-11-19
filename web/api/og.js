@@ -25,7 +25,7 @@ export default async function handler(req){
   const fallback=!model;
   if(fallback)model={state:'LIVE',sides:[{name:'PHCCL Live',logo:'',win:false,score:'—',overs:''},{name:'Premier Hindi Cricket Club League',logo:'',win:false,score:'—',overs:''}],line:'Live ball-by-ball scores, stats and tables',meta:'',title:'PHCCL Live'};
   const fonts=[];const dv=await devanagari(model.sides.map(s=>s.name).join(' '));if(dv)fonts.push(dv);
-  const live=model.state==='LIVE';
+  const live=model.state!=='RESULT';   // LIVE and UPCOMING can change any minute (toss, first ball) - only a finished card is cached long
   return new ImageResponse(cardTree(model),{width:1200,height:630,fonts,headers:{
     // live scores: short cache so a re-share shows the new score; finished/upcoming cards change rarely
     'cache-control':fallback?'public, max-age=60':live?'public, max-age=0, s-maxage=20, stale-while-revalidate=60':'public, max-age=300, s-maxage=600, stale-while-revalidate=3600'}});

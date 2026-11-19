@@ -1,4 +1,5 @@
 /* Small DOM/format helpers. Everything user-supplied goes through esc(). */
+import {toDate,dateStr as dtDate,dayStr as dtDay} from './dt.js';
 export const $=(s,r=document)=>r.querySelector(s);
 export const esc=t=>String(t??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 export const hue=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))%360;return h};
@@ -47,9 +48,9 @@ export const oversStr=(b,bp=6)=>`${Math.floor(b/bp)}.${b%bp}`;
 export const fx=(n,d=1)=>Number.isFinite(n)?n.toFixed(d):'—';
 const _loc=()=>{try{return localStorage.getItem('phccl-lang')==='hi'?'hi-IN':'en-IN'}catch{return'en-IN'}};
 /* A plain 'YYYY-MM-DD' must be read as a local date: new Date('2026-11-04') is UTC midnight and shows the previous day west of UTC. */
-const _parse=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(v||''));return m?new Date(+m[1],+m[2]-1,+m[3],+(m[4]||0),+(m[5]||0)):new Date(v)};
-export const dateStr=iso=>{try{const d=_parse(iso);return isNaN(d)?'':d.toLocaleDateString(_loc(),{day:'numeric',month:'short',year:'numeric'})}catch{return ''}};
-export const dayStr=iso=>{try{const d=_parse(iso);return isNaN(d)?'':d.toLocaleDateString(_loc(),{day:'numeric',month:'short'})}catch{return ''}};
+const _parse=v=>toDate(v)||new Date(NaN);
+export const dateStr=iso=>{try{const d=_parse(iso);if(isNaN(d))return '';return _loc()==='hi-IN'?d.toLocaleDateString('hi-IN',{day:'numeric',month:'short',year:'numeric'}):dtDate(d)}catch{return ''}};
+export const dayStr=iso=>{try{const d=_parse(iso);if(isNaN(d))return '';return _loc()==='hi-IN'?d.toLocaleDateString('hi-IN',{day:'numeric',month:'short'}):dtDay(d)}catch{return ''}};
 /* Lucide icon paths (ISC licence, https://lucide.dev) */
 const ICONS={
  link:'<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
