@@ -1292,7 +1292,7 @@ const A={
  vexport(el){VW.exportMatch(el.dataset.id)},
  vtab(el){
   const v=el.dataset.v;
-  if(['live','recent','upcoming'].includes(v))S.pub.viewerTab=v;
+  if(['all','live','recent','upcoming'].includes(v))S.pub.viewerTab=v==='upcoming'?'live':v;
   else S.pub.tab=v; // stats leaderboards: bat | bowl | six | team
   swapTab(el);
  },

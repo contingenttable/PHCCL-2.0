@@ -66,3 +66,25 @@ body{overscroll-behavior-y:none;padding-left:env(safe-area-inset-left);padding-r
 .upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sp-6) + env(safe-area-inset-bottom,0px));z-index:var(--z-toast);display:flex;align-items:center;gap:var(--sp-3);max-width:min(94vw,520px);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-md);background:var(--surface-2);color:var(--text);border:1px solid var(--acc-text);box-shadow:var(--el-3);font-weight:600;font-size:var(--fs-sm)}
 .upd .btn{min-height:36px;padding:0 var(--sp-4)}.upd-x{width:36px;height:36px;min-width:36px;font-size:20px;line-height:1}
 @media(max-width:699px){.upd{bottom:calc(98px + env(safe-area-inset-bottom,0px))}}
+
+/* ── Match-card buttons: one system for scorer + viewer ───────────────────────────────────────────
+   prestige.css turns EVERY .btn.sm in .mc-foot into a 36px circle, which clipped the "Start" label
+   (text "Start" → "Star"). Only the icon-only arrow is a circle; labelled actions are pills of the same height. */
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start{width:auto;min-width:84px;height:36px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ font:800 13px/1 Manrope,sans-serif;white-space:nowrap;margin-left:auto;flex:none}
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start svg{width:15px;height:15px;flex:none}
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start+.btn.sm,.mc:not(.vmh) .mc-foot .btn.sm+.btn.sm.mc-start{margin-left:8px}
+.mc:not(.vmh) .mc-foot .res{flex:1 1 auto;min-width:0}
+.mc:not(.vmh) .mc-sched .mc-cal{min-height:30px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto}
+.mc:not(.vmh) .mc-sched .mc-cal svg{width:13px;height:13px}
+/* Whole upcoming card opens the match centre (a real <a> overlay, so the calendar <button> stays valid HTML) */
+.mc.mc-linked{cursor:pointer}
+.mc .mc-hit{position:absolute;inset:0;z-index:1;border-radius:inherit}
+.mc .mc-hit:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.mc.mc-linked .mc-cal{position:relative;z-index:2}
+.mc.mc-linked:hover .mc-foot .btn.sm{transform:translateX(2px)}
+.mc .mc-foot .btn.sm{transition:transform .18s ease}
+@media (prefers-reduced-motion:reduce){.mc.mc-linked:hover .mc-foot .btn.sm,.mc .mc-foot .btn.sm{transition:none;transform:none}}
+/* Same "Upcoming" chip on both sides (red pulse dot) and a visible but quiet "Yet to bat" */
+.mc.mc-upcoming .mc-sc small{opacity:.8}
+.mc .mc-top .fx-when{font-style:normal}

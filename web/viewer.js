@@ -128,7 +128,7 @@ function upcomingItems(){
  // In local/preview mode: read from S.db directly (scorer's own device only).
  if(cloudReady()){
   const items=S.pub.schedule?.items;
-  if(Array.isArray(items))return items.slice(0,8);
+  if(Array.isArray(items))return items.slice(0,20);
   // Schedule not yet fetched (first load) — fall through to S.db as a temporary fill
   // so the scorer's own device still shows something immediately.
  }
@@ -177,7 +177,7 @@ function upcomingItems(){
   if(!b.startsAt)return -1;
   return new Date(a.startsAt)-new Date(b.startsAt);
  });
- return all.slice(0,8);
+ return all.slice(0,20);
 }
 
 // Returns { label, urgent, seconds } — drives the live countdown display
@@ -193,36 +193,6 @@ function countdownData(startsAt){
  }catch{return{label:'Starting soon',urgent:false,seconds:null}}
 }
 
-// Premier upcoming card — YouTube premiere style with live countdown
-function upcomingCard(item,k,isHero=false){
- const chipCls=item.postponed?' warn':'';
- const chipLabel=item.postponed?'POSTPONED':'UPCOMING';
- const meta=[item.tournament,item.venue,item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
- const cd=countdownData(item.startsAt);
- const cdId=`cd-${k}`;
- const cdHtml=item.postponed
-  ?`<div class="vup-meta">${icon('clock','vup-ic')}<span>Postponed${item.postponedReason?` · ${esc(item.postponedReason)}`:''}</span></div>`
-  :`<div class="vup-cd${cd.urgent?' vup-cd-urgent':''}" id="${cdId}" data-at="${esc(item.startsAt||'')}" data-cd>
-     <span class="vup-cd-label">Starts in</span>
-     <span class="vup-cd-time">${esc(cd.label)}</span>
-   </div>`;
- // Make card a link when a match record exists (local mode has matchId; cloud items don't)
- const href=item.matchId?`#/v/match/${esc(item.matchId)}`:'';
- const tag=href?'a':'div';
- const tagAttrs=href?` href="${href}" data-vt="${esc(item.matchId)}"`:'';
- return `<${tag} class="vcard vup-card${isHero?' vup-hero':''}"${tagAttrs} style="--i:${k}">
-  <div class="lc-top">
-   <span class="chip${chipCls}">${chipLabel}</span>
-   <small>${esc(meta||'Friendly')}</small>
-  </div>
-  <div class="vup-vs">
-   <div class="vup-team">${teamAvatar(item.home,isHero?'lg':'sm',item.homeLogo||'')}<b>${esc(item.home)}</b></div>
-   <div class="vup-sep-wrap"><em class="vup-vs-badge">VS</em>${isHero?`<small class="vup-sep-meta">${esc(item.overs?item.overs+' overs':'Match')}</small>`:''}</div>
-   <div class="vup-team vup-away">${teamAvatar(item.away,isHero?'lg':'sm',item.awayLogo||'')}<b>${esc(item.away)}</b></div>
-  </div>
-  ${cdHtml}
- </${tag}>`;
-}
 
 // Tick all live countdowns on the page — called every second
 export function tickCountdowns(){
@@ -307,32 +277,30 @@ function resultCard({id,snap:s}){
  </a>`;
 }
 
-// Simplified upcoming card - matches tab style with better date formatting
+// Upcoming card — same anatomy as the scorer's Matches card: chip + meta, two team rows ("Yet to bat"),
+// date strip, footer ("Match not started" + round arrow). Linked to the match centre when a match record exists.
 function upcomingCardSimple(item){
- const chipCls=item.postponed?' warn':'';
+ const chipCls=item.postponed?'warn':'live';
  const chipLabel=item.postponed?'POSTPONED':'UPCOMING';
  const meta=[item.tournament||'Friendly',item.venue,item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
- 
- // Better date formatting (matches tab style)
  const dateStr=formatUpcomingDate(item.startsAt);
- 
- // Team rows (matches tab style)
- const teamRows=[
-  {team:item.home,logo:item.homeLogo},
-  {team:item.away,logo:item.awayLogo}
- ].map(({team,logo})=>`
+ const teamRows=[{team:item.home,logo:item.homeLogo},{team:item.away,logo:item.awayLogo}].map(({team,logo})=>`
   <div class="mc-row">
    <span class="mc-team">${teamAvatar(team,'sm',logo||'')}<b>${esc(team)}</b></span>
-   <span class="mc-sc"><small>—</small></span>
-  </div>
- `).join('');
- 
+   <span class="mc-sc"><small>${item.postponed?'Postponed':'Yet to bat'}</small></span>
+  </div>`).join('');
  const when=!item.postponed&&item.startsAt?whenLabel(item.startsAt):null;
- return `<div class="vcard mc mc-upcoming" data-state="${item.postponed?'postponed':'upcoming'}">
-  <div class="mc-top"><span class="chip${chipCls}">${chipLabel}</span>${when?`<em class="fx-when" data-tone="${when.tone}">${esc(when.text)}</em>`:''}<small>${esc(meta)}</small></div>
+ const okDate=!item.postponed&&item.startsAt&&!isNaN(new Date(item.startsAt));
+ const cal=okDate?`<button type="button" class="btn sm mc-cal" data-act="vcal" data-id="${esc(item.id||item.matchId||'')}" data-h="${esc(item.home)}" data-a="${esc(item.away)}" data-s="${esc(item.startsAt)}" data-v="${esc(item.venue||'')}" data-t="${esc(item.tournament||'')}" data-o="${+item.overs||0}" aria-label="Add to calendar">${icon('clock')}Add to calendar</button>`:'';
+ const href=item.matchId?`#/v/match/${esc(item.matchId)}`:'';
+ const foot=`<div class="mc-foot"><span class="res">${esc(item.postponed?(item.postponedReason||'Match postponed'):'Match not started')}</span>${href?`<span class="btn sm" aria-hidden="true">${icon('next','chev')}</span>`:''}</div>`;
+ const inner=`<div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span>${when?`<em class="fx-when" data-tone="${when.tone}">${esc(when.text)}</em>`:''}<small>${esc(meta)}</small></div>
   ${teamRows}
-  <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(item.postponed?(item.postponedReason||'Postponed'):dateStr)}</span>${!item.postponed&&item.startsAt&&!isNaN(new Date(item.startsAt))?`<button type="button" class="btn sm mc-cal" data-act="vcal" data-id="${esc(item.id||item.matchId||'')}" data-h="${esc(item.home)}" data-a="${esc(item.away)}" data-s="${esc(item.startsAt)}" data-v="${esc(item.venue||'')}" data-t="${esc(item.tournament||'')}" data-o="${+item.overs||0}" aria-label="Add to calendar">${icon('clock')}Add to calendar</button>`:''}</div>
- </div>`;
+  <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(dateStr)}</span>${cal}</div>
+  ${foot}`;
+ const st=item.postponed?'postponed':'upcoming';
+ // a calendar <button> must not sit inside an <a>, so linked cards use a div + stretched link overlay
+ return `<div class="vcard mc${href?' mc-linked':''} mc-upcoming" data-state="${st}" role="group" aria-label="${esc(item.home)} versus ${esc(item.away)}">${inner}${href?`<a class="mc-hit" href="${href}" data-vt="${esc(item.matchId)}" aria-label="Open match centre: ${esc(item.home)} versus ${esc(item.away)}"></a>`:''}</div>`;
 }
 /* ---------- Follow teams (per-device, localStorage) ---------- */
 const FKEY='phccl-follow';
@@ -354,44 +322,31 @@ function glance(all){
   h.sixes?c('star','Most sixes',h.sixes.team,`${h.sixes.count} in an innings`):''].join('')}</div></section>`;
 }
 export function live(){
- const all=snaps(),lv=all.filter(x=>isLive(x.snap));
- const tab=S.pub.viewerTab||'live',fav=followed();
- 
- // Tab content
+ const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap));
+ let tab=S.pub.viewerTab||'live';if(tab==='upcoming')tab='live';   // old #/v/upcoming links land on "Live & Upcoming"
+ const fav=followed(),up=upcomingItems();
+ const idle=(h,p)=>`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>${h}</h3><p class="muted">${p}</p></div>`;
+ const liveCards=()=>favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map(liveCard);
+ const upCards=()=>favFirst(up,x=>[x.home,x.away],fav).map(upcomingCardSimple);
+ const doneCards=()=>favFirst(done,x=>[x.snap.teamA,x.snap.teamB],fav).map(resultCard);
+ const grid=cards=>`<div class="lgrid stg">${cards.map((c,k)=>c.replace(/^<(a|div) /,`<$1 style="--i:${k}" `)).join('')}</div>`;
  let content='';
- if(tab==='live'){
-  if(loading()){
-   content=skelLive();
-  }else if(lv.length){
-   content=`<div class="lgrid stg">${favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map((x,k)=>liveCard(x).replace('<a class="lcard',`<a style="--i:${k}" class="lcard`)).join('')}</div>`;
-  }else{
-   content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No match is live right now</h3><p class="muted">Scores appear here the moment a scorer goes live.</p></div>`;
-  }
+ if(loading())content=tab==='recent'?`<div class="lgrid">${skel(6)}</div>`:skelLive();
+ else if(tab==='all'){
+  const cards=[...liveCards(),...upCards(),...doneCards()];
+  content=cards.length?grid(cards):idle('No matches yet','Live scores, fixtures and results will all appear here.');
+ }else if(tab==='live'){
+  const cards=[...liveCards(),...upCards()];
+  content=cards.length?grid(cards):idle('No match is live right now','Scores appear here the moment a scorer goes live; scheduled fixtures show up too.');
+ }else{
+  const cards=doneCards();
+  content=cards.length?grid(cards):idle('No matches completed yet','Finished matches will be collected here.');
  }
- else if(tab==='recent'){
-  const done=all.filter(x=>isDone(x.snap));
-  if(loading()){
-   content=`<div class="lgrid">${skel(6)}</div>`;
-  }else if(done.length){
-   content=`<div class="lgrid stg">${favFirst(done,x=>[x.snap.teamA,x.snap.teamB],fav).map((x,k)=>resultCard(x)).join('')}</div>`;
-  }else{
-   content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No matches completed yet</h3><p class="muted">Finished matches will be collected here.</p></div>`;
-  }
- }
- else if(tab==='upcoming'){
-  const upcoming=upcomingItems();
-  if(upcoming.length){
-   content=`<div class="lgrid stg">${favFirst(upcoming,x=>[x.home,x.away],fav).map((x,k)=>upcomingCardSimple(x)).join('')}</div>`;
-  }else{
-   content=`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>No upcoming matches scheduled</h3><p class="muted">Scheduled fixtures will appear here.</p></div>`;
-  }
- }
- 
- const H={live:['Live scores','PHCCL Live','Follow every ball'],recent:['Recent matches','Match results','Tap a result to open the match centre'],upcoming:['Upcoming','Fixtures','Scheduled matches and countdowns']}[tab]||['Live scores','PHCCL Live',''];
+ const H={all:['Matches','PHCCL Live','Live, upcoming and completed in one place'],live:['Live & upcoming','PHCCL Live','Follow every ball · fixtures and countdowns'],recent:['Completed','Match results','Tap a result to open the match centre']}[tab];
  return vhead(H[0],H[1],`${H[2]} · ${cloudReady()?'Live updates':'Offline preview'}`)
   +banner()
-  +tabs([['live','Live'],['recent','Recent'],['upcoming','Upcoming']],tab,'vtab','fit')
-  +`<div class="mt">${tab==='live'&&!loading()?glance(all):''}${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...upcomingItems().flatMap(x=>[x.home,x.away])])}${content}</div>`;
+  +tabs([['all','All'],['live','Live & Upcoming'],['recent','Completed']],tab,'vtab','fit')
+  +`<div class="mt">${tab==='live'&&!loading()?glance(all):''}${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...up.flatMap(x=>[x.home,x.away])])}${content}</div>`;
 }
 
 /* ---------- RECENT gallery ---------- */
@@ -404,7 +359,7 @@ export function recent(){
 /* ---------- UPCOMING fixtures ---------- */
 // New upcoming route - handled by live() with tabs
 export function upcoming(){
- S.pub.viewerTab='upcoming';
+ S.pub.viewerTab='live';
  return live();
 }
 
