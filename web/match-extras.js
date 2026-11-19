@@ -2,6 +2,7 @@
    These functions generate data that can be used in UI */
 
 // Generate match QR code data (URL to share)
+import {localDay} from './dt.js';
 export function matchQR(matchId, baseUrl = '') {
   if (!baseUrl) {
     // Default to current domain if in browser
@@ -101,7 +102,7 @@ export function awardCertificate(config) {
     awardTitle,
     awardDescription = '',
     tournamentName,
-    date = new Date().toISOString().slice(0, 10),
+    date = localDay(),
     stats = {},
     signature = '',
     logo = ''

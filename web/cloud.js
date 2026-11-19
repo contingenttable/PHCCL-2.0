@@ -105,6 +105,8 @@ export async function publish(m,db,project){
  return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
   body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:snapshot,updated_at:new Date().toISOString()}});
 }
+/* One match, fetched right now (used when sharing, so the image shows the score at that moment, not the last list refresh). */
+export const fetchPublicOne=id=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=eq.${encodeURIComponent(id)}&limit=1`).then(a=>Array.isArray(a)?a[0]||null:null);
 export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&order=updated_at.desc&limit=40');
 const unpublishLegacy=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
 export async function unpublish(id){
