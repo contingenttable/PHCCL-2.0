@@ -1,0 +1,292 @@
+/* LUXE late layers (order matters: later rules win). Merged from luxe-max.css, luxe-ultra.css, luxe-ultimate.css, in that exact cascade order. */
+
+/* ===== from luxe-max.css ===== */
+/* ═══════════════════════════════════════════════════════════════════════════
+   luxe-max.css — the whole-app "ultra luxe" layer. Loaded LAST. Presentation only.
+   • Heavy effects are gated on :root:not([data-fx=lite]) (luxe-max.js sets lite on low-memory /
+     data-saver / reduced-motion devices; user override: localStorage 'phccl-fx' = 'lite' | 'full').
+   • Scroll-driven effects are pure CSS inside @supports, so unsupported browsers simply skip them.
+   • Everything that moves is inside prefers-reduced-motion: no-preference.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root{
+ --lm-spring:cubic-bezier(.34,1.56,.64,1);
+ --lm-out:cubic-bezier(.16,1,.3,1);
+ --lm-glow:color-mix(in srgb,var(--acc) 24%,transparent);
+ --lm-edge:color-mix(in srgb,var(--text) 10%,transparent);
+ --lm-deep:0 24px 50px -28px rgba(0,0,0,.6);
+}
+:root[data-theme=light]{--lm-deep:0 22px 44px -26px rgba(40,56,110,.38)}
+
+/* ── 1 · Cursor aura + card border-glow (desktop, JS-driven vars) ───────────────── */
+.lm-aura{position:fixed;left:0;top:0;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;pointer-events:none;z-index:0;opacity:0;transition:opacity .5s;will-change:transform;
+ background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 15%,transparent),transparent 72%)}
+.lm-aura.on{opacity:1}
+:root[data-theme=light] .lm-aura{background:radial-gradient(closest-side,color-mix(in srgb,var(--acc) 22%,transparent),transparent 72%)}
+@media(hover:hover) and (pointer:fine){
+ :root:not([data-fx=lite]) .card::after{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.5px;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:radial-gradient(360px circle at var(--mx,50%) var(--my,50%),color-mix(in srgb,var(--acc) 85%,transparent),transparent 62%);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+ :root:not([data-fx=lite]) .card:hover::after{opacity:1}
+ .card,.vcard,.lcard,.tcard,.pcd{transition:transform .35s var(--lm-out),box-shadow .35s var(--lm-out),border-color .3s}
+ .card:hover,.vcard:hover,.lcard:hover,.tcard:hover,.pcd:hover{box-shadow:var(--lm-deep),0 0 0 1px var(--lm-edge)}
+}
+
+/* ── 2 · Scroll-driven reveal + header depth + progress hairline (CSS only) ──────── */
+@keyframes lmReveal{from{opacity:0;transform:translateY(28px) scale(.972)}to{opacity:1;transform:none}}
+@keyframes lmHead{to{box-shadow:0 18px 40px -24px rgba(0,0,0,.6);border-bottom-color:var(--lm-edge)}}
+@keyframes lmBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@supports (animation-timeline:view()){
+ @media(prefers-reduced-motion:no-preference){
+  :root:not([data-fx=lite]) :is(.card,.vcard,.lcard,.tcard,.pcd,.sq-item):not(.stg>*){animation:lmReveal linear backwards;animation-timeline:view();animation-range:entry 0% entry 42%}
+  .top,.vtop{animation:lmHead linear both;animation-timeline:scroll(root);animation-range:0 150px}
+  html::before{content:"";position:fixed;left:0;top:0;right:0;height:2px;z-index:99;pointer-events:none;transform-origin:0 50%;background:linear-gradient(90deg,var(--acc-bot,var(--acc)),var(--acc-top,var(--acc)));box-shadow:0 0 12px var(--acc);animation:lmBar linear both;animation-timeline:scroll(root)}
+ }
+}
+
+/* ── 3 · Live cards: a slow breathing ring so "happening now" feels alive ──────── */
+@keyframes lmRing{0%,100%{outline-color:color-mix(in srgb,var(--acc) 0%,transparent);outline-offset:2px}50%{outline-color:color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:5px}}
+@media(prefers-reduced-motion:no-preference){
+ :root:not([data-fx=lite]) #view :is(.lcard,.card,.mc):has(.chip.live):not(:focus-visible){outline:2px solid transparent;animation:lmRing 3.2s 1s ease-in-out infinite}
+ :root:not([data-fx=lite]) #view>:is(.lcard,.card,.mc):has(.chip.live):not(:focus-visible){animation:lxRise .6s var(--lx-ease) both,lmRing 3.2s 1s ease-in-out infinite}
+}
+
+/* ── 4 · Depth for buttons, chips, rows ─────────────────────────────────────────── */
+.btn{transition:transform .22s var(--lm-spring),box-shadow .25s,filter .25s,background .25s,border-color .25s}
+@media(hover:hover){.btn:hover{filter:brightness(1.06) saturate(1.05)}.btn.primary:hover{box-shadow:0 14px 32px -12px var(--acc),0 0 0 1px color-mix(in srgb,var(--acc) 40%,transparent)}}
+.btn:active{transform:translateY(1px) scale(.97)}
+.tbl tbody tr{transition:background .2s}
+@media(hover:hover){.tbl tbody tr:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}.tbl tbody tr:hover td:first-child{box-shadow:inset 3px 0 0 var(--acc)}}
+.pick,.opt,.gs-item{transition:transform .22s var(--lm-spring),background .2s,border-color .2s,box-shadow .2s}
+.pick:active,.opt:active,.gs-item:active{transform:scale(.985)}
+.av{transition:transform .3s var(--lm-spring),box-shadow .3s}
+@media(hover:hover){a:hover>.av,.card:hover .av{transform:scale(1.06)}}
+
+/* ── 5 · Inputs: one consistent glowing focus ───────────────────────────────────── */
+input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),select,textarea{transition:border-color .2s,box-shadow .28s,background .2s}
+input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]):focus,select:focus,textarea:focus{border-color:var(--acc);box-shadow:0 0 0 4px var(--lm-glow);outline:none}
+.gs-field input:focus{box-shadow:none!important}
+
+/* ── 6 · Sheets & toasts: glass backdrop, springy entry ─────────────────────────── */
+:root:not([data-fx=lite]) .sheet-bg{-webkit-backdrop-filter:blur(10px) saturate(1.25);backdrop-filter:blur(10px) saturate(1.25)}
+@media(prefers-reduced-motion:no-preference){
+ .sheet-wrap.in .sheet{transition-timing-function:var(--lm-out)}
+ @media(min-width:640px){.sheet-wrap.in .sheet{transition-timing-function:var(--lm-spring)}}
+}
+
+/* ── 7 · Navigation: icon pop on the active tab, soft glow under it ─────────────── */
+@keyframes lmPop{0%{transform:scale(.7) translateY(3px)}60%{transform:scale(1.18)}100%{transform:none}}
+@media(prefers-reduced-motion:no-preference){.nav .ni.on .ic,.vnav .vn.on .ic{animation:lmPop .55s var(--lm-spring) both}}
+.nav .ni,.vnav .vn{transition:background .25s,color .25s,transform .25s var(--lm-spring)}
+@media(hover:hover){.nav .ni:not(.on):hover{transform:translateY(-2px)}}
+@media(max-width:820px){.nav .ni.on{filter:drop-shadow(0 6px 14px color-mix(in srgb,var(--acc) 45%,transparent))}}
+
+/* ── 8 · Type & numerals: gradient headlines, glowing scoreboard digits ─────────── */
+.phead h1,.vhead h1,.vhead h2{background:linear-gradient(180deg,var(--text) 30%,color-mix(in srgb,var(--text) 62%,var(--acc)));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+:root:not([data-theme=light]) .board .big,:root:not([data-theme=light]) .lc-score{text-shadow:0 0 30px color-mix(in srgb,var(--acc) 38%,transparent)}
+.sec-h h2,.row.between>h2{letter-spacing:-.02em}
+
+/* ── 9 · Scrollbars & empty states ──────────────────────────────────────────────── */
+*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--text) 24%,transparent) transparent}
+@keyframes lmFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@media(prefers-reduced-motion:no-preference){:root:not([data-fx=lite]) :is(.eic,.gs-eic){animation:lmFloat 4.5s ease-in-out infinite}}
+
+/* ── 10 · Lite mode: keep the polish, drop anything costly ───────────────────────── */
+:root[data-fx=lite] .lm-aura{display:none}
+:root[data-fx=lite] .card:hover,:root[data-fx=lite] .vcard:hover{box-shadow:none}
+
+/* ===== from luxe-ultra.css ===== */
+/* luxe-ultra.css — player-account polish (loaded last).
+   "Your team" hero + gold-edged own team card + "You" badge on the linked squad player. */
+a.myteam-hero.card{display:flex;flex-direction:row;grid-template-columns:none;align-items:center;gap:16px;padding:16px 18px;margin:0 0 18px;position:relative;overflow:hidden;
+ border:1px solid color-mix(in srgb,var(--gold,#e8b64c) 55%,transparent);
+ background:linear-gradient(120deg,color-mix(in srgb,var(--gold,#e8b64c) 16%,var(--card,transparent)),var(--card,transparent) 62%);
+ box-shadow:0 14px 40px -18px color-mix(in srgb,var(--gold,#e8b64c) 55%,transparent);text-decoration:none;color:inherit}
+.myteam-hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(105deg,transparent 40%,rgba(255,255,255,.10) 50%,transparent 60%);transform:translateX(-120%)}
+@media(prefers-reduced-motion:no-preference){.myteam-hero::after{animation:mthSheen 5.5s ease-in-out 1.2s infinite}}
+@keyframes mthSheen{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+.mth-t{flex:1;min-width:0;display:grid;gap:2px}
+.mth-t b{font:800 clamp(18px,4.6vw,24px) Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mth-t small{color:var(--dim)}.mth-t strong{color:var(--text)}
+@media(max-width:520px){.myteam-hero{flex-wrap:wrap}.myteam-hero .btn{width:100%;justify-content:center}}
+.tcard.mine{border-color:color-mix(in srgb,var(--gold,#e8b64c) 50%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--gold,#e8b64c) 28%,transparent),0 12px 34px -20px color-mix(in srgb,var(--gold,#e8b64c) 60%,transparent)}
+.pcd.is-me{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 70%,transparent),0 14px 36px -18px color-mix(in srgb,var(--acc) 70%,transparent)}
+.chip.you-chip{background:var(--acc);color:#0b1408;font-weight:800;border-color:transparent}
+
+/* ===== from luxe-ultimate.css ===== */
+/* ════════════════════════════════════════════════════════════════════════════════
+   luxe-ultimate.css (rev 2.7) — "Luxe Ultimate". Loaded LAST, presentation only.
+   1  Obsidian palette (dark mode only; light theme keeps its own tokens)
+   2  Type hierarchy  — Manrope for display / numerals, DM Sans for reading
+   3  Cards · tables · headers
+   4  Active-status glow (live / in-progress) — crisp 1px border + soft halo, no layout cost
+   5  Zero-CLS + touch scrolling performance
+   6  Skeleton loaders (transform-only shimmer, same footprint as the real content)
+   7  Button states: hover · active · focus · disabled · loading (data-busy)
+   Everything that moves is gated on prefers-reduced-motion: no-preference.
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1 · Obsidian tokens ─────────────────────────────────────────────────────── */
+:root,:root[data-theme=dark]{
+ --bg:#08090c;--bg-glow1:rgba(200,241,105,.06);--bg-glow2:rgba(120,140,190,.07);
+ --surface:#0f1114;--surface-2:#14171b;--surface-3:#1b1f25;
+ --line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.15);
+ --text:#f1f3f7;--muted:#9aa1ad;--dim:#7c8493;
+ --tray:#0b0d10;--card-hi:rgba(255,255,255,.05);--hero1:#14201a;--hero2:#101216;
+ --btn-top:#262a31;--btn-bot:#181b20;--btn-edge:#050607;
+ --lu-card:linear-gradient(180deg,#15181d 0%,#101216 100%);
+ --lu-ring:0 0 0 1px var(--line);
+ --lu-lift:0 18px 44px -26px rgba(0,0,0,.85),0 2px 0 rgba(255,255,255,.035) inset;
+ --lu-live:var(--acc);
+ --lu-ease:cubic-bezier(.16,1,.3,1);
+}
+:root[data-theme=light]{
+ --lu-card:linear-gradient(180deg,#ffffff,#f6f8fc);
+ --lu-ring:0 0 0 1px var(--line);
+ --lu-lift:0 16px 36px -24px rgba(30,45,80,.35);
+ --lu-live:#4f9a14;--lu-ease:cubic-bezier(.16,1,.3,1);
+}
+:root:not([data-theme=light]) body{background-color:var(--bg)}
+:root:not([data-theme=light]) meta{color:#08090c}
+
+/* ── 2 · Typography ──────────────────────────────────────────────────────────── */
+body{font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-optical-sizing:auto;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased}
+h1,h2,h3,.phead h1,.vhead h1,.vhead h2,.bp-t h1,.mth-t b,.tc-h b,.lc-name,.big,.lc-score,.tbl th{font-family:Manrope,'DM Sans',system-ui,sans-serif}
+.phead h1,.vhead h1,.bp-t h1{font-weight:800;letter-spacing:-.035em;line-height:1.05}
+.row.between>h2,.sect h2,.vsect h2,.sec-h h2{font-weight:800;letter-spacing:-.022em}
+h3{font-weight:700;letter-spacing:-.012em}
+.eyebrow{font:700 11px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:var(--acc-text)}
+.muted,small{color:var(--muted)}
+.tv,.big,.lc-score,.tbl td,.tbl th,.pcd-s b,.pcd-m b,.tc-rec strong,.roll,.rs{font-variant-numeric:tabular-nums lining-nums}
+
+/* ── 3 · Cards · tables · headers ────────────────────────────────────────────── */
+:root:not([data-theme=light]) :is(.card,.vcard,.lcard,.mc,.board,.tcard,.pcd,.perf,.mhero,.vmh){
+ background:var(--lu-card);border-color:var(--line);box-shadow:var(--lu-lift),inset 0 1px 0 rgba(255,255,255,.045)}
+:root[data-theme=light] :is(.card,.vcard,.lcard,.mc,.tcard,.pcd,.perf){background:var(--lu-card);box-shadow:var(--lu-lift)}
+:is(.card,.vcard,.lcard,.mc,.tcard,.pcd,.perf){border-radius:var(--lx-r-m,16px)}
+.phead,.vhead{padding-block:4px 14px;border-bottom:1px solid var(--line);margin-bottom:18px}
+.phead h1,.vhead h1{font-size:clamp(26px,5.2vw,38px)}
+
+.tscroll{border:1px solid var(--line);border-radius:14px;background:var(--lu-card);overscroll-behavior-x:contain}
+.tbl{font-size:13.5px}
+.tbl thead th{position:sticky;top:0;z-index:2;font:700 10.5px/1 Manrope,'DM Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);
+ padding:12px 12px;background:color-mix(in srgb,var(--surface-2) 92%,transparent);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border-bottom:1px solid var(--line-2)}
+.tbl td{padding:11px 12px;border-bottom:1px solid var(--line)}
+.tbl tbody tr:last-child td{border-bottom:0}
+.tbl td.n,.tbl th.n{text-align:right}
+@media(hover:hover){.tbl tbody tr{transition:background .2s}.tbl tbody tr:hover td{background:color-mix(in srgb,var(--acc) 6%,transparent)}}
+.tbl tbody tr:first-child td:first-child{box-shadow:inset 2px 0 0 var(--acc)}
+
+/* ── 4 · Active status — glowing accent border ───────────────────────────────── */
+@keyframes luPulse{0%,100%{box-shadow:var(--lu-lift),0 0 0 1px color-mix(in srgb,var(--lu-live) 70%,transparent),0 0 22px -6px color-mix(in srgb,var(--lu-live) 45%,transparent)}
+ 50%{box-shadow:var(--lu-lift),0 0 0 1px var(--lu-live),0 0 34px -4px color-mix(in srgb,var(--lu-live) 62%,transparent)}}
+:is(.lcard,.card,.mc,.board,.vmh,.vcard):has(.chip.live){border-color:color-mix(in srgb,var(--lu-live) 75%,transparent);outline:0;
+ box-shadow:var(--lu-lift),0 0 0 1px color-mix(in srgb,var(--lu-live) 70%,transparent),0 0 26px -8px color-mix(in srgb,var(--lu-live) 50%,transparent)}
+@media(prefers-reduced-motion:no-preference){:root:not([data-fx=lite]) #view :is(.lcard,.card,.mc,.board,.vmh,.vcard):has(.chip.live){animation:luPulse 3.4s ease-in-out infinite}}
+:is(.card,.mc,.vcard):has(.chip.warn){border-color:color-mix(in srgb,var(--warn) 55%,transparent)}
+:is(.card,.mc,.vcard):has(.chip.done){border-color:var(--line)}
+.chip.live{color:var(--acc-ink);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));border-color:var(--acc-edge);font:800 10.5px/1 Manrope,sans-serif;letter-spacing:.14em;
+ box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent),0 6px 16px -6px color-mix(in srgb,var(--acc) 80%,transparent)}
+.chip.done{background:color-mix(in srgb,var(--text) 7%,transparent);color:var(--muted);border-color:var(--line-2)}
+[data-status=live],[data-status=active],.tcard.mine{border-color:color-mix(in srgb,var(--acc) 60%,transparent)}
+
+/* ── 5 · Zero-CLS + touch performance ────────────────────────────────────────── */
+html{scrollbar-gutter:stable;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{overscroll-behavior-y:none;-webkit-tap-highlight-color:transparent}
+/* every box that receives live numbers keeps its size while digits change */
+.lc-score,.big,.roll,.pcd-s b,.tc-rec strong{min-width:2ch}
+.lc-score,.board .big{display:inline-block;text-align:right}
+.lc-logo,.lc-team img,.av,.tc-h .av,.pcd .av,.mh-team img{aspect-ratio:1/1;flex:none}
+img,svg{max-width:100%}img{height:auto}
+.lcard{min-height:176px}.vcard.sk-live{min-height:176px}
+.mc{min-height:132px}.tcard{min-height:112px}
+.board{contain:layout style}
+:is(.lcard,.vcard,.mc,.tcard,.pcd,.perf){contain:layout style}
+/* long player grids: skip off-screen rendering work, reserve the row height so the scrollbar never jumps */
+.pdir-grid>.pcd,.pdir-list>*{content-visibility:auto;contain-intrinsic-size:auto 168px}
+.pdir-list>*{contain-intrinsic-size:auto 68px}
+/* horizontal strips: native momentum, no scroll chaining into the page, snap */
+.seg,.vseg,.tscroll,.hscroll,.pchips,.car,.dp-spots{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-behavior:auto;touch-action:pan-x pan-y}
+.car{scroll-snap-type:x proximity}.car>*{scroll-snap-align:center}
+/* touch screens: no hover transforms (they stick after a tap) and no heavy blur on scrolling lists */
+@media(hover:none){
+ :is(.card,.vcard,.lcard,.tcard,.pcd,.mc,.perf,a.card):hover{transform:none}
+ :root:not([data-theme=light]) .tbl thead th{-webkit-backdrop-filter:none;backdrop-filter:none;background:var(--surface-2)}
+ a,button,[data-act]{touch-action:manipulation}
+}
+@media(max-width:640px){:is(.card,.vcard,.lcard,.mc,.tcard,.pcd){box-shadow:var(--lu-ring),0 10px 26px -20px rgba(0,0,0,.8)}}
+
+/* ── 6 · Skeletons — transform-only shimmer (compositor, no repaint) ─────────── */
+.sk{position:relative;overflow:hidden;background:color-mix(in srgb,var(--text) 7%,transparent)!important;animation:none!important;border-radius:8px}
+.sk::after{content:"";position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--text) 13%,transparent),transparent)}
+@media(prefers-reduced-motion:no-preference){.sk::after{animation:luSheen 1.5s ease-in-out infinite}}
+@keyframes luSheen{to{transform:translateX(100%)}}
+.sk-wrap{display:grid;gap:14px;animation:luIn .35s var(--lu-ease) both}
+@keyframes luIn{from{opacity:0}to{opacity:1}}
+.sk-wrap~*{animation:luIn .35s var(--lu-ease) both}
+.sk-row{display:flex;align-items:center;gap:12px}.sk-row.sp{justify-content:space-between}
+.sk-col{display:grid;gap:8px;flex:1;min-width:0}
+.sk-live,.sk-sched,.sk-pcd{display:grid;gap:14px;align-content:start;padding:16px;pointer-events:none}
+.sk-sect{height:20px;width:38%;border-radius:6px}
+.sk-pill{height:22px;width:64px;border-radius:999px}
+.sk-logo{width:34px;height:34px;border-radius:50%;flex:none}.sk-logo.lg{width:52px;height:52px}
+.sk-score{width:64px;height:30px;border-radius:8px;flex:none}
+.sk-bar{height:8px;border-radius:99px;width:var(--w,100%)}
+.sk-avatar{width:40px;height:40px;border-radius:50%;flex:none}.sk-avatar.lg{width:56px;height:56px}
+.sk-rank{width:22px;height:22px;border-radius:6px;flex:none}
+.sk-lrow{display:grid;grid-template-columns:22px 40px minmax(60px,1fr) minmax(70px,38%);align-items:center;gap:12px;padding:10px 14px;border:1px solid var(--line);border-radius:14px;background:var(--lu-card);min-height:62px}
+.sk-podium{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:12px;align-items:end}
+.sk-podium .sk{height:120px;border-radius:16px}.sk-podium .sk.tall{height:156px}
+.sk-pcd{min-height:150px;border:1px solid var(--line)}
+.sk-wrap .pdir-grid{content-visibility:visible}
+
+/* ── 7 · Buttons: hover · active · focus · disabled · loading ────────────────── */
+.btn,.icon-btn,.pchip,.rchip,.seg button,.vseg button,.padb,.ni,.vn{-webkit-user-select:none;user-select:none;
+ transition:transform .18s var(--lu-ease),box-shadow .25s var(--lu-ease),filter .2s,background-color .2s,border-color .2s,color .2s,opacity .2s}
+@media(hover:hover) and (pointer:fine){
+ .btn:not([disabled]):not([data-busy]):hover{filter:brightness(1.08);transform:translateY(-1px);box-shadow:0 10px 24px -12px rgba(0,0,0,.7),0 0 0 1px color-mix(in srgb,var(--text) 14%,transparent)}
+ .btn.primary:not([disabled]):not([data-busy]):hover{filter:brightness(1.05) saturate(1.08);box-shadow:0 14px 30px -12px color-mix(in srgb,var(--acc) 70%,transparent),0 0 0 1px var(--acc-edge)}
+ .btn.danger:not([disabled]):not([data-busy]):hover{box-shadow:0 12px 26px -12px rgba(238,91,114,.7)}
+ .icon-btn:not([disabled]):hover{filter:brightness(1.12);transform:translateY(-1px)}
+ .pchip:not(.on):hover,.rchip:not(.on):hover{border-color:var(--line-2);background:color-mix(in srgb,var(--text) 6%,transparent)}
+}
+.btn:not([disabled]):active,.icon-btn:not([disabled]):active,.pchip:active,.rchip:active{transform:translateY(1px) scale(.975);filter:brightness(.96);transition-duration:.06s}
+:is(.btn,.icon-btn,.pchip,.rchip,.seg button,.vseg button,.padb,.ni,.vn,a.card,a.tcard,a.pcd):focus-visible{outline:2px solid var(--acc);outline-offset:3px;box-shadow:0 0 0 6px color-mix(in srgb,var(--acc) 22%,transparent)}
+/* disabled: visibly inert, tells you so on hover, never fires (the dispatcher also ignores it) */
+.btn[disabled],.icon-btn[disabled],.btn[aria-disabled=true]{opacity:.42;filter:grayscale(.6);cursor:not-allowed;pointer-events:auto;box-shadow:none;transform:none}
+.btn[disabled]:active{transform:none;filter:grayscale(.6)}
+/* loading: same width/height (text stays, only hidden) → zero layout shift; spinner is centred */
+.btn[data-busy],.icon-btn[data-busy],.pchip[data-busy]{position:relative;color:transparent!important;pointer-events:none;cursor:progress;text-shadow:none}
+.btn[data-busy] *,.icon-btn[data-busy] *{color:transparent!important;fill:transparent;stroke:transparent;opacity:.0}
+.btn[data-busy]::before,.icon-btn[data-busy]::before,.pchip[data-busy]::before{content:"";position:absolute;left:50%;top:50%;width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;
+ border:2.5px solid color-mix(in srgb,var(--spin,var(--text)) 28%,transparent);border-top-color:var(--spin,var(--text));opacity:1}
+.btn.primary{--spin:var(--acc-ink)}.btn.danger{--spin:#fff}
+@media(prefers-reduced-motion:no-preference){.btn[data-busy]::before,.icon-btn[data-busy]::before,.pchip[data-busy]::before{animation:luSpin .7s linear infinite}}
+@media(prefers-reduced-motion:reduce){.btn[data-busy]::before,.icon-btn[data-busy]::before{border-top-color:var(--spin,var(--text));border-right-color:var(--spin,var(--text))}}
+@keyframes luSpin{to{transform:rotate(360deg)}}
+.btn[data-busy]::after{display:none}
+/* the sync pill and live chip keep a fixed footprint so their label can change without a jump */
+.sync-pill{min-width:92px;justify-content:center}
+
+/* ───────── Viewer header: never spill past the screen on narrow phones ─────────
+   Brand + Hindi toggle + theme + Sign in + Register were wider than a 360px screen.
+   Fix: let the brand shrink, compact the buttons, and show Register as an icon on phones. */
+.vtop-in{min-width:0}
+.vtop .brand{min-width:0;flex:0 1 auto}
+.vtop .brand .bt{min-width:0}
+.vtop .brand .bt b,.vtop .brand .bt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtop-r{flex:0 0 auto}
+body[data-mode=viewer]{overflow-x:clip}
+@media(max-width:699px){
+ body[data-mode=viewer] .vtop-in{padding:8px max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left));gap:8px}
+ body[data-mode=viewer] .vtop-r{gap:6px}
+ body[data-mode=viewer] .vtop-r .icon-btn{width:38px;height:38px;min-width:38px!important}
+ body[data-mode=viewer] .vtop-r .btn.sm{min-height:38px;padding:0 11px}
+ body[data-mode=viewer] .vtop-r a[href="#/v/register"] span{display:none}
+ body[data-mode=viewer] .vtop .brand{gap:9px}
+ body[data-mode=viewer] .vtop .brand .logo{width:36px;height:36px;border-radius:11px}
+}
+@media(max-width:380px){
+ body[data-mode=viewer] .vtop .brand .bt small{display:none}
+ body[data-mode=viewer] .vtop .brand .bt b{font-size:14px}
+ body[data-mode=viewer] .vtop-r{gap:4px}
+}

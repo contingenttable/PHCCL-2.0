@@ -91,3 +91,9 @@ body{overscroll-behavior-y:none;padding-left:env(safe-area-inset-left);padding-r
 /* Match date / time line under the header of every match hero (scorer + viewer) */
 .mh-when{display:flex;align-items:center;justify-content:center;gap:6px;margin:-6px 0 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .mh-when svg{width:13px;height:13px;flex-shrink:0;color:var(--acc-text,var(--acc))}
+/* reminder + WhatsApp buttons next to "Add to calendar" on upcoming cards */
+.mc-sched .mc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;justify-content:flex-end}
+.mc-sched .mc-acts .mc-cal{margin-left:0}
+.mc:not(.vmh) .mc-sched .mc-rem,.mc:not(.vmh) .mc-sched .mc-wa{min-height:30px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:6px 12px;position:relative;z-index:2}
+.mc .mc-rem svg,.mc .mc-wa svg{width:13px;height:13px}
+.mc .mc-rem[aria-pressed="true"]{color:var(--acc-text);box-shadow:inset 0 0 0 1px var(--acc)}

@@ -119,7 +119,7 @@ export function project(inn,rules={}){
   if(isLegal(e)&&score.balls%bp===0){[score.striker,score.nonStriker]=[score.nonStriker,score.striker]}
   if(e.wicket?.playerId===score.striker)score.striker='';if(e.wicket?.playerId===score.nonStriker)score.nonStriker='';
   score.freeHit=!!rules.freeHit&&(e.noBall>0 || (score.freeHit&&!isLegal(e))); 
-  score.recent.push(e);score.commentary.push({ball:isLegal(e)?Math.floor((score.balls-1)/bp)+'.'+((score.balls-1)%bp+1):Math.floor(score.balls/bp)+'.'+(score.balls%bp+1),text:e.comment||[e.wide?'Wide':'',e.noBall?'No ball':'',e.wicket?'WICKET':'',`${runs} runs`].filter(Boolean).join(' · '),event:e});
+  score.recent.push(e);score.commentary.push({ball:isLegal(e)?Math.floor((score.balls-1)/bp)+'.'+((score.balls-1)%bp+1):Math.floor(score.balls/bp)+'.'+(score.balls%bp+1),text:e.comment||[e.wide?'Wide':'',e.noBall?'No ball':'',e.wicket?'WICKET':'',`${runs} runs`].filter(Boolean).join(' · '),event:e,sid:s,bid:b});
  }
  score.overs=`${Math.floor(score.balls/bp)}.${score.balls%bp}`;score.runRate=score.balls?score.runs*bp/score.balls:0;score.recent=score.recent.slice(-8);return score;
 }

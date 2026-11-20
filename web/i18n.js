@@ -1,7 +1,8 @@
 /* i18n.js - opt-in Hindi (हिंदी) for the public viewer. English stays the default and is never touched unless the visitor taps the language button.
    Method: exact-match phrase table + a few sentence patterns, applied to text nodes (and aria-label / placeholder / title). Anything not in the
    table simply stays English, so a missing entry can never break a screen. Add phrases to HI as the UI grows. */
-const KEY='phccl-lang';
+import {getLang,setLang} from './lang.js';
+export {getLang,setLang};
 export const HI={
  'Live':'लाइव','LIVE':'लाइव','Live scores':'लाइव स्कोर','Live now':'अभी लाइव','Matches':'मैच','Match':'मैच','Match centre':'मैच सेंटर','Match gallery':'मैच गैलरी',
  'Stats':'आँकड़े','Statistics':'आँकड़े','Statistics Hub':'आँकड़ा केंद्र','This over':'यह ओवर','Yet to bat':'बल्लेबाज़ी बाकी','Friendly':'दोस्ताना मैच',
@@ -20,13 +21,14 @@ export const HI={
 const PAT=[
  [/^(.+) won by (\d+) runs?$/,(m)=>`${m[1]} ${m[2]} रन से जीता`],
  [/^(.+) won by (\d+) wickets?$/,(m)=>`${m[1]} ${m[2]} विकेट से जीता`],
- [/^Starts in (.+)$/,(m)=>`शुरू होने में ${m[1]}`],
+ [/^Starts in (.+)$/,(m,t)=>`शुरू होने में ${t(m[1])}`],
 ];
 import {HI2,PAT2} from './i18n-hi2.js';
+import {PAT3,HI3} from './i18n-dt.js';
 for(const k in HI2)if(!Object.hasOwn(HI,k))HI[k]=HI2[k];
 PAT.push(...PAT2);
-export const getLang=()=>{try{return localStorage.getItem(KEY)==='hi'?'hi':'en'}catch{return'en'}};
-export const setLang=l=>{try{localStorage.setItem(KEY,l==='hi'?'hi':'en')}catch{}};
+PAT.push(...PAT3);
+for(const k in HI3)if(!Object.hasOwn(HI,k))HI[k]=HI3[k];
 /* Translate one string (keeps leading/trailing whitespace). Returns the input unchanged when there is no entry. */
 export function tr(text,lang=getLang()){
  if(lang!=='hi'||!text)return text;

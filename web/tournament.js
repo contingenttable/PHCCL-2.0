@@ -158,13 +158,7 @@ export function resolveBracket(db,t){
  return changes;
 }
 export function champion(db,t){const f=db.fixtures.find(x=>x.tournamentId===t.id&&x.stage==='final');const r=f&&fixtureResult(db,f);return r?r.winner:null}
-/* "Winner of Semi-final 1", "Seed 2" ... for a side that is not known yet */
-export function sideLabel(f,side,all){
- const from=f[side+'From'];if(!from)return 'TBD';
- if(from.type==='rank')return from.label||'TBD';
- if(from.type==='seed')return `Qualifier ${from.seed}`;
- const src=all.find(x=>x.id===from.fixtureId);return `${from.type==='winner'?'Winner':'Loser'} of ${src?.label||'earlier match'}`;
-}
+export {sideLabel} from './side-label.js';
 
 /* ───────────── date / time helpers ───────────── */
 const pad=n=>String(n).padStart(2,'0');

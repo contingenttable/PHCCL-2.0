@@ -1,3 +1,4 @@
-PHCCL-2.0 FULL (v24) - poora project, merge nahi karna. Naye folder mein extract karo.
+PHCCL-2.0 - poora project, merge nahi karna. Naye folder mein extract karo.
 Vercel: Root Directory=web, Build: npm run build, Output: dist
-Supabase: migrations 001 se 017 tak order mein (017 = Fan zone reset, optional).
+Supabase: migrations 001 se 017 tak order mein (016 Fan zone aur 017 Fan zone reset optional hain). Table: supabase/migrations/README.md
+README.md padho: do bundle (viewer lite / full app), reminders, aur kya abhi nahi bana.

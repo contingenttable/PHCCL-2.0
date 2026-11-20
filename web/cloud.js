@@ -1,5 +1,5 @@
 // local public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
-import {sideLabel} from './tournament.js';
+import {sideLabel} from './side-label.js';
 import {buildSnapshot} from './snapshot.js';
 import {passwordIssue,canEmailReset,NO_MAILBOX_MSG} from './account.js';
 

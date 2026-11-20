@@ -3,11 +3,10 @@
 import {get as fanGet,enabled as fanOn,record as fanRecord,KINDS} from './fan.js';
 import {whenLabel} from './fixture-card.js';
 import {careerOf} from './career.js';
-import {getLang} from './i18n.js';
+import {getLang,HOOKS} from './lang.js';
 import {topPerformer,dayHighlights} from './highlights.js';
 import {awardsOf} from './awards.js';
 import {storyOf} from './story.js';
-import {qrSvg} from './qm-ui.js';
 import {shareCard,cardArgs,captionOf} from './sharecard.js';
 import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
@@ -19,7 +18,6 @@ import {cloudReady,fetchPublicOne} from './cloud.js';
 import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
 import {tabs,tile,tbl} from './ui.js';
 import {openSheet} from './sheets.js';
-import {toCsv,downloadText,openPrint} from './exporter.js';
 import {worm,manhattan,donut} from './charts.js';
 const notice=(m,k='')=>{const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.className='toast show '+k;setTimeout(()=>t.classList.remove('show'),3600)};
 
@@ -34,6 +32,7 @@ export const liveCount=()=>snaps().filter(x=>isLive(x.snap)).length;
 import {chaseMeter} from './lux-math.js';
 import {winProbability} from './winprob.js';
 import {fixtureIcs} from './ics.js';
+import * as RM from './reminder.js';
 import {headToHead,partnershipRuns,rivalryOf} from './viewstats.js';
 export const sigOf=()=>snaps().map(x=>x.id+x.updatedAt).join('|');
 
@@ -291,11 +290,15 @@ function upcomingCardSimple(item){
  const when=!item.postponed&&item.startsAt?whenLabel(item.startsAt):null;
  const okDate=!item.postponed&&item.startsAt&&!isNaN(new Date(item.startsAt));
  const cal=okDate?`<button type="button" class="btn sm mc-cal" data-act="vcal" data-id="${esc(item.id||item.matchId||'')}" data-h="${esc(item.home)}" data-a="${esc(item.away)}" data-s="${esc(item.startsAt)}" data-v="${esc(item.venue||'')}" data-t="${esc(item.tournament||'')}" data-o="${+item.overs||0}" aria-label="Add to calendar">${icon('clock')}Add to calendar</button>`:'';
+ const fxAttr=`data-id="${esc(item.id||item.matchId||'')}" data-h="${esc(item.home)}" data-a="${esc(item.away)}" data-s="${esc(item.startsAt)}" data-v="${esc(item.venue||'')}" data-t="${esc(item.tournament||'')}"`;
+ const future=okDate&&new Date(item.startsAt).getTime()>Date.now();
+ const remOn=future&&RM.has(RM.idOf({id:item.id||item.matchId,home:item.home,away:item.away,startsAt:item.startsAt}));
+ const rem=future?`<button type="button" class="btn sm mc-rem" data-act="vremind" ${fxAttr} aria-pressed="${remOn}" aria-label="${remOn?'Remove reminder':'Remind me before the match'}">${icon('bell')}${remOn?'Reminder on':'Remind me'}</button><button type="button" class="btn sm mc-wa" data-act="vwa" ${fxAttr} aria-label="Share a reminder on WhatsApp">${icon('share')}WhatsApp</button>`:'';
  const href=item.matchId?`#/v/match/${esc(item.matchId)}`:'';
  const foot=`<div class="mc-foot"><span class="res">${esc(item.postponed?(item.postponedReason||'Match postponed'):'Match not started')}</span>${href?`<span class="btn sm" aria-hidden="true">${icon('next','chev')}</span>`:''}</div>`;
  const inner=`<div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span>${when?`<em class="fx-when" data-tone="${when.tone}">${esc(when.text)}</em>`:''}<small>${esc(meta)}</small></div>
   ${teamRows}
-  <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(dateStr)}</span>${cal}</div>
+  <div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(dateStr)}</span><span class="mc-acts">${cal}${rem}</span></div>
   ${foot}`;
  const st=item.postponed?'postponed':'upcoming';
  // a calendar <button> must not sit inside an <a>, so linked cards use a div + stretched link overlay
@@ -449,12 +452,13 @@ function tabScorecard(id,s){
 function tabCommentary(id,s){
  const ix=Math.min(S.pub.cInn??s.innings.length-1,s.innings.length-1),inn=s.innings[ix],f=S.pub.cFilter||'all';
  if(!inn)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>No commentary yet</h3></div>`;
+ const hiLine=getLang()==='hi'?(c=>HOOKS.commentary?.(c)||''):(()=>''); /* Hindi line for auto-generated balls; scorer-typed comments stay as typed */
  const faceOf=t=>t.includes('WICKET')?{wicket:'x'}:/\bwide\b/i.test(t)?{wide:1}:/no ball/i.test(t)?{noBall:1}:{bat:+(/(\d+) runs?$/.exec(t)?.[1]||0)};
  let list=inn.commentary.map(c=>({...c,over:(parseInt(c.ball,10)||0)+1,wk:c.text.includes('WICKET'),bd:/(^|· )(4|6) runs?$/.test(c.text)}));
  if(f==='wk')list=list.filter(x=>x.wk);if(f==='b')list=list.filter(x=>x.bd);
  const groups=[];for(const x of list.slice().reverse()){let g=groups.at(-1);if(!g||g.over!==x.over){g={over:x.over,items:[]};groups.push(g)}g.items.push(x)}
  const bar=`<div class="row between wrap">${s.innings.length>1?tabs(s.innings.map((i,k)=>[String(k),i.batting]),String(ix),'vcinn'):'<span></span>'}${tabs([['all','All'],['wk','Wickets'],['b','Boundaries']],f,'vcfilter')}</div>`;
- return `${bar}<div class="card comm full" data-k="${esc(id)}:comm" data-sig="${esc(inn.commentary.length+(inn.commentary.at(-1)?.text||'')+ix+f)}">${groups.map(g=>`<div class="ovh"><b>Over ${g.over}</b><span>${g.items.length} ball${g.items.length>1?'s':''}</span></div>${g.items.map(x=>`<div class="cm"><span class="cl">${esc(x.ball)}</span>${ballHtml(faceOf(x.text))}<p>${esc(x.text)}</p></div>`).join('')}`).join('')||'<p class="muted pad">No deliveries to show.</p>'}</div>`;
+ return `${bar}<div class="card comm full" data-k="${esc(id)}:comm" data-sig="${esc(inn.commentary.length+(inn.commentary.at(-1)?.text||'')+ix+f)}">${groups.map(g=>`<div class="ovh"><b>Over ${g.over}</b><span>${g.items.length} ball${g.items.length>1?'s':''}</span></div>${g.items.map(x=>`<div class="cm"><span class="cl">${esc(x.ball)}</span>${ballHtml(faceOf(x.text))}<p>${esc(hiLine(x)||x.text)}</p></div>`).join('')}`).join('')||'<p class="muted pad">No deliveries to show.</p>'}</div>`;
 }
 function tabAnalysis(id,s){
  const list=s.innings.filter(i=>i.balls>0);
@@ -505,7 +509,8 @@ async function freshRow(id){
 export function shareMatch(id){
  let row=snaps().find(x=>x.id===id);if(!row)return;
  let text=shareTextOf(row.snap,id);
- const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button><button class="btn" data-link>Copy link</button><button class="btn" data-vs>Rivalry VS card</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(shareUrl(id))}</div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
+ const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button><button class="btn" data-link>Copy link</button><button class="btn" data-vs>Rivalry VS card</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d"><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match"></div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
+ import('./qm-ui.js').then(m=>{const b=s.body.querySelector('.qr-box');if(b)b.innerHTML=m.qrSvg(shareUrl(id))}).catch(()=>{});   /* QR library (~8 KB) only downloads when a share sheet opens */
  const pre=s.body.querySelector('.sharebox');
  const adopt=r=>{if(!r||r.id!==id)return row;row=r;text=shareTextOf(r.snap,id);if(pre)pre.textContent=text;return row};
  freshRow(id).then(adopt);   // the sheet text catches up to the live score within a moment
@@ -527,9 +532,10 @@ export function exportMatch(id){
   bat.push([k+1,i.batting,'TOTAL',i.runs,i.balls,'','','',`${i.wickets} wkts · ${i.overs} ov`]);
   i.bowlers.forEach(x=>bowl.push([k+1,i.bowling,x.name,oversOf(x.balls,bp),x.runs,x.wickets,x.balls?+(x.runs*bp/x.balls).toFixed(2):'']))});
  const info=[['Tournament',s.tournament||'Friendly'],['Overs',s.overs],...(s.venue?[['Venue',s.venue]]:[]),...(matchAt(s)?[['Date',absStr(matchAt(s))]]:[])];
- const csv=()=>downloadText(`${slugOf(s)}-scorecard.csv`,toCsv([[`${s.teamA} vs ${s.teamB}`],...info,['Result',statusLine(s,isLive(s))],[],['BATTING'],...bat,[],['BOWLING'],...bowl]));
+ const EXP=import('./exporter.js');   /* CSV / print helpers (~3 KB) are fetched when the export sheet opens, not with the page */
+ const csv=()=>EXP.then(({toCsv,downloadText})=>downloadText(`${slugOf(s)}-scorecard.csv`,toCsv([[`${s.teamA} vs ${s.teamB}`],...info,['Result',statusLine(s,isLive(s))],[],['BATTING'],...bat,[],['BOWLING'],...bowl])));
  const tb=r=>`<table>${r.map((x,k)=>`<tr>${x.map(c=>k?`<td>${esc(c)}</td>`:`<th>${esc(c)}</th>`).join('')}</tr>`).join('')}</table>`;
- const print=()=>{if(!openPrint(`${s.teamA} vs ${s.teamB}`,`<h1>${esc(s.teamA)} vs ${esc(s.teamB)}</h1><p class="res">${esc(statusLine(s,isLive(s)))}</p><p class="mi">${info.map(r=>esc(r.join(': '))).join(' · ')}</p><h2>Batting</h2>${tb(bat)}<h2>Bowling</h2>${tb(bowl)}<p class="ft">PHCCL · Live scores</p>`))notice('Allow pop-ups to print or save as PDF','bad')};
+ const print=()=>EXP.then(({openPrint})=>{if(!openPrint(`${s.teamA} vs ${s.teamB}`,`<h1>${esc(s.teamA)} vs ${esc(s.teamB)}</h1><p class="res">${esc(statusLine(s,isLive(s)))}</p><p class="mi">${info.map(r=>esc(r.join(': '))).join(' · ')}</p><h2>Batting</h2>${tb(bat)}<h2>Bowling</h2>${tb(bowl)}<p class="ft">PHCCL · Live scores</p>`))notice('Allow pop-ups to print or save as PDF','bad')});
  const sh=openSheet('Export match',`<div class="sheet-actions"><button class="btn primary" data-csv>Scorecard (CSV)</button><button class="btn" data-pdf>Print / save as PDF</button></div>`,{cls:'sm'});
  sh.body.querySelector('[data-csv]').onclick=()=>{csv();sh.close?.()};
  sh.body.querySelector('[data-pdf]').onclick=()=>{print();sh.close?.()};

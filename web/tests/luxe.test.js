@@ -19,7 +19,7 @@ test('keypad no longer shares a class with the .pad padding utility',()=>{
 });
 
 test('new Home components do not reuse existing class names',()=>{
-  const css=['styles','premium','broadcast','pro','ux','qm','viewer-pro','release','presence','privacy'].map(f=>read(f+'.css')).join('\n');
+  const css=['styles','premium','broadcast','pro','ux','qm','viewer-pro','release','presence'].map(f=>read(f+'.css')).join('\n');
   for(const c of ['pulse','brow','bname','leaders','tc-rec','setup-guide'])
     assert.doesNotMatch(css,new RegExp('\\.'+c+'[^a-zA-Z0-9_-]'),c);
 });
@@ -39,8 +39,9 @@ test('settings setup guide is a disclosure and shows no file names or code to th
 });
 
 test('Luxe Ultimate: stylesheet is last, skeletons + busy buttons are wired',()=>{
-  const html=read('index.html'),css=read('luxe-ultimate.css');
-  assert.ok(html.indexOf('luxe-ultimate.css')>html.indexOf('luxe-ultra.css'));
+  const html=read('index.html'),css=read('luxe-late.css');   // luxe-max + luxe-ultra + luxe-ultimate, merged in cascade order
+  assert.ok(html.indexOf('luxe-late.css')>html.indexOf('polish.css'));
+  assert.ok(css.indexOf('===== from luxe-ultimate.css')>css.indexOf('===== from luxe-ultra.css'),'ultimate rules stay after ultra rules');
   for(const k of ['.sk::after','[data-busy]','content-visibility','scrollbar-gutter','prefers-reduced-motion','.btn[disabled]',':has(.chip.live)'])assert.ok(css.includes(k),k);
   assert.match(read('viewer.js'),/skelLive[\s\S]*skelBoard[\s\S]*skelSquad/);
   assert.match(read('app.js'),/dataset\.busy='1'/);

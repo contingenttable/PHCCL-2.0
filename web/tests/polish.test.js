@@ -33,9 +33,9 @@ test('scoring strip sizes columns to labels and wraps venue/team text',()=>{
  assert.match(c,/\.board \.bd-team b\{[^}]*white-space:normal/);
 });
 test('luxe-max: linked last, imported, gated for lite/reduced-motion, CSP-safe',()=>{
- const h=read('index.html');assert.ok(h.indexOf('href="luxe-max.css"')>h.indexOf('href="polish.css"'));
+ const h=read('index.html');assert.ok(h.indexOf('href="luxe-late.css"')>h.indexOf('href="polish.css"'));
  assert.match(read('app.js'),/import '\.\/luxe-max\.js'/);
- const c=read('luxe-max.css');
+ const c=read('luxe-late.css');
  assert.match(c,/data-fx=lite/);assert.match(c,/prefers-reduced-motion:no-preference/);
  assert.match(c,/@supports \(animation-timeline:view\(\)\)/);
  const j=read('luxe-max.js');

@@ -17,7 +17,7 @@ test('Hindi: exact phrases, whitespace kept, unknown text untouched',()=>{
 test('Hindi: result sentences',()=>{
  assert.equal(I.tr('Red Bulls won by 5 runs'),'Red Bulls 5 रन से जीता');
  assert.equal(I.tr('Blue Kings won by 1 wicket'),'Blue Kings 1 विकेट से जीता');
- assert.equal(I.tr('Starts in 2h 10m'),'शुरू होने में 2h 10m');
+ assert.equal(I.tr('Starts in 2h 10m'),'शुरू होने में 2 घंटे 10 मिनट');   // the duration is translated too (was left as "2h 10m")
 });
 test('applyHindi translates text nodes + aria-label/placeholder but never form values or scripts',()=>{
  const d=new JSDOM('<body><nav aria-label="Stats"><a>Home</a><a>Teams</a></nav><input placeholder="Register" value="Live"><textarea>Live</textarea><script>var x="Live"</script><b>Team Live Wire</b></body>').window.document;

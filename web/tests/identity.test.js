@@ -42,5 +42,5 @@ test('player accounts read teams through the league directory (migration 015) an
   assert.match(rd('app.js'),/leagueDirectory\(\)/);
   assert.match(rd('views2.js'),/myteam-hero/);
   assert.match(rd('playercard.js'),/you-chip/);
-  assert.ok(rd('index.html').indexOf('luxe-ultra.css')>rd('index.html').indexOf('luxe-max.css'));
+  assert.ok(rd('index.html').indexOf('luxe-late.css')>rd('index.html').indexOf('luxe.css'));
 });

@@ -6,6 +6,10 @@ import {autoSnapshot,listSnaps,getSnap,needsDownloadReminder,lastExport,markExpo
 import {preflightChecks,summary as pfSummary} from './preflight.js';
 import {uid,blank,teamsOf,splitPlayer,player,team,match,project,record,correct,setPosition,emptyInnings,updatePlayer,updateTeam,deletePlayer,isFinal,isNR,carryPenalties,retire,timedOut,awardPenalty,substitute,cantPlay,reviseTarget,clearRevisedTarget,inningsState,oversFor,ballsFor,undoBall,redoBall,canRedo} from './engine.js';
 import {initI18n,getLang,setLang} from './i18n.js';
+import {HOOKS} from './lang.js';
+import {makeViewerActions,startReminders} from './viewer-actions.js';
+import {snapLineHi} from './hindi-commentary.js';
+HOOKS.commentary=snapLineHi;   /* Hindi ball-by-ball lines in the viewer's Commentary tab */
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
 import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {fixHeadings} from './a11y.js';
@@ -598,6 +602,7 @@ const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id=
 /* one report layout for BOTH the database Health check and the Match-day checklist */
 const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
 const checkRowsHtml=rows=>(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('');
+const VA=makeViewerActions({notice,swapTab});   /* every spectator tap (tabs, share, follow, calendar, reminder...) lives in viewer-actions.js, shared with the lite viewer */
 const A={
  async releaseplayer(el){const t=teamById(el.dataset.t||el.dataset.id);if(!t)return;if(!canReleasePlayer(t))return deny('release players from this team');
   S.ui.teamTab='squad';await releaseDesk(t,el.dataset.p||'',{save,sync:syncTeamRecord,notice,by:(typeof myEmail==='function'?myEmail():'')})},
@@ -1281,24 +1286,7 @@ const A={
  /* viewer / gate / broadcast */
  gatetab(el){const v=el.dataset.v;if(v==='code-reset'){G.sentTo='';G.tab='code'}else{G.tab=v;if(v==='forgot'){G.resetTo='';G.noMail=''}}render()},
  acctmenu(){openSheet('Account',accountMenuHtml({canSettings:canAccessPage('settings')}),{cls:'sm acct'})},
- vinn(el){S.pub.inn=+el.dataset.v;swapTab(el)},
- vmtab(el){S.pub.mtab=el.dataset.v;swapTab(el)},
- vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
- vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
- vshare(el){VW.shareMatch(el.dataset.id)},
- vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
- fanpick(el){const row=VW.snaps().find(x=>x.id===el.dataset.id);FAN.predict(el.dataset.id,el.dataset.pick,{a:row?.snap.teamA,b:row?.snap.teamB}).catch(err=>notice(friendlyErr(err.message),'bad'))},
- fanreact(el){FAN.react(el.dataset.id,el.dataset.kind)},
- vplayershare(el){VW.sharePlayer(el.dataset.name)},
- vfollow(el){const on=VW.toggleFollow(el.dataset.t);notice(on?`Following ${el.dataset.t}`:`Unfollowed ${el.dataset.t}`,'ok');swapTab(el)},
- vcal(el){const ok=VW.addToCalendar(el);notice(ok?'Calendar file downloaded':'No match time set yet',ok?'ok':'bad')},
- vexport(el){VW.exportMatch(el.dataset.id)},
- vtab(el){
-  const v=el.dataset.v;
-  if(['all','live','recent','upcoming'].includes(v))S.pub.viewerTab=v==='upcoming'?'live':v;
-  else S.pub.tab=v; // stats leaderboards: bat | bowl | six | team
-  swapTab(el);
- },
+ ...VA,
  toviewer(){location.hash='#/v/live'},
  signout(){lock();S.next='';notice('Signed out');location.hash='#/v/live'},
  /* ═══ one assigned scorer per match (migration 010) ═══ */
@@ -1471,6 +1459,6 @@ async function pinTry(){
 document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||!pinSet()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-initI18n();FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+initI18n();startReminders({notice});FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{})}

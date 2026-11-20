@@ -9,6 +9,18 @@ const str=(v,max=80)=>String(v??'').slice(0,max);
 const atOf=v=>v instanceof Date?(isNaN(v)?'':v.toISOString()):String(v??'').trim().slice(0,40);
 const logoData=v=>{const x=String(v??'');return x.length<=120000&&/^data:image\/(?:jpe?g|png|gif|webp|bmp|avif|heif|heic);base64,[a-z0-9+/]+=*$/i.test(x)?x:''};
 
+/* Compact structured form of one ball for the public viewer, so it can write the line in Hindi (hindi-commentary.js). Only non-zero parts are kept.
+   b/wd/nb/by/lb/ot = runs off the bat / wide / no-ball / bye / leg-bye / overthrow; k = wicket kind; p = batter out; f = fielder; s = striker (boundaries and
+   wickets only); bw = bowler (wickets only); cu = the scorer typed this comment by hand, so it is never auto-translated. */
+export function evOf(c,nm){
+ const e=c?.event;if(!e)return undefined;const o={};
+ for(const [k,f] of [['b','bat'],['wd','wide'],['nb','noBall'],['by','bye'],['lb','legBye'],['ot','overthrow']])if(+e[f]>0)o[k]=+e[f];
+ if(e.wicket){o.k=String(e.wicket.kind||'');if(e.wicket.playerId)o.p=nm(e.wicket.playerId);if(e.wicket.fielderId)o.f=nm(e.wicket.fielderId);if(c.bid)o.bw=nm(c.bid)}
+ if((e.wicket||+e.bat>=4)&&c.sid)o.s=nm(c.sid);
+ if(e.comment)o.cu=1;
+ return o;
+}
+
 /* Build the public snapshot of one match. Never includes ids, tokens or audit data. */
 export function buildSnapshot(m,db,project){
  const nm=id=>db.players.find(p=>p.id===id)?.name||db.teams.find(t=>t.id===id)?.name||'Unknown';
@@ -26,7 +38,7 @@ export function buildSnapshot(m,db,project){
    recent:p.recent.map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    fow:p.fow.slice(0,11).map(f=>({r:f.runs,w:f.wicket,n:f.playerId?nm(f.playerId):'',b:f.ball})),
-   commentary:p.commentary.slice(-40).map(x=>({ball:x.ball,text:x.text})),
+   commentary:p.commentary.slice(-40).map(x=>({ball:x.ball,text:x.text,ev:evOf(x,nm)})),
    ovr:overSeries(inn,m.rules).slice(0,40).map(o=>[o.runs,o.wickets])};
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',so:soBlock(db,m,project,nm),venue:m.venue||'',scheduledAt:atOf(m.scheduledAt),startedAt:atOf(m.createdAt),
@@ -53,8 +65,19 @@ export function normalizeRow(row){
    recent:ints(i?.recent,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    thisOver:ints(i?.thisOver,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    fow:ints(i?.fow,f=>({r:num(f?.r),w:num(f?.w),n:str(f?.n,60),b:num(f?.b)})),
-   commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200)})),
+   commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200),ev:cleanEv(c?.ev)})),
    ovr:(Array.isArray(i?.ovr)?i.ovr:[]).slice(0,40).map(o=>[num(o?.[0]),num(o?.[1])])}))}};
+}
+
+/* Rows come from an open database: rebuild `ev` field by field so nothing unexpected ever reaches the page. */
+const EVN=['b','wd','nb','by','lb','ot'],EVS=['p','f','s','bw'];
+export function cleanEv(v){
+ if(!v||typeof v!=='object')return undefined;const o={};
+ for(const k of EVN){const n=Math.floor(num(v[k]));if(n>0)o[k]=Math.min(n,99)}
+ if(v.k)o.k=str(v.k,20).replace(/[^a-z_]/g,'');
+ for(const k of EVS)if(v[k])o[k]=str(v[k],60);
+ if(v.cu)o.cu=1;
+ return o;
 }
 
 export const started=s=>s.innings.some(i=>i.balls>0);

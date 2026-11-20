@@ -19,3 +19,10 @@ test('a tied super over allows another one',()=>{const {m}=tied();startSO(m);for
  m.so.innings.push(emptyInnings('A','B'));for(const inn of m.so.innings){inn.events=[{id:inn.id,type:'ball',bat:4,wide:0,noBall:0,bye:0,legBye:0,striker:'s',bowler:'b',nonStriker:'n'}];inn.status='completed'}m.so.innings[1].target=5;m.so.status='completed';
  assert.equal(soWinner(m),null);assert.equal(needsSO(m),true);const n=startSO(m);assert.equal(m.soHistory.length,1);assert.equal(n.round,2)});
 test('not tied -> no super over',()=>{const {m}=tied();m.innings[1].events[0].bat=11;assert.equal(needsSO(m),false);assert.throws(()=>startSO(m),/only for a tied/)});
+test('super over settings are clamped to sane limits (1-5 overs, 1-10 wickets)',()=>{
+ const a=tied().m;const x=startSO(a,{overs:99,maxWickets:0});assert.equal(x.overs,5);assert.equal(x.rules.maxWickets,2,'0 / invalid wickets fall back to the default');assert.equal(x.rules.maxOversPerBowler,5);
+ const b=tied().m;const y=startSO(b,{overs:-3,maxWickets:50});assert.equal(y.overs,1);assert.equal(y.rules.maxWickets,10)});
+test('there is exactly one Super Over implementation (the engine one); the old duplicate module must not return',async()=>{
+ const {existsSync}=await import('node:fs');
+ assert.equal(existsSync(new URL('../super-over.js',import.meta.url)),false);
+ const eng=await import('../engine.js');for(const k of ['needsSO','startSO','soWinner','SO_DEFAULTS'])assert.ok(k in eng,k+' lives in engine.js')});

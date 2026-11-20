@@ -15,7 +15,7 @@ This repository is **source code** (Vite + vanilla JS + optional Supabase). It i
 ```bash
 cd web
 npm install        # required first: tests and the build need the dependencies
-npm test           # 298 tests (engine, laws, fixtures, awards, win-probability, overthrows, standings, PIN, storage, XSS, i18n, ...)
+npm test           # 509 tests (engine, laws, standings, win-probability, overthrows, PIN, storage, XSS, i18n, Hindi commentary, reminders, lite viewer, ...)
 npm run dev        # local
 npm run build      # -> web/dist  (deploy to Vercel / any static host)
 ```
@@ -36,27 +36,29 @@ wickets: bowled, caught, LBW, stumped, hit-wicket, run-out, retired-out, obstruc
 Law guards: no-ball allows only run-out/obstructing/handled/hit-twice/retired-out; wide also allows stumped and hit-wicket; wickets and overs caps are enforced by the engine.
 Points tables: configurable per tournament (win / tie / no-result), order = points, wins, net run rate, head-to-head.
 
-## Recently implemented (v2.0.18+)
-✅ **Win probability calculator** with live momentum tracking  
-✅ **Phase-wise statistics** (powerplay, middle, death overs)  
-✅ **Player comparison** (head-to-head stats with all metrics)  
-✅ **Auto fixture generation** with round-robin, knockout brackets, and clash detection  
-✅ **Enhanced CSV exports** (phase stats, match summary)  
-✅ **Awards & certificates** (9 templates: Orange Cap, Purple Cap, Player of Match, etc.)  
-✅ **QR code generation** (match, player, tournament links)  
-✅ **Sponsor management** (multi-tier with logos and links)  
-✅ **Social sharing** (WhatsApp/Twitter formatted text)  
-✅ **Undo/redo** with manual revised target  
-✅ **Retired hurt/out**, **timed out**, **penalty runs**, **substitutes** (engine support)  
-✅ **Configurable tie-breakers** for tournaments
+## Two bundles: spectators and scorers
+`index.html` loads `boot.js`, which looks at the URL **before** downloading any app code:
+* spectator links (`#/v/live`, `#/v/match/...`, `#/v/stats`, `#/live`, empty hash) load the small **lite viewer** (`viewer-app.js`, about half the JavaScript of the full app, Hindi tables and QR / export helpers only when used);
+* everything else (`#/login`, `#/home`, `#/v/toss/...`, `#/v/register`, `#/v/broadcast/...`) loads the full app (`app.js`). A spectator who taps *Sign in* is reloaded into the full app; if the lite bundle ever fails to load, the full app is the fallback.
+`viewer-actions.js` holds every spectator tap handler and is shared by both, `route-mode.js` decides which half a URL belongs to. `tests/lite-viewer.test.js` fails if the lite bundle starts pulling in scorer code or the two routers disagree.
 
-See `CATEGORY-A-FEATURES.md` for full documentation.
+## Viewer features
+Live scores, ball-by-ball commentary (English, or **Hindi** lines for auto-generated balls; comments the scorer typed stay as typed), match story, win probability, phase stats (in the CSV export), awards, rivalries, Fan Zone predictions,
+share cards, calendar download, **"match starting soon" reminders** (bell button: in-app alert 15 minutes before while the page is open, plus a ready WhatsApp message in English or Hindi).
+Reminders are **not** background push: waking a closed page needs a push server (VAPID keys), which this project does not have. *Add to calendar* is the way to be reminded with the app closed.
+
+## Scorer / admin features
+Tournament planner (round robin, groups, knockouts, clash detection), Super Over (single implementation in `engine.js`), no-result / abandoned, retired / timed out / penalty runs / substitutes, undo, manual revised target,
+Playing XI, Quick Match with toss + scorer invite links, OBS overlay (`overlay.html`), exports (CSV / print), configurable tie-breakers.
 
 ## Not implemented yet
-DLS auto-calculation, wagon wheel, auction/draft UI, knockout brackets UI, push notifications, a UI action to mark a match
-"no result" (the table already supports `status:'no_result'`), full Hindi translation (viewer labels are translated), OBS overlay, WhatsApp scorecard image.
+DLS auto-calculation (a manual revised target exists), wagon wheel, auction / draft UI, background push notifications, sponsor banners, a screen for player-vs-player comparison (`comparePlayer` in `winprob-calc.js` is logic only), full Hindi translation (viewer labels, dates in reminders and auto commentary are Hindi; scorer screens are English).
+
+## Housekeeping notes
+* CSS is loaded as ordered layers (`index.html` link order = cascade order). See `docs/CSS-LAYERS.md` before adding another file.
+* Older feature write-ups are in `docs/archive/`.
 
 ## Android
 Wrap `web/` with Capacitor (`npx cap add android` inside `web/`). The old native Kotlin starter is in `legacy/` and is not supported.
 
-More: `docs/` (rev 9-17 history, deployment checklist, privacy notes, audits).
+More: `docs/` (rev 9-17 history, deployment checklist, privacy notes, audits, archive).
