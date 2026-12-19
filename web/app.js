@@ -255,9 +255,6 @@ function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.on
  if(c.textContent!==txt)c.textContent=txt;c.classList.toggle('off',cls==='off');c.classList.toggle('sync',cls==='sync');c.setAttribute('role','status')}
 setInterval(paintConn,1500);
 initInstall(()=>route().mode==='viewer');
-FAN.F.onChange=(id,kind)=>{const el=document.querySelector(`[data-fan="${CSS.escape(id)}"]`);if(!el)return;const html=VW.fanCard(id);if(!html){el.remove();return}
- const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;const fb=document.activeElement?.dataset?.kind;el.replaceWith(n);if(fb||kind)n.querySelector(`[data-kind="${fb||kind}"]`)?.focus({preventScroll:true})};
-addEventListener('hashchange',()=>FAN.focusFromHash());setTimeout(()=>FAN.focusFromHash(),800);
 let nudged=false;
 /* Account button initials, the viewer's Sign-in/Studio link, and a one-time nudge when an admin gave this account a temporary password. */
 function paintAccount(r){

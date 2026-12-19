@@ -3,7 +3,7 @@ import {describe, it, mock} from 'node:test';
 import assert from 'node:assert/strict';
 
 // Mock environment
-globalThis.crypto = {randomUUID: () => 'test-uuid-' + Math.random().toString(36).slice(2)};
+Object.defineProperty(globalThis, 'crypto', {value: {randomUUID: () => 'test-uuid-' + Math.random().toString(36).slice(2)}, configurable: true, writable: true});
 globalThis.localStorage = {
   store: {},
   getItem(k) { return this.store[k] || null; },

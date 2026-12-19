@@ -95,7 +95,6 @@ html[lang=hi] :is(.chip,.pm-tag,.chip-xs){padding-block:.18em}
 html[lang=hi] .seg.fit button{font-size:clamp(10px,min(3.1vw,calc((100vw - 56px)/var(--n,5)/5.6)),13.5px);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.25;padding:6px 2px;min-height:44px;display:flex;align-items:center;justify-content:center;overflow-wrap:normal;word-break:normal}
 html[lang=hi] div.seg:not(.fit) button{font-size:13.5px}
 
-
 /* Squad grid: every card in a row is the same height and its stats line up, whatever the name length */
 .sq-grid{align-items:stretch}
 .sq-grid .sq-item{display:flex}
@@ -163,20 +162,6 @@ a.plink{color:inherit;text-decoration:none}a.plink:hover b,a.plink:focus-visible
 .plog:hover,.plog:focus-visible{background:var(--surface-3)}.plog>span{width:20px;height:20px;display:inline-grid;color:var(--acc-text,var(--acc))}.plog>span svg{width:100%;height:100%}.plog small{color:var(--muted);margin-left:auto}
 
 /* fan zone */
-.fanzone{display:grid;gap:10px}.fanzone h3{margin:0}
-.fz-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.fz-btn{display:grid;gap:2px;justify-items:center;padding:12px 10px;min-height:56px;border-radius:14px;border:1.5px solid var(--line);background:var(--surface-3);color:inherit;font:inherit;cursor:pointer;text-align:center}
-.fz-btn b{overflow-wrap:anywhere}.fz-btn em{font-style:normal;color:var(--muted);font-weight:700}
-.fz-btn.on{border-color:var(--acc);box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 30%,transparent)}
-.fz-split{display:grid;gap:8px}.fz-split>div{display:grid;grid-template-columns:minmax(0,1fr) 2fr 44px;gap:8px;align-items:center}
-.fz-bar{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}.fz-bar i{display:block;height:100%;background:var(--acc);border-radius:99px}
-.fz-split em{font-style:normal;font-weight:700;text-align:right}
-.fz-v{margin:0;font-weight:700}.fz-v.ok{color:var(--good,#1fa85a)}.fz-v.no{color:var(--muted)}
-.fz-react{display:flex;gap:8px;flex-wrap:wrap}
-.fz-r{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;min-height:44px;border-radius:99px;border:1px solid var(--line);background:var(--surface-3);color:inherit;font:inherit;font-weight:800;cursor:pointer}
-button.fz-r:active{transform:scale(.94)}.fz-r b{color:var(--muted);font-variant-numeric:tabular-nums}
-.fz-react.ro .fz-r{cursor:default;min-height:36px}
-@media (prefers-reduced-motion:reduce){button.fz-r:active{transform:none}}
 
 /* Playing XI */
 .fx-xi{display:flex;flex-wrap:wrap;gap:6px;width:100%}
@@ -261,5 +246,5 @@ button.fz-r:active{transform:scale(.94)}.fz-r b{color:var(--muted);font-variant-
 .rv-f.W{background:#22a55b}.rv-f.L{background:#e5484d}.rv-f.T{background:#d99a1f}
 .rv-list{display:grid;gap:6px}.rv-m{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--surface-2,rgba(128,128,128,.12));text-decoration:none;color:inherit}.rv-m small{opacity:.7}
 .rv-star{display:flex;gap:12px;align-items:center}.rv-star div{display:grid}.rv-star small,.rv-star em{opacity:.7;font-style:normal}
-.fan-adm{display:flex;align-items:center;justify-content:space-between;gap:12px}.fan-adm p{margin:2px 0 0}
+
 .rchip{min-height:36px}
