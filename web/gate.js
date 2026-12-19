@@ -85,7 +85,7 @@ export async function submit(kind,d){
 export function roleBadge(role){
   const map={
     super_admin:{label:'Super Admin',color:'#ff9f43'},
-    admin:      {label:'Admin',      color:'#c8f169'},
+    admin:      {label:'Admin',      color:'#d9b76a'},
     scorer:     {label:'Scorer',     color:'#34e5a0'},
     team_admin: {label:'Team Admin', color:'#4d7cff'},
     player:     {label:'Player',     color:'#a77bff'},
@@ -189,7 +189,7 @@ function _gateShell({title,sub,body,note='',tag='',tagColor='var(--acc)'}){
   return `<section class="gate gate-v2">
   <div class="gate-card gate-card-v2 vcard" data-enter>
     <div class="gate-ball-icon" aria-hidden="true">
-      <svg viewBox="0 0 64 64"><use href="#tball"/></svg>
+      <img src="logo.png" alt="" width="96" height="96" decoding="async">
     </div>
     ${tag?`<span class="gate-tag" style="--tc:${tag==='PIN'?'var(--warn)':'var(--acc)'}">${esc(tag)}</span>`:''}
     <h1 class="gate-title">${esc(title)}</h1>

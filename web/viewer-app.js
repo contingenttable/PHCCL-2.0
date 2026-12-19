@@ -25,7 +25,7 @@ import './luxe-max.js';
 /* ---------- theme / toast ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
 function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'auto',t=pref==='auto'?(mq.matches?'dark':'light'):pref;document.documentElement.dataset.theme=t;
- document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='dark'?'#070d18':'#eef2f8');document.querySelectorAll('[data-act=themetoggle]').forEach(b=>{b.innerHTML=icon(t==='dark'?'sun':'moon');b.setAttribute('aria-label',t==='dark'?'Switch to light theme':'Switch to dark theme')})}
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='dark'?'#060b16':'#f4f0e6');document.querySelectorAll('[data-act=themetoggle]').forEach(b=>{b.innerHTML=icon(t==='dark'?'sun':'moon');b.setAttribute('aria-label',t==='dark'?'Switch to light theme':'Switch to dark theme')})}
 mq.addEventListener?.('change',applyTheme);
 let toastT;const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');if(!t)return;t.textContent=friendlyErr(msg);t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
 
@@ -96,7 +96,7 @@ function paint(r){
  presenceRoute('viewer');paintAccount();
 }
 function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;
- const txt=on?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';
+ const txt=on?(isSignedIn()?(cloudReady()?'Online':`Scorer · ${who()||'online'}`):'Online'):'Offline';
  if(c.textContent!==txt)c.textContent=txt;c.classList.toggle('off',!on);c.classList.remove('sync');c.setAttribute('role','status')}
 setInterval(paintConn,1500);
 function paintAccount(){

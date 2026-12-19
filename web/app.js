@@ -69,7 +69,7 @@ import {gateView,submit as gateSubmit,isScorer,isSignedIn,who,lock,G,pinLen,pinS
 /* ---------- theme ---------- */
 const mq=matchMedia('(prefers-color-scheme: dark)');
 export function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'auto',t=pref==='auto'?(mq.matches?'dark':'light'):pref;document.documentElement.dataset.theme=t;
- document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='dark'?'#070d18':'#eef2f8');document.querySelectorAll('[data-act=themetoggle]').forEach(b=>{b.innerHTML=icon(t==='dark'?'sun':'moon');b.setAttribute('aria-label',t==='dark'?'Switch to light theme':'Switch to dark theme')})}
+ document.querySelector('meta[name=theme-color]')?.setAttribute('content',t==='dark'?'#060b16':'#f4f0e6');document.querySelectorAll('[data-act=themetoggle]').forEach(b=>{b.innerHTML=icon(t==='dark'?'sun':'moon');b.setAttribute('aria-label',t==='dark'?'Switch to light theme':'Switch to dark theme')})}
 mq.addEventListener?.('change',applyTheme);
 
 /* ---------- notices ---------- */
@@ -249,7 +249,7 @@ export function render(){
  updateGoLive();presenceRoute(r.mode);paintAccount(r);
 }
 function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;const st=S.league?.state;
- let txt=on?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';
+ let txt=on?(isSignedIn()?(cloudReady()?'Online':`Scorer · ${who()||'online'}`):'Online'):'Offline';
  let cls='';
  if(!on){cls='off';if(isSignedIn()&&cloudReady())txt='Offline · saved on device'}
  else if(isSignedIn()&&cloudReady()){if(st==='syncing'){txt='Syncing…';cls='sync'}else if(st==='error'){txt='Not synced';cls='off'}}
@@ -311,7 +311,7 @@ function setSync(state,err=''){S.sync={state,at:Date.now(),err};const b=$('#sync
 function updateGoLive(){
  const el=$('#golive');if(!el)return;const on=!!bcId&&bcId===S.selected,any=!!bcId;
  el.classList.toggle('on',any);el.setAttribute('aria-pressed',String(on));el.dataset.state=S.sync.state;
- el.querySelector('span').textContent=any?(S.sync.state==='syncing'?'Syncing…':S.sync.state==='error'?'Retry live':on?'LIVE':'Live (other)'):'Go live';
+ el.querySelector('span').textContent=any?(S.sync.state==='syncing'?'Syncing…':S.sync.state==='error'?'Retry live':on?'LIVE':'Live (other)'):(autoLiveOn()?'Auto-live':'Go live');
  const b=$('#syncbar');if(b)b.dataset.state=any?S.sync.state:'off';
 }
 async function pushNow(){
@@ -328,6 +328,17 @@ async function pushNow(){
 }
 function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
 hooks.persist.push(scheduleBroadcast);
+/* ---- Auto-live (opt-in, per device, OFF by default): goes live on the first ball of a match ---- */
+const ALKEY='phccl-autolive';
+const autoLiveOn=()=>{try{return localStorage.getItem(ALKEY)==='1'}catch{return false}};
+const alTried=new Set();
+function maybeAutoLive(){
+ if(!autoLiveOn()||bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;
+ const c=current();if(!c||c.m.parentId||isFinal(c.m)||alTried.has(c.m.id))return;
+ if(!c.inn||!c.inn.events.length)return;                      // wait for the first ball
+ alTried.add(c.m.id);A.golive(null,true).catch(()=>{});
+}
+hooks.persist.push(()=>setTimeout(maybeAutoLive,0));
 // Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
@@ -1246,7 +1257,7 @@ const A={
   if(!isSuperAdmin())return deny('manage users');
   let rows;try{rows=await listAllUsers()}catch(err){return notice(err.message,'bad')}
   UM.sheet?.close();
-  const COL={super_admin:'#ff9f43',admin:'#c8f169',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
+  const COL={super_admin:'#ff9f43',admin:'#d9b76a',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
   const chip=(ro,em)=>`<span class="reg-status-badge" style="background:color-mix(in srgb,${COL[ro]||'#666'} 18%,transparent);color:${COL[ro]||'var(--dim)'};border-color:color-mix(in srgb,${COL[ro]||'#666'} 38%,transparent)">${esc(ro)}${ro==='none'?'':`<button type="button" data-act="rmrole" data-e="${esc(em)}" data-r="${esc(ro)}" aria-label="Remove role ${esc(ro)}" title="Remove ${esc(ro)}" style="all:unset;cursor:pointer;margin-left:7px;opacity:.85">×</button>`}</span>`;
   const me=myEmail();
   const row=r=>{const roles=(r.roles&&r.roles.length)?r.roles:[],self=r.email===me;
@@ -1377,7 +1388,8 @@ const A={
    return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(fullStr(r.at))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
   s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
  },
- async golive(){
+ autolive(){const on=!autoLiveOn();try{localStorage.setItem(ALKEY,on?'1':'0')}catch{}alTried.clear();notice(on?'Auto-live ON — a match goes public automatically on its first ball':'Auto-live OFF — use Go live manually','ok');if(['settings','me'].includes(route().page))render()},
+ async golive(_el,auto){
   if(!cloudReady())return notice('Set up cloud sync in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
   if(!isScorerRole())return deny('go live');
@@ -1385,7 +1397,7 @@ const A={
   if(bcId===c.m.id){const pubId=c.m.parentId||c.m.id;if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
    clearTimeout(bcTimer);try{await unpublish(pubId)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(pubId).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
   const blk=scoringBlock(c.m,myEmail(),myRoles());if(blk)return notice(blk,'bad');
-  if(!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
+  if(auto!==true&&!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
   const reg=await registerForMatch(c.m);if(!reg)return;               // the match must have ONE assigned scorer
   if(reg!=='legacy'){
    try{await claimScoring(c.m.id,false)}

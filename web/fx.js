@@ -40,7 +40,7 @@ function progress(){
 
 /* 5 · Tennis-ball confetti (canvas, ~2 s). big=true for match results, small for a six. */
 let cv,ctx,parts=[],raf=0;
-const COLORS=['#d6f23c','#f9ffbd','#34e5a0','#4d7cff','#a77bff','#ffd166','#ff5d7a'];
+const COLORS=['#d9b76a','#f6e7bd','#34e5a0','#4d7cff','#a77bff','#ffd166','#ff5d7a'];
 function loop(){
  ctx.clearRect(0,0,innerWidth,innerHeight);
  parts=parts.filter(p=>p.life>0&&p.y<innerHeight+40);
@@ -69,7 +69,7 @@ export const burstAt=el=>{const r=el?.getBoundingClientRect?.();burst(r?{x:r.lef
 export function pulse(el){if(!el||reduced())return;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
 
 /* 7 · Floating score: "+4" rises from the tapped key and fades. */
-const FLOAT={'0':'#9aa7bd','4':'#52a9ff','6':'#d6f23c',W:'#ff5d7a'};
+const FLOAT={'0':'#9aa7bd','4':'#52a9ff','6':'#d9b76a',W:'#ff5d7a'};
 export function floatAt(el,text,color){
  if(reduced()||!el?.getBoundingClientRect)return;
  const r=el.getBoundingClientRect(),n=document.createElement('span');

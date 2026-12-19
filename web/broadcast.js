@@ -110,10 +110,10 @@ function _startLoop() {
   if (!_rafId) { ensureCanvas(); _rafId = requestAnimationFrame(_loop); }
 }
 
-const SPARK_C   = ['#34e5a0','#c8f169','#4d7cff','#a77bff','#fff'];
-const CONFETTI_C = ['#c8f169','#f9ffbd','#34e5a0','#4d7cff','#a77bff','#ffd166','#ff5d7a'];
+const SPARK_C   = ['#d9b76a','#d9b76a','#7db6ff','#a77bff','#fff'];
+const CONFETTI_C = ['#d9b76a','#f6e7bd','#d9b76a','#7db6ff','#a77bff','#e6c880','#ff5d7a'];
 
-function sparks(x, y, color = '#34e5a0', n = 30) {
+function sparks(x, y, color = '#d9b76a', n = 30) {
   if (reduced()) return;
   _startLoop();
   for (let i = 0; i < n; i++) {
@@ -158,7 +158,7 @@ function rings(x, y, color = '#ff4d6d') {
   }
 }
 
-function floatText(text, x, y, color = '#c8f169') {
+function floatText(text, x, y, color = '#d9b76a') {
   if (reduced()) return;
   _startLoop();
   _parts.push({kind:'text', text, x, y,
@@ -197,7 +197,7 @@ function overlay(html, ms = 2200) {
 }
 
 /* ═══════════════ CIRCUIT BORDER ═════════════════════════════════════════════ */
-function circuit(el, color = '#4d7cff') {
+function circuit(el, color = '#7db6ff') {
   if (!el || reduced()) return;
   el.style.setProperty('--circuit-color', color);
   el.classList.remove('bc-circuit');
@@ -223,8 +223,8 @@ export function reactToUpdate(id, snap) {
     if (lb.bat === 6 && !lb.ot && !lb.wide && !lb.noBall) {
       shake(12, 500);
       confetti(true);
-      floatText('MAXIMUM!', innerWidth/2, innerHeight*.26, '#c8f169');
-      sparks(innerWidth/2, innerHeight*.4, '#c8f169', 44);
+      floatText('MAXIMUM!', innerWidth/2, innerHeight*.26, '#d9b76a');
+      sparks(innerWidth/2, innerHeight*.4, '#d9b76a', 44);
       overlay(
         `<div class="bc-ov-six">
           <span class="bc-ov-num">6</span>
@@ -238,8 +238,8 @@ export function reactToUpdate(id, snap) {
       const bc = document.querySelector('.bc-batter-card');
       const x = el ? (() => { const r=el.getBoundingClientRect(); return r.left+r.width/2; })() : innerWidth/2;
       const y = el ? (() => { const r=el.getBoundingClientRect(); return r.top+r.height/2; })()  : innerHeight*.5;
-      sparks(x, y, '#4d7cff', 24);
-      circuit(bc, '#4d7cff');
+      sparks(x, y, '#7db6ff', 24);
+      circuit(bc, '#7db6ff');
       confetti(false);
     }
     /* ── Wicket ── */
@@ -284,8 +284,8 @@ function _spawnDuck(name) {
   duck.className = 'bc-duck-icon';
   duck.setAttribute('aria-hidden', 'true');
   duck.innerHTML = `<svg viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="20" cy="20" rx="12" ry="8" fill="#ffd166" opacity=".92"/>
-    <circle  cx="28" cy="14" r="5.5" fill="#ffd166"/>
+    <ellipse cx="20" cy="20" rx="12" ry="8" fill="#e6c880" opacity=".92"/>
+    <circle  cx="28" cy="14" r="5.5" fill="#e6c880"/>
     <circle  cx="30" cy="13" r="1.4" fill="#222"/>
     <path d="M33 12.5 Q37 11 36.5 14 Q35 15.5 33 14" fill="#ff9900"/>
     <path d="M10 24 L6 28 M12 24 L8 28" stroke="#ff9900" stroke-width="2" stroke-linecap="round"/>
@@ -308,9 +308,9 @@ function startMesh(canvas) {
     canvas.height = innerHeight;
     ctx.clearRect(0, 0, innerWidth, innerHeight);
     const blobs = [
-      {px:.20+.09*Math.sin(t*.38), py:.26+.07*Math.cos(t*.29), r:.4,  c:'rgba(77,124,255,.20)'},
-      {px:.78+.08*Math.cos(t*.32), py:.18+.09*Math.sin(t*.43), r:.36, c:'rgba(167,123,255,.18)'},
-      {px:.55+.07*Math.sin(t*.27), py:.86+.06*Math.cos(t*.5),  r:.42, c:'rgba(52,229,160,.14)'},
+      {px:.20+.09*Math.sin(t*.38), py:.26+.07*Math.cos(t*.29), r:.4,  c:'rgba(38,78,170,.20)'},
+      {px:.78+.08*Math.cos(t*.32), py:.18+.09*Math.sin(t*.43), r:.36, c:'rgba(38,78,170,.18)'},
+      {px:.55+.07*Math.sin(t*.27), py:.86+.06*Math.cos(t*.5),  r:.42, c:'rgba(217,183,106,.14)'},
     ];
     for (const b of blobs) {
       const grd = ctx.createRadialGradient(b.px*innerWidth, b.py*innerHeight, 0,
