@@ -150,13 +150,10 @@ document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if
  const t=setTimeout(()=>{el.dataset.busy='1';el.setAttribute('aria-busy','true')},140);
  p.catch(fail).finally(()=>{clearTimeout(t);if(el.isConnected){delete el.dataset.busy;el.removeAttribute('aria-busy')}})});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-FAN.F.onChange=(id,kind)=>{const el=document.querySelector(`[data-fan="${CSS.escape(id)}"]`);if(!el)return;const html=VW.fanCard(id);if(!html){el.remove();return}
- const t=document.createElement('div');t.innerHTML=html;const n=t.firstElementChild;const fb=document.activeElement?.dataset?.kind;el.replaceWith(n);if(fb||kind)n.querySelector(`[data-kind="${fb||kind}"]`)?.focus({preventScroll:true})};
-addEventListener('hashchange',()=>{FAN.focusFromHash();
+addEventListener('hashchange',()=>{
  if(!isViewerHash(location.hash)){location.reload();return}   // leaving the spectator pages: reload so boot.js loads the full app
  render()});
 addEventListener('online',render);addEventListener('offline',render);
-setTimeout(()=>FAN.focusFromHash(),800);
 initInstall(()=>true);
 
 /* ---------- start ---------- */
