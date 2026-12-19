@@ -1,5 +1,5 @@
 /* Page renderers, part 1: home, scorer, matches, match centre. */
-import {canWipeData,canResetFan} from './perms.js';
+import {canWipeData} from './perms.js';
 import {whenLabel} from './fixture-card.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {matchAt,matchWhenStr} from './dt.js';
@@ -60,8 +60,7 @@ export function score(){
   if(needsSO(pm)&&(pm.soPending||!pm.so))return `<div class="card so-card"><span class="eyebrow">Match tied</span><p class="mini">Scores are level. Decide it with a Super Over.</p><div class="row"><button class="btn primary" data-act="startso" data-id="${esc(pm.id)}">Start Super Over</button><button class="btn" data-act="keeptie" data-id="${esc(pm.id)}">Keep as tie</button></div></div>`;
   if(pm.so)return `<div class="card so-card"><span class="eyebrow">Super Over${pm.so.round>1?' #'+pm.so.round:''}</span><p class="mini">${soWinner(pm)?esc(name(soWinner(pm)))+' won the Super Over':'In progress'}</p><button class="btn" data-act="openso" data-id="${esc(pm.id)}">Open Super Over</button></div>`;return ''})();
  return `<div class="phead tight"><div class="pt"><h1>Live scoring</h1></div><div class="pactions">${sel}</div></div>
- <div class="scoregrid"><div class="col main">${soCard}${!m.isSuperOver&&canResetFan()?`<div class="card fan-adm"><div><b>Fan zone</b><p class="mini muted">Clear this match's predictions and reactions (spam or test votes).</p></div><button class="btn sm" data-act="resetfan" data-id="${esc(m.id)}">Reset fan zone</button></div>`:''}
- <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-lev="${(l=>!l?'':l.wicket?'wicket':l.wide?'run':isSix(l)?'six':isFour(l)?'four':'run')(p.recent.at(-1))}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
+ <div class="scoregrid"><div class="col main">${soCard} <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-lev="${(l=>!l?'':l.wicket?'wicket':l.wide?'run':isSix(l)?'six':isFour(l)?'four':'run')(p.recent.at(-1))}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
   <div class="bd-main"><div class="bd-team">${av(inn.batting,'lg')}<div><small class="muted">Batting</small><b>${esc(name(inn.batting))}</b></div></div><div class="bd-score"><span class="big" id="scoreTotal">${p.runs}<i>/</i>${p.wickets}</span><small>${p.overs} <em>/ ${oversFor(m,inn)} ov</em></small></div></div>
   ${prog}
   ${meter}

@@ -2,7 +2,6 @@
    ONE copy, used by both the lite viewer shell (viewer-app.js) and the full app (app.js), so the two can never drift apart.
    `notice` shows a toast; `swapTab` re-paints just the content area of the current page. */
 import * as VW from './viewer.js';
-import * as FAN from './fan.js';
 import * as RM from './reminder.js';
 import {S} from './state.js';
 import {friendlyErr} from './util.js';
@@ -17,8 +16,6 @@ export function makeViewerActions({notice,swapTab}){
   vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
   vshare(el){VW.shareMatch(el.dataset.id)},
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
-  fanpick(el){const row=VW.snaps().find(x=>x.id===el.dataset.id);FAN.predict(el.dataset.id,el.dataset.pick,{a:row?.snap.teamA,b:row?.snap.teamB}).catch(err=>notice(friendlyErr(err.message),'bad'))},
-  fanreact(el){FAN.react(el.dataset.id,el.dataset.kind)},
   vplayershare(el){VW.sharePlayer(el.dataset.name)},
   vfollow(el){const on=VW.toggleFollow(el.dataset.t);notice(on?`Following ${el.dataset.t}`:`Unfollowed ${el.dataset.t}`,'ok');swapTab(el)},
   vcal(el){const ok=VW.addToCalendar(el);notice(ok?'Calendar file downloaded':'No match time set yet',ok?'ok':'bad')},

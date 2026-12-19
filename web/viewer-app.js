@@ -3,7 +3,6 @@
    Anything that is not a spectator page hands over to the full app with a reload (boot.js then picks app.js), so the two are never mixed.
    The spectator-only logic is copied in compact form from app.js (route / paint / swapTab / refreshPub); the TAP handlers are NOT copied, they come
    from viewer-actions.js, which app.js uses too. tests/lite-viewer.test.js guards the parts that must not drift. */
-import * as FAN from './fan.js';
 import * as VW from './viewer.js';
 import * as TOUCH from './touch.js';
 import {fx as FX} from './fx.js';

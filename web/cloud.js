@@ -369,12 +369,6 @@ const pub=(fn,body={})=>api('/rest/v1/rpc/'+fn,{method:'POST',body});          /
 /* Live audience (migration 013) — anonymous: a heartbeat that also returns the counts, and a read-only snapshot for staff. */
 export const presencePing=(sid,page)=>pub('phccl_presence_ping',{p_session:sid,p_page:page});
 export const onlineStats=()=>pub('phccl_online_stats');
-/* Fan zone (migration 016) — anonymous predictions and reactions. */
-export const fanStats=(match,voter)=>pub('phccl_fan_stats',{p_match:match,p_voter:voter||null});
-export const fanPredict=(match,voter,pick)=>pub('phccl_fan_predict',{p_match:match,p_voter:voter,p_pick:pick});
-export const fanReact=(match,voter,kind,count)=>pub('phccl_fan_react',{p_match:match,p_voter:voter,p_kind:kind,p_count:count});
-/* Fan zone reset (migration 017) — admin only. */
-export const fanReset=match=>rpc('phccl_fan_reset',{p_match:match});
 export const registerMatchV2=(matchId,scorerEmail,setup,o={})=>rpc('phccl_register_match',{p_match_id:matchId,p_scorer_email:scorerEmail?toEmail(scorerEmail):'',p_setup:setup||{},p_title:o.title||'',p_team_a:o.teamA||'',p_team_b:o.teamB||'',p_overs:o.overs??null,p_scheduled_at:o.scheduledAt||null,p_tournament_id:o.tournamentId||'',p_tournament_name:o.tournamentName||'',p_open:!!o.open});
 export const repairMatchSetup=(matchId,setup)=>rpc('phccl_repair_match_setup',{p_match_id:matchId,p_setup:setup});
 export const listOpenMatches=(limit=60)=>rpc('phccl_list_open_matches',{p_limit:limit});

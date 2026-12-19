@@ -1,6 +1,5 @@
 /* Viewer arena — the public, read-only experience. It only ever reads published snapshots
    (or, when Supabase is not connected, a preview built from this device). No scoring controls live here. */
-import {get as fanGet,enabled as fanOn,record as fanRecord,KINDS} from './fan.js';
 import {whenLabel} from './fixture-card.js';
 import {careerOf} from './career.js';
 import {getLang,HOOKS} from './lang.js';
@@ -400,23 +399,8 @@ function matchHero(id,s){
  </section>`;
 }
 const withBalls=s=>s.innings.filter(i=>i.balls>0||i.live);
-const RLAB={four:'FOUR',six:'SIX',wicket:'WICKET',clap:'👏',fire:'🔥'};
-export function fanCard(id,sIn){
- const row=snaps().find(x=>x.id===id);const s=sIn||row?.snap;if(!s||!fanOn())return '';
- const f=fanGet(id),done=isDone(s),tot=f.a+f.b,pct=n=>tot?Math.round(n*100/tot):0,teams=[s.teamA,s.teamB];
- let pick='';
- if(done){
-  const rec=fanRecord(snaps()),mineName=f.mine?teams[f.mine==='a'?0:1]:'';
-  const verdict=f.mine&&(s.winner||s.tie)?(s.winner===mineName?`<p class="fz-v ok">You called it — ${esc(mineName)} won.</p>`:s.tie?'':`<p class="fz-v no">You picked ${esc(mineName)}. Better luck next time.</p>`):'';
-  pick=tot?`<div class="fz-split">${teams.map((t,k)=>`<div><b>${esc(t)}</b><span class="fz-bar"><i style="width:${pct(k?f.b:f.a)}%"></i></span><em>${pct(k?f.b:f.a)}%</em></div>`).join('')}</div><small class="muted">${tot} ${tot===1?'prediction':'predictions'}</small>${verdict}${rec.total?`<small class="muted">Your record: ${rec.right} of ${rec.total} correct</small>`:''}`:'';
-  if(!pick&&!Object.values(f.react).some(Boolean))return '';
- }else{
-  pick=`<div class="fz-pick" role="group" aria-label="Predict the winner">${teams.map((t,k)=>{const key=k?'b':'a',on=f.mine===key;return `<button class="fz-btn${on?' on':''}" data-act="fanpick" data-id="${esc(id)}" data-pick="${key}" aria-pressed="${on}"><b>${esc(t)}</b>${f.mine?`<em>${pct(k?f.b:f.a)}%</em>`:''}</button>`}).join('')}</div>`
-   +(f.mine?`<small class="muted">${tot} ${tot===1?'prediction':'predictions'} · you can change until the match ends</small>`:'<small class="muted">Tap a team to see what everyone thinks</small>');
- }
- const react=done?(Object.values(f.react).some(Boolean)?`<div class="fz-react ro">${KINDS.map(k=>`<span class="fz-r">${RLAB[k]} <b>${f.react[k]}</b></span>`).join('')}</div>`:''):`<div class="fz-react" role="group" aria-label="Reactions">${KINDS.map(k=>`<button class="fz-r" data-act="fanreact" data-id="${esc(id)}" data-kind="${k}"><span>${RLAB[k]}</span><b>${f.react[k]}</b></button>`).join('')}</div>`;
- return `<section class="vcard fanzone" data-fan="${esc(id)}" aria-label="Fan zone"><h3>${done?'Fan zone':'Fan zone · who will win?'}</h3>${pick}${react}</section>`;
-}
+// Fan Zone feature removed (optional migration 016 deleted)
+export function fanCard(id,sIn){ return ''; }
 function tabSummary(id,s){
  const liveNow=isLive(s),cur=curInn(s),bp=bpOf(s),inns=s.innings.filter(i=>i.balls>0);
  const wpr=liveNow?winProbability(s):null;

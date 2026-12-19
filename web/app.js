@@ -1,5 +1,4 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
-import * as FAN from './fan.js';
 import {watchUpdates} from './update.js';
 import {initInstall} from './install.js';
 import {autoSnapshot,listSnaps,getSnap,needsDownloadReminder,lastExport,markExported} from './backup.js';
@@ -41,7 +40,7 @@ import './luxe.js';
 import './lux-pro.js';
 import './luxe-max.js';
 import {parseTeamRows,selfLinkChoices,teamForId,norm as normName} from './identity.js';
-import {assignTeamAdmin,fanReset} from './cloud.js';
+import {assignTeamAdmin} from './cloud.js';
 import {playerPortal as buildPlayerPortal} from './player-portal.js';
 import {registerMatch,reassignMatch,cancelMatch,reopenMatch,myAssignedMatches,listMatchAssignments,claimScoring,releaseScoring,getSettings,setSetting,systemHealth,listAdminLog,toEmail,shortName} from './cloud.js';
 import {classify,stopsBroadcast,mayAssignOthers,buildSetup,matchTitle,applyAssignment,scoringBlock} from './assign.js';
@@ -888,8 +887,6 @@ const A={
   if(!needsSO(m))return notice('This match does not need a Super Over','bad');
   try{const so=startSO(m);m.soPending=true;S.selected=so.id;save();location.hash='#/score';render();notice(`Super Over${so.round>1?' #'+so.round:''} · ${name(so.teamA)} bat first`,'ok');setTimeout(()=>A.setup(),350)}catch(err){notice(friendlyErr(err.message),'bad')}
  },
- async resetfan(el){const id=el.dataset.id;if(!(await confirmSheet('Reset fan zone','This clears all predictions and reactions for this match. It cannot be undone.',{ok:'Reset',danger:true})))return;
-  try{const r=await fanReset(id);notice(`Fan zone cleared (${r?.predictions??0} predictions, ${r?.reactions??0} reaction counters)`,'ok')}catch(err){notice(/42883|PGRST202|does not exist/i.test(String(err.message))?'Run migration 017 first':classify(err).text,'bad')}},
  openmain(el){S.selected=el.dataset.id;save();render()},
  openso(el){const m=S.db.matches.find(x=>x.id===el.dataset.id);if(!m?.so)return;S.selected=m.so.id;save();location.hash='#/score';render()},
  keeptie(el){const m=S.db.matches.find(x=>x.id===el.dataset.id);if(m)askSO(m)},
