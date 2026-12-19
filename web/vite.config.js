@@ -3,7 +3,7 @@ import {upstream} from './api/_upstream.js';
 /* Gateway mode (default): the browser is given url '/_c' and the server adds the real address + key (api/c.js). Set PHCCL_PROXY=0 only to ship the direct address instead. */
 const PROXY=process.env.PHCCL_PROXY!=='0';
 /* Static files that must stay un-hashed at the site root (service worker, manifest, theme bootstrap). */
-const STATIC=['theme-boot.js','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','og.png','robots.txt','llms.txt'];
+const STATIC=['theme-boot.js','sw.js','manifest.webmanifest','icon.svg','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png','og.png','logo.png','robots.txt','llms.txt'];
 /* public-config.js is generated at build time from Vercel Environment Variables, so no key is ever committed:
      SUPABASE_URL        the project address (kept on the server by api/c.js; not sent to the browser in gateway mode)
      SUPABASE_ANON_KEY   publishable / anon key (NEVER the service_role / secret key)

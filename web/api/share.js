@@ -17,7 +17,7 @@ export default async function handler(req){
     }catch{}
   }
   const target=validId(id)?`${home}#/v/match/${encodeURIComponent(id)}`:home;
-  const d=m?describe(m):{title:'PHCCL Live · Premier Hindi Cricket Club League',description:'Live ball-by-ball cricket scores, player profiles, team stats and tournament tables.'};
+  const d=m?describe(m):{title:'PHCCL Live · Patna High Court Cricket League',description:'Live ball-by-ball cricket scores, player profiles, team stats and tournament tables.'};
   const img=`${origin}/api/og?id=${encodeURIComponent(validId(id)?id:'')}${v?'&v='+v:''}`;   // &v= changes whenever the score changes, so apps refetch the image
   const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(d.title)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${e(d.description)}">

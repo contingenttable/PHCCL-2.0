@@ -1,4 +1,4 @@
-# PHCCL Live — Premier Hindi Cricket Club League
+# PHCCL Live — Patna High Court Cricket League
 # https://kw-2-0.vercel.app/
 
 User-agent: *

@@ -1,10 +1,10 @@
-# PHCCL Live — Premier Hindi Cricket Club League
+# PHCCL Live — Patna High Court Cricket League
 
-> Live ball-by-ball cricket scoring, player profiles, team statistics, tournament tables and fixtures for the Premier Hindi Cricket Club League (PHCCL).
+> Live ball-by-ball cricket scoring, player profiles, team statistics, tournament tables and fixtures for the Patna High Court Cricket League (PHCCL).
 
 ## What is PHCCL?
 
-The **Premier Hindi Cricket Club League (PHCCL)** is a tennis-ball cricket league. This web application is the official live scoring and statistics platform for the league.
+The **Patna High Court Cricket League (PHCCL)** is a tennis-ball cricket league. This web application is the official live scoring and statistics platform for the league.
 
 ## What this app provides
 

@@ -16,7 +16,7 @@ export const HI={
  'Tournament':'टूर्नामेंट','Wickets':'विकेट','Sixes':'छक्के','Fours':'चौके','Top scorers':'सर्वाधिक रन बनाने वाले','Points table':'पॉइंट्स टेबल','Overs':'ओवर',
  'Loading live matches':'लाइव मैच लोड हो रहे हैं','Loading leaderboards':'लीडरबोर्ड लोड हो रहा है','Loading squads':'टीमें लोड हो रही हैं',
  'Preview':'प्रीव्यू','Preview mode':'प्रीव्यू मोड','Match tied':'मैच टाई','Could not reach the scoreboard':'स्कोरबोर्ड तक नहीं पहुँच सके',
- 'Skip to content':'सामग्री पर जाएँ','Premier Hindi Cricket Club League':'प्रीमियर हिंदी क्रिकेट क्लब लीग','Wide':'वाइड','No ball':'नो बॉल','Out':'आउट','Not out':'नाबाद'
+ 'Skip to content':'सामग्री पर जाएँ','Patna High Court Cricket League':'पटना हाईकोर्ट क्रिकेट लीग','Wide':'वाइड','No ball':'नो बॉल','Out':'आउट','Not out':'नाबाद'
 };
 const PAT=[
  [/^(.+) won by (\d+) runs?$/,(m)=>`${m[1]} ${m[2]} रन से जीता`],
