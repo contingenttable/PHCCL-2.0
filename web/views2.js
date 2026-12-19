@@ -14,7 +14,8 @@ import {whenStr} from './dt.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
-import {setCard,actionTile,fileTile,themeTile,setTabs,kpi} from './settings-ui.js';
+import {setCard,actionTile,fileTile,themeTile,accentTile,setTabs,kpi} from './settings-ui.js';
+import {ACCENTS,getAccent} from './accent.js';
 import {getCloud,viaGateway,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer,canReleasePlayer} from './perms.js';
@@ -329,6 +330,7 @@ export function settings({embedded=false}={}){
 
  /* ── General ── */
  const general=setCard({ic:'sun',title:'Appearance',desc:'Dark is easier on the eyes at night matches; light is crisp in bright sun.',body:`<div class="theme-grid">${themeTile('auto','Auto',theme)}${themeTile('dark','Dark',theme)}${themeTile('light','Light',theme)}</div>`})
+  +setCard({ic:'star',title:'Theme colour',desc:'Pick the accent colour used across the app. Saved on this device only.',body:`<div class="accent-grid" role="group" aria-label="Theme colour">${ACCENTS.map(a=>accentTile(a,getAccent())).join('')}</div>`})
  +setCard({ic:'download',title:'Your data',desc:cloudReady()&&loggedIn()
    ?'Teams, players and matches are saved on this device <b>and</b> in your private cloud account. They restore automatically on any device you sign into.'
    :'Data lives only on this device. Connect to the cloud to sync across devices.',

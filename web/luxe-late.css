@@ -127,7 +127,7 @@ a.myteam-hero.card{display:flex;flex-direction:row;grid-template-columns:none;al
 
 /* ── 1 · Obsidian tokens ─────────────────────────────────────────────────────── */
 :root,:root[data-theme=dark]{
- --bg:#08090c;--bg-glow1:rgba(217,183,106,.06);--bg-glow2:rgba(120,140,190,.07);
+ --bg:#08090c;--bg-glow1:rgba(var(--g-rgb-217-183-106,217,183,106),.06);--bg-glow2:rgba(120,140,190,.07);
  --surface:#0f1114;--surface-2:#14171b;--surface-3:#1b1f25;
  --line:rgba(255,255,255,.075);--line-2:rgba(255,255,255,.15);
  --text:#f1f3f7;--muted:#9aa1ad;--dim:#7c8493;

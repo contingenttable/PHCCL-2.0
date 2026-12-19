@@ -67,7 +67,7 @@ body[data-mode=viewer] .tp{gap:12px}
 .wpb-l{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;line-height:1.25}
 .wpb-l span{min-width:0;overflow-wrap:anywhere}.wpb-l span:last-child{text-align:right}
 .wpb-bar{height:10px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,#ff5d73 42%,var(--tray))}
-.wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#d9b76a));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,var(--g-d9b76a,#d9b76a)));transition:width .6s cubic-bezier(.2,.8,.2,1)}
 
 /* ── One tab-bar behaviour everywhere (team, player, stats, match centre, matches filter) ──────────────────────────────── */
 /* On wide screens an equal-width bar of 3 tabs must not stretch across a 1200px column */
