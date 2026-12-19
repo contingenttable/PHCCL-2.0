@@ -73,9 +73,10 @@ const skA11y=label=>`role="status" aria-live="polite" aria-label="${label}"`;
 export const skelLive=()=>`<div class="sk-wrap" ${skA11y('Loading live matches')}><div class="sk-sect sk"></div><div class="lgrid">${Array.from({length:2},()=>`<div class="vcard sk-live" aria-hidden="true"><div class="sk-row"><i class="sk sk-pill"></i><i class="sk w40"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w40 h"></i><i class="sk sk-score"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w55 h"></i><i class="sk sk-score"></i></div><i class="sk sk-bar"></i></div>`).join('')}</div><div class="sk-sect sk"></div><div class="vcard sk-sched" aria-hidden="true"><i class="sk w40"></i><div class="sk-row sp"><i class="sk sk-logo lg"></i><i class="sk sk-pill w40"></i><i class="sk sk-logo lg"></i></div><i class="sk w55"></i></div></div>`;
 export const skelBoard=()=>`<div class="sk-wrap" ${skA11y('Loading leaderboards')}><div class="sk-podium" aria-hidden="true"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>${Array.from({length:7},(_,i)=>`<div class="sk-lrow" aria-hidden="true"><i class="sk sk-rank"></i><i class="sk sk-avatar"></i><i class="sk w40"></i><i class="sk sk-bar" style="--w:${92-i*10}%"></i></div>`).join('')}</div>`;
 export const skelSquad=(n=6)=>`<div class="sk-wrap" ${skA11y('Loading squads')}><div class="pdir-grid">${Array.from({length:n},()=>`<div class="pcd sk-pcd" aria-hidden="true"><div class="sk-row"><i class="sk sk-avatar lg"></i><div class="sk-col"><i class="sk w70"></i><i class="sk w40"></i></div></div><i class="sk sk-pill w40"></i><i class="sk sk-bar"></i></div>`).join('')}</div></div>`;
-const vhead=(eyebrow,title,sub='',back='')=>`<div class="vhead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span></div>`;
+const vpill=()=>`<span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span>`;
+const vhead=(eyebrow,title,sub='',back='')=>`<div class="vhead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>${vpill()}</div>`;
 const banner=()=>S.pub.err?(S.pub.rows?.length&&S.pub.okAt?`<div class="banner warn" role="status">${icon('info')}<div><b>Reconnecting…</b><small>Showing the last update from ${esc(timeStr(S.pub.okAt))}. Trying again automatically.</small></div></div>`:`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(friendlyErr(S.pub.err))}</small></div><button type="button" class="btn sm" data-act="retrypub">Retry</button></div>`)
- :!cloudReady()?`<div class="banner"><span class="ic">${icon('globe')}</span><div><b>Preview mode</b><small>Showing matches saved on this device only. Live sharing for everyone starts once the league goes online.</small></div></div>`:'';
+ :''; // preview mode is already shown by the status pill
 
 const chaseText=(s,i)=>{if(!i.target)return '';const need=i.target-i.runs,left=(i.ovs||s.overs)*bpOf(s)-i.balls;
  return need>0?`Need <b>${need}</b> from <b>${Math.max(0,left)}</b> balls`:'Target reached'};
@@ -344,10 +345,10 @@ export function live(){
   content=cards.length?grid(cards):idle('No matches completed yet','Finished matches will be collected here.');
  }
  const H={all:['Matches','PHCCL Live','Live, upcoming and completed in one place'],live:['Live & upcoming','PHCCL Live','Follow every ball · fixtures and countdowns'],recent:['Completed','Match results','Tap a result to open the match centre']}[tab];
- return vhead(H[0],H[1],`${H[2]} · ${cloudReady()?'Live updates':'Offline preview'}`)
-  +banner()
-  +tabs([['all','All'],['live','Live & Upcoming'],['recent','Completed']],tab,'vtab','fit')
-  +`<div class="mt">${tab==='live'&&!loading()?glance(all):''}${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...up.flatMap(x=>[x.home,x.away])])}${content}</div>`;
+ /* Compact top: tabs + status pill on one row, matches first, the "glance" summary below them (was: eyebrow + big title + subtitle + banner + tabs + glance + chips before the first score). */
+ return `<div class="vbar"><h1 class="sr-only">${esc(H[1])} — ${esc(H[0])}</h1>${tabs([['all','All'],['live','Live & Upcoming'],['recent','Completed']],tab,'vtab','fit')}${vpill()}</div>`
+  +(S.pub.err?banner():'')
+  +`<div class="mt">${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...up.flatMap(x=>[x.home,x.away])])}${content}${tab==='live'&&!loading()?glance(all):''}</div>`;
 }
 
 /* ---------- RECENT gallery ---------- */
