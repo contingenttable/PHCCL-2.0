@@ -16,6 +16,10 @@ export const fileTile=({id,ic,label,desc=''})=>
 export const themeTile=(v,label,cur)=>
  `<button type="button" class="theme-tile${cur===v?' on':''}" data-act="theme" data-v="${v}" aria-pressed="${cur===v}"><span class="theme-prev tp-${v}" aria-hidden="true"><i></i><i></i><i></i></span><b>${label}</b></button>`;
 
+/* one theme-colour swatch: gradient chip + label; the selected one gets the standard .theme-tile.on ring */
+export const accentTile=(a,cur)=>
+ `<button type="button" class="theme-tile accent-tile${cur===a.id?' on':''}" data-act="accent" data-v="${esc(a.id)}" aria-pressed="${cur===a.id}"><span class="accent-chip" style="--sw-a:${a.a};--sw-b:${a.b}" aria-hidden="true">${cur===a.id?icon('check'):''}</span><b>${esc(a.label)}</b></button>`;
+
 const TAB_IC={general:'sliders',people:'users',system:'shield'};
 export const setTabs=(items,active,badges={})=>
  `<div class="set-tabs" role="tablist" aria-label="Settings sections">${items.map(([k,l])=>`<button type="button" role="tab" aria-selected="${k===active}" class="set-tab${k===active?' on':''}" data-act="settab" data-v="${esc(k)}">${icon(TAB_IC[k]||'sliders')}<span>${esc(l)}</span>${badges[k]?`<em class="act-badge sm">${badges[k]}</em>`:''}</button>`).join('')}</div>`;

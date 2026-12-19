@@ -46,30 +46,13 @@ if (view) {
 export { enhance, sync };
 
 /* ══════════════════════════════════════════════════════════════════════
-   LUXE ULTRA (rev 2.7) — pointer spotlight, 3-D tilt, ripples, scroll reveal,
+   LUXE ULTRA (rev 2.7) — ripples, scroll reveal,
    count-up numbers, scroll progress and a smooth theme cross-fade.
    Presentation only: no data access, every effect is skipped for
    prefers-reduced-motion, and touch devices only get what suits touch.
    ══════════════════════════════════════════════════════════════════════ */
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
 const root = document.documentElement;
-
-/* 1 · spotlight + tilt (mouse / pen only) */
-if (!reduce && fine) {
-  const SPOT = '.card, .vcard, .act-tile, .set-card, .tcard, .pcd, .perf';
-  const TILT = '.tcard, .pcd, .vt-hero, .banner-p';
-  let raf = 0, ev = null;
-  addEventListener('pointermove', (e) => { ev = e; if (!raf) raf = requestAnimationFrame(() => {
-    raf = 0; const t = ev.target; if (!(t instanceof Element)) return;
-    const s = t.closest(SPOT);
-    if (s) { const r = s.getBoundingClientRect(); s.style.setProperty('--mx', (ev.clientX - r.left) + 'px'); s.style.setProperty('--my', (ev.clientY - r.top) + 'px'); s.dataset.lxSpot = '1'; }
-    const k = t.closest(TILT);
-    if (k) { const r = k.getBoundingClientRect(), px = (ev.clientX - r.left) / r.width - .5, py = (ev.clientY - r.top) / r.height - .5, max = k.matches('.banner-p, .vt-hero') ? 1.6 : 4;
-      k.style.setProperty('--ry', (px * max * 2).toFixed(2) + 'deg'); k.style.setProperty('--rx', (-py * max * 2).toFixed(2) + 'deg'); k.classList.add('lx-tilt'); }
-  }); }, { passive: true });
-  addEventListener('pointerout', (e) => { const k = e.target instanceof Element && e.target.closest('.lx-tilt'); if (k && !k.contains(e.relatedTarget)) { k.style.removeProperty('--rx'); k.style.removeProperty('--ry'); } }, { passive: true });
-}
 
 /* 2 · tactile ripple on buttons */
 if (!reduce) {

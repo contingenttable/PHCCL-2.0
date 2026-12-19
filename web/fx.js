@@ -3,32 +3,6 @@
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fine=matchMedia('(hover:hover) and (pointer:fine)');
 
-/* 1 · Ripple: a soft circle grows from the exact touch point of any button / key. */
-function ripple(e){
- if(reduced())return;const t=e.target.closest?.('.btn,.pk,.padb,.opt,.pick,.icon-btn,.ni,.vn');if(!t||t.disabled)return;
- const r=t.getBoundingClientRect(),d=Math.max(r.width,r.height)*2.2,s=document.createElement('span');
- s.className='rip';s.style.cssText=`width:${d}px;height:${d}px;left:${e.clientX-r.left-d/2}px;top:${e.clientY-r.top-d/2}px`;
- if(getComputedStyle(t).position==='static')t.style.position='relative';
- t.classList.add('has-rip');t.appendChild(s);setTimeout(()=>s.remove(),700);
-}
-
-/* 2 · Tilt + glare on the sign-in card and match cards (mouse / trackpad only). */
-let tiltEl=null;
-function tilt(e){
- if(reduced()||!fine.matches)return;
- const c=e.target.closest?.('.gate-card,.lcard,.mc');
- if(tiltEl&&tiltEl!==c){tiltEl.style.removeProperty('--rx');tiltEl.style.removeProperty('--ry');tiltEl=null}
- if(!c)return;tiltEl=c;const r=c.getBoundingClientRect(),px=(e.clientX-r.left)/r.width-.5,py=(e.clientY-r.top)/r.height-.5,k=c.classList.contains('gate-card')?5:3;
- c.style.setProperty('--ry',(px*k).toFixed(2)+'deg');c.style.setProperty('--rx',(-py*k).toFixed(2)+'deg');
-}
-
-/* 3 · Magnetic primary buttons: they lean toward the pointer. */
-function magnet(e){
- if(reduced()||!fine.matches)return;const b=e.target.closest?.('.btn.primary.lg,.btn.primary.pin-go');
- document.querySelectorAll('.btn.mag').forEach(x=>{if(x!==b){x.style.transform='';x.classList.remove('mag')}});
- if(!b)return;const r=b.getBoundingClientRect();b.classList.add('mag');
- b.style.transform=`translate(${((e.clientX-r.left)/r.width-.5)*8}px,${((e.clientY-r.top)/r.height-.5)*6}px)`;
-}
 
 /* 4 · Route progress line at the very top of the page. */
 let bar,barT;
@@ -86,9 +60,6 @@ export function flash(kind){
  if(kind==='wicket'||kind==='six'){document.body.classList.remove('fx-shake');void document.body.offsetWidth;document.body.classList.add('fx-shake');setTimeout(()=>document.body.classList.remove('fx-shake'),420)}
 }
 
-export function init(){
- addEventListener('pointerdown',ripple,{passive:true});
- addEventListener('pointermove',e=>{tilt(e);magnet(e)},{passive:true});
- document.addEventListener('pointerleave',()=>{if(tiltEl){tiltEl.style.removeProperty('--rx');tiltEl.style.removeProperty('--ry')}},true);
-}
+/* Pointer effects (ripple, tilt, magnetic buttons) were removed: one ripple lives in luxe.js; the rest was decoration. Kept so callers need no change. */
+export function init(){}
 export const fx={init,burst,burstAt,progress,pulse,floatAt,flash};

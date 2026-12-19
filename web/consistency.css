@@ -145,3 +145,17 @@ body .brand .logo,body[data-mode=viewer] .vtop .brand .logo{width:46px;height:46
 @media (max-width:640px){body .brand .logo,body[data-mode=viewer] .vtop .brand .logo{width:42px;height:42px}}
 
 .gate-ball-icon img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(0,0,0,.4))}
+
+/* ── Touch: no tap target under 44px on phones/tablets ─────────────────────────────
+   Earlier layers sized several controls at 30–38px AFTER ux.css had set 44px. Real size for primary actions;
+   small secondary pills keep their compact look and get an invisible 44px hit area instead. */
+@media(pointer:coarse){
+ .upd .btn,.upd-x{min-height:44px}
+ .upd-x{min-width:44px;width:44px;height:44px}
+ .mc:not(.vmh) .mc-foot .btn.sm.mc-start{height:44px}
+ body[data-mode=viewer] .vtop-r .icon-btn{width:44px;height:44px;min-width:44px!important}
+ body[data-mode=viewer] .vtop-r .btn.sm{min-height:44px}
+ .mc:not(.vmh) .mc-sched .mc-cal,.mc:not(.vmh) .mc-sched .mc-rem,.mc:not(.vmh) .mc-sched .mc-wa{position:relative}
+ .mc:not(.vmh) .mc-sched .mc-cal::after,.mc:not(.vmh) .mc-sched .mc-rem::after,.mc:not(.vmh) .mc-sched .mc-wa::after{content:"";position:absolute;inset:-7px -3px}
+}
+
