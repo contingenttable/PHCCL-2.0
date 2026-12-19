@@ -4,5 +4,5 @@
 window.PHCCL_PUBLIC_CLOUD={
  url: '/_c',
  key: 'proxy',
- userDomain: 'phccl.example'
+ userDomain: 'phccl.in'  // Changed from phccl.example to phccl.in
 };

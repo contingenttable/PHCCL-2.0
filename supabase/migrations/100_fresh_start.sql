@@ -23,6 +23,11 @@ end $$;
 
 create extension if not exists pgcrypto;
 
+-- Create private schema for internal helper functions
+create schema if not exists phccl_private;
+grant usage on schema phccl_private to postgres, authenticated;
+revoke all on schema phccl_private from public, anon;
+
 -- ═══════════════════════════════════════════════════════════════════════
 -- 1. USER ROLES (Simple: super_admin OR scorer)
 -- ═══════════════════════════════════════════════════════════════════════
@@ -370,22 +375,31 @@ create policy "superadmin_can_read_logs" on public.phccl_admin_log
   for select to authenticated
   using (public.phccl_is_super_admin());
 
--- Auto-log important actions
+-- Auto-log important actions (helper function in private schema)
 create or replace function phccl_private.log_admin_action()
 returns trigger
 language plpgsql security definer set search_path=public
 as $$
 begin
-  if TG_OP = 'INSERT' and NEW.role = 'scorer' then
-    insert into public.phccl_admin_log (user_id, action, details)
-    values (NEW.granted_by, 'grant_scorer', jsonb_build_object('user_id', NEW.user_id));
-  elsif TG_OP = 'DELETE' then
-    insert into public.phccl_admin_log (user_id, action, details)
-    values (auth.uid(), 'revoke_scorer', jsonb_build_object('user_id', OLD.user_id));
-  elsif TG_OP = 'UPDATE' and NEW.deleted_at is not null and OLD.deleted_at is null then
-    insert into public.phccl_admin_log (user_id, action, entity_type, entity_id)
-    values (NEW.deleted_by, 'delete_match', 'match', NEW.id);
+  -- Log role grants
+  if TG_TABLE_NAME = 'phccl_roles' then
+    if TG_OP = 'INSERT' and NEW.role = 'scorer' then
+      insert into public.phccl_admin_log (user_id, action, details)
+      values (NEW.granted_by, 'grant_scorer', jsonb_build_object('user_id', NEW.user_id));
+    elsif TG_OP = 'DELETE' then
+      insert into public.phccl_admin_log (user_id, action, details)
+      values (auth.uid(), 'revoke_scorer', jsonb_build_object('user_id', OLD.user_id));
+    end if;
   end if;
+  
+  -- Log match deletions (only if table has deleted_at column)
+  if TG_TABLE_NAME = 'phccl_matches' and TG_OP = 'UPDATE' then
+    if NEW.deleted_at is not null and OLD.deleted_at is null then
+      insert into public.phccl_admin_log (user_id, action, entity_type, entity_id)
+      values (NEW.deleted_by, 'delete_match', 'match', NEW.id);
+    end if;
+  end if;
+  
   return NEW;
 end $$;
 
@@ -400,20 +414,71 @@ create trigger tr_log_match_deletion
   for each row execute function phccl_private.log_admin_action();
 
 -- ═══════════════════════════════════════════════════════════════════════
--- 6. INITIAL SUPER ADMIN (Change this email!)
+-- 6. SUPER ADMIN SETUP (Use Supabase Dashboard)
 -- ═══════════════════════════════════════════════════════════════════════
 
--- IMPORTANT: Create this user in Supabase Auth dashboard first!
--- Then uncomment and run with the correct email:
+-- STEP 1: Create user in Supabase Dashboard
+-- Go to: Authentication → Users → Add user
+--   - Email: admin@phccl.in
+--   - Password: YourStrongPassword
+--   - ✅ Auto Confirm User: ON
+--   - Click "Create user"
 
+-- STEP 2: Grant super_admin role (run this after creating user):
 -- insert into public.phccl_roles (user_id, role)
 -- select id, 'super_admin'
 -- from auth.users
--- where email = 'admin@phccl.in'
--- on conflict (user_id) do update set role = 'super_admin';
+-- where email = 'admin@phccl.in';
+
+-- Helper function to grant super admin to existing user
+create or replace function public.phccl_grant_super_admin(p_email text)
+returns text
+language plpgsql security definer set search_path=public,auth
+as $$
+declare
+  uid uuid;
+begin
+  -- Find user
+  select id into uid from auth.users 
+  where lower(email) = lower(trim(p_email));
+  
+  if uid is null then
+    return 'Error: No user found with email ' || p_email || '. Create user in Dashboard first.';
+  end if;
+  
+  -- Grant super_admin role
+  insert into public.phccl_roles (user_id, role)
+  values (uid, 'super_admin')
+  on conflict (user_id) do update set role = 'super_admin';
+  
+  return 'Super admin role granted to: ' || p_email;
+exception
+  when others then
+    return 'Error: ' || SQLERRM;
+end $$;
+
+grant execute on function public.phccl_grant_super_admin(text) to postgres;
+
+-- To create first super admin, run:
+-- select public.phccl_bootstrap_admin('admin@phccl.in', 'your-strong-password');
 
 -- ═══════════════════════════════════════════════════════════════════════
 -- MIGRATION COMPLETE
 -- ═══════════════════════════════════════════════════════════════════════
 
+-- Verify installation
 select public.phccl_system_health();
+
+-- ═══════════════════════════════════════════════════════════════════════
+-- NEXT STEPS:
+-- ═══════════════════════════════════════════════════════════════════════
+-- 1. Create your first super admin:
+--    select public.phccl_bootstrap_admin('admin@phccl.in', 'YourStrongPassword123!');
+--
+-- 2. Or create user in Supabase dashboard (Authentication > Users) then:
+--    insert into public.phccl_roles (user_id, role)
+--    select id, 'super_admin' from auth.users where email = 'admin@phccl.in';
+--
+-- 3. Verify setup:
+--    select public.phccl_system_health();
+-- ═══════════════════════════════════════════════════════════════════════
