@@ -328,6 +328,17 @@ async function pushNow(){
 }
 function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
 hooks.persist.push(scheduleBroadcast);
+/* ---- Auto-live (opt-in, per device, OFF by default): goes live on the first ball of a match ---- */
+const ALKEY='phccl-autolive';
+const autoLiveOn=()=>{try{return localStorage.getItem(ALKEY)==='1'}catch{return false}};
+const alTried=new Set();
+function maybeAutoLive(){
+ if(!autoLiveOn()||bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;
+ const c=current();if(!c||c.m.parentId||isFinal(c.m)||alTried.has(c.m.id))return;
+ if(!c.inn||!c.inn.events.length)return;                      // wait for the first ball
+ alTried.add(c.m.id);A.golive(null,true).catch(()=>{});
+}
+hooks.persist.push(()=>setTimeout(maybeAutoLive,0));
 // Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
@@ -1377,7 +1388,8 @@ const A={
    return `<div class="pick um-row" data-q="${esc(t)}" style="flex-direction:column;align-items:stretch;gap:2px"><span><b>${esc(r.action)}</b> <small>${esc(fullStr(r.at))}</small><small style="display:block">${esc(r.actor_email||'system')}${r.target?' → '+esc(r.target):''}${r.detail?' · '+esc(r.detail):''}</small></span></div>`}).join('')||'<p class="muted">Nothing logged yet.</p>'}</div>`);
   s2.body.querySelector('[data-um-q]').oninput=e=>{const q=e.target.value.trim().toLowerCase();s2.body.querySelectorAll('.um-row').forEach(el=>{el.hidden=!!q&&!el.dataset.q.includes(q)})};
  },
- async golive(){
+ autolive(){const on=!autoLiveOn();try{localStorage.setItem(ALKEY,on?'1':'0')}catch{}alTried.clear();notice(on?'Auto-live ON — a match goes public automatically on its first ball':'Auto-live OFF — use Go live manually','ok');if(['settings','me'].includes(route().page))render()},
+ async golive(_el,auto){
   if(!cloudReady())return notice('Set up cloud sync in Settings to broadcast live','bad');
   if(!loggedIn())return notice('Sign in with a scorer account to go live','bad');
   if(!isScorerRole())return deny('go live');
@@ -1385,7 +1397,7 @@ const A={
   if(bcId===c.m.id){const pubId=c.m.parentId||c.m.id;if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
    clearTimeout(bcTimer);try{await unpublish(pubId)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(pubId).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
   const blk=scoringBlock(c.m,myEmail(),myRoles());if(blk)return notice(blk,'bad');
-  if(!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
+  if(auto!==true&&!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
   const reg=await registerForMatch(c.m);if(!reg)return;               // the match must have ONE assigned scorer
   if(reg!=='legacy'){
    try{await claimScoring(c.m.id,false)}
