@@ -96,7 +96,7 @@ function paint(r){
  presenceRoute('viewer');paintAccount();
 }
 function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;
- const txt=on?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';
+ const txt=on?(isSignedIn()?(cloudReady()?'Online':`Scorer · ${who()||'online'}`):'Online'):'Offline';
  if(c.textContent!==txt)c.textContent=txt;c.classList.toggle('off',!on);c.classList.remove('sync');c.setAttribute('role','status')}
 setInterval(paintConn,1500);
 function paintAccount(){

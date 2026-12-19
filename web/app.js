@@ -249,7 +249,7 @@ export function render(){
  updateGoLive();presenceRoute(r.mode);paintAccount(r);
 }
 function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;const st=S.league?.state;
- let txt=on?(isSignedIn()?(cloudReady()?(who()||'Signed in'):`Scorer · ${who()||'online'}`):'Online'):'Offline';
+ let txt=on?(isSignedIn()?(cloudReady()?'Online':`Scorer · ${who()||'online'}`):'Online'):'Offline';
  let cls='';
  if(!on){cls='off';if(isSignedIn()&&cloudReady())txt='Offline · saved on device'}
  else if(isSignedIn()&&cloudReady()){if(st==='syncing'){txt='Syncing…';cls='sync'}else if(st==='error'){txt='Not synced';cls='off'}}
@@ -311,7 +311,7 @@ function setSync(state,err=''){S.sync={state,at:Date.now(),err};const b=$('#sync
 function updateGoLive(){
  const el=$('#golive');if(!el)return;const on=!!bcId&&bcId===S.selected,any=!!bcId;
  el.classList.toggle('on',any);el.setAttribute('aria-pressed',String(on));el.dataset.state=S.sync.state;
- el.querySelector('span').textContent=any?(S.sync.state==='syncing'?'Syncing…':S.sync.state==='error'?'Retry live':on?'LIVE':'Live (other)'):'Go live';
+ el.querySelector('span').textContent=any?(S.sync.state==='syncing'?'Syncing…':S.sync.state==='error'?'Retry live':on?'LIVE':'Live (other)'):(autoLiveOn()?'Auto-live':'Go live');
  const b=$('#syncbar');if(b)b.dataset.state=any?S.sync.state:'off';
 }
 async function pushNow(){
