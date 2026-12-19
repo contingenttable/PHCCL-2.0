@@ -45,6 +45,7 @@ import {playerPortal as buildPlayerPortal} from './player-portal.js';
 import {registerMatch,reassignMatch,cancelMatch,reopenMatch,myAssignedMatches,listMatchAssignments,claimScoring,releaseScoring,getSettings,setSetting,systemHealth,listAdminLog,toEmail,shortName} from './cloud.js';
 import {classify,stopsBroadcast,mayAssignOthers,buildSetup,matchTitle,applyAssignment,scoringBlock} from './assign.js';
 import * as C2 from './cloud.js';
+import {listLeagueHistory,restoreLeagueHistory} from './cloud.js';
 const openWizard=lazy(()=>import('./qm-wizard.js'),'openWizard');
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
@@ -331,8 +332,16 @@ hooks.persist.push(scheduleBroadcast);
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
 hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
+/* Cloud copy of the whole league. While a match is being scored every ball would upload the entire league (megabytes late in the season),
+   so a live match saves to the cloud every 20 s instead of 1.2 s. The copy on this device is still written on EVERY ball, and the cloud copy is
+   sent at once when the app goes to the background / the tab closes, and when the match finishes. */
+const pushLeagueNow=()=>{clearTimeout(leagueTimer);leagueTimer=0;if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return Promise.resolve();
+ return pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()})};
 hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
- leagueTimer=setTimeout(()=>pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()}),1200)});
+ const scoring=S.db.matches.some(m=>m.status==='live'&&!m.parentId);
+ leagueTimer=setTimeout(pushLeagueNow,scoring?20000:1200)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&leagueTimer)pushLeagueNow()});
+addEventListener('pagehide',()=>{if(leagueTimer)pushLeagueNow()});
 let dirAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!cloudReady()||!loggedIn()||isScorerRole()||Date.now()-dirAt<60000)return;dirAt=Date.now();mergeServerTeams().catch(()=>{})});
 addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
 
@@ -1069,6 +1078,9 @@ const A={
   try{deletePlayer(S.db,p.id);save();location.hash='#/teams';notice(`${p.name} deleted`,'ok')}catch(err){notice(err.message,'bad')}
  },
  retrypub(){dispatchEvent(new CustomEvent('phccl:refresh'))},
+ async cloudhist(){try{S.cloudHist=await listLeagueHistory()||[];render()}catch(err){notice(friendlyErr(err.message),'bad')}},
+ async cloudrestore(el){if(!canWipeData())return deny('roll back the cloud copy (it replaces all league data)');if(!(await confirmSheet('Roll back to this cloud version?','The league on this device and in the cloud becomes the copy from '+el.dataset.label+'. The current copy is kept as another cloud version.',{ok:'Roll back',danger:true})))return;
+  try{await restoreLeagueHistory(+el.dataset.id);S.cloudHist=null;await hydrateLeague({announce:true});notice('Rolled back to the cloud copy from '+el.dataset.label,'ok')}catch(err){notice(friendlyErr(err.message),'bad')}},
  async snaprestore(el){if(!canWipeData())return deny('restore a backup (it replaces all league data)');if(!(await confirmSheet('Restore this backup?','This replaces all data on this device with the automatic backup from '+el.dataset.label+'.',{ok:'Restore',danger:true})))return;const r=await getSnap(el.dataset.id);try{if(!r?.data)throw Error('Backup not found');applyBackup({format:'phccl-backup',data:r.data})}catch(err){notice(friendlyErr(err.message),'bad')}},
  async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${localDay()}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},

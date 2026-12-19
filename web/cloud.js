@@ -187,14 +187,16 @@ export async function pullLeague(){
   return {payload:row.payload,updatedAt:row.updated_at||row.payload.updatedAt||''};
  }catch(err){throw hint404(err)}
 }
+export const LEAGUE_MAX_BYTES=10e6;
 export async function pushLeague(db){
  if(!cloudReady()||!loggedIn())return {skipped:true};
  const uid=await ensureAuthUser();if(!uid||!isScorerRole())return {skipped:true};
  const updated_at=db.updatedAt||new Date().toISOString();
- // Pre-flight size check: Supabase enforces < 2 MB on the payload column.
+ // Pre-flight size check (the database column is capped; see migration 017).
  // Warn early with a clear message rather than a cryptic constraint violation.
- const payload=JSON.stringify(db);
- if(payload.length>1900000)throw Error(`League data is too large to sync (${(payload.length/1e6).toFixed(1)} MB — limit is ~1.9 MB). Remove some player photos or export a backup and wipe old matches.`);
+ // The database refuses a row of 12 MB or more, measured in BYTES of jsonb text (about 10 % more than this JSON; Hindi letters are 3 bytes each). Stop at 10 MB so the server never has to say no.
+ const bytes=new Blob([JSON.stringify(db)]).size;
+ if(bytes>LEAGUE_MAX_BYTES)throw Error(`League data is too large to sync (${(bytes/1e6).toFixed(1)} MB — limit is ~10 MB). Remove some player photos or export a backup and wipe old matches.`);
  try{
   await api('/rest/v1/phccl_league_state?on_conflict=user_id',{method:'POST',authenticated:true,
    headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
@@ -404,3 +406,7 @@ export const backupTakeover=matchId=>rpc('phccl_backup_takeover',{p_match_id:mat
 export const pushEvents=(matchId,ops)=>rpc('phccl_push_events',{p_match_id:matchId,p_ops:ops,p_session:deviceId()});
 export const pullEvents=(matchId,since=0)=>rpc('phccl_pull_events',{p_match_id:matchId,p_since:since});
 export const resolveDueTosses=()=>rpc('phccl_resolve_due_tosses');
+
+/* Older cloud copies of the league (migration 017): list them and roll one back. Needs a scoring role. */
+export const listLeagueHistory=()=>api('/rest/v1/rpc/phccl_league_history_list',{method:'POST',authenticated:true,body:{}});
+export const restoreLeagueHistory=id=>api('/rest/v1/rpc/phccl_league_history_restore',{method:'POST',authenticated:true,body:{p_id:id}});
