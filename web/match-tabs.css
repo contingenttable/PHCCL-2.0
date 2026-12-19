@@ -67,7 +67,7 @@ body[data-mode=viewer] .tp{gap:12px}
 .wpb-l{display:flex;justify-content:space-between;gap:10px;font-weight:700;font-size:13px;line-height:1.25}
 .wpb-l span{min-width:0;overflow-wrap:anywhere}.wpb-l span:last-child{text-align:right}
 .wpb-bar{height:10px;border-radius:99px;overflow:hidden;background:color-mix(in srgb,#ff5d73 42%,var(--tray))}
-.wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,#d9b76a));transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.wpb-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),color-mix(in srgb,var(--acc) 60%,var(--g-d9b76a,#d9b76a)));transition:width .6s cubic-bezier(.2,.8,.2,1)}
 
 /* ── One tab-bar behaviour everywhere (team, player, stats, match centre, matches filter) ──────────────────────────────── */
 /* On wide screens an equal-width bar of 3 tabs must not stretch across a 1200px column */
@@ -248,3 +248,14 @@ a.plink{color:inherit;text-decoration:none}a.plink:hover b,a.plink:focus-visible
 .rv-star{display:flex;gap:12px;align-items:center}.rv-star div{display:grid}.rv-star small,.rv-star em{opacity:.7;font-style:normal}
 
 .rchip{min-height:36px}
+
+/* match centre: the three actions people use stay in view; admin/rare ones sit behind one disclosure so the tabs start higher */
+.mhero .mh-more{margin-top:10px;border-top:1px solid var(--line);padding-top:6px}
+.mhero .mh-more>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;font:700 var(--fs-sm,13.5px) var(--font-ui,inherit);color:var(--dim)}
+.mhero .mh-more>summary::-webkit-details-marker{display:none}
+.mhero .mh-more>summary::after{content:"";width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.mhero .mh-more[open]>summary::after{transform:rotate(-135deg) translateY(-2px)}
+.mhero .mh-more>.row.c{gap:8px;margin-top:6px}
+.mhero .mh-more>.row.c .btn{flex:1 1 calc(50% - 8px);justify-content:center;min-height:44px}
+.mhero .mh-more>.row.c .btn.danger{flex:1 1 100%}
+

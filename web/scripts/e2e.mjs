@@ -64,7 +64,7 @@ const png=async f=>PNG.sync.read(await readFile(f));
 if(!existsSync(join(DIST,'index.html'))){console.error('dist/ not found — run `npm run build` first.');process.exit(2)}
 await new Promise(r=>server.listen(0,r));const port=server.address().port;
 const exe=process.env.CHROME_PATH||undefined;
-const browser=await chromium.launch({executablePath:exe});
+const browser=await chromium.launch({executablePath:exe,args:process.env.NOSANDBOX?['--no-sandbox','--disable-gpu']:[]});
 const db=seed(),list=screens(db).filter(([n])=>!ONLY||n.includes(ONLY));
 await Promise.all([mkdir(BASE,{recursive:true}),rm(CUR,{recursive:true,force:true}).then(()=>mkdir(CUR,{recursive:true})),rm(DIFF,{recursive:true,force:true}).then(()=>mkdir(DIFF,{recursive:true}))]);
 const failures=[];let checked=0;
