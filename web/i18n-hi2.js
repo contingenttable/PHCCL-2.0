@@ -151,6 +151,13 @@ export const HI2={
  'vs':'बनाम','The cloud connection is built into this app and managed by whoever hosts it. Nothing to set up here.':'क्लाउड कनेक्शन इस ऐप में पहले से जुड़ा है और होस्ट करने वाले के पास है। यहाँ कुछ सेट करने की ज़रूरत नहीं।','Scheduled':'निर्धारित','Cancelled':'रद्द','Postponed':'स्थगित','Date TBD':'तारीख तय नहीं','Venue TBD':'स्थान तय नहीं','Public key':'पब्लिक की','Project URL':'प्रोजेक्ट URL',
  'Database setup: run the numbered setup scripts that came with the app, in order. The full list is in the setup guide.':'डेटाबेस सेटअप: ऐप के साथ आई क्रमांक वाली सेटअप स्क्रिप्ट क्रम से चलाएँ। पूरी सूची सेटअप गाइड में है।',
  'Match rules need the latest database update.':'मैच नियमों के लिए डेटाबेस का नया अपडेट ज़रूरी है।',
+ 'Teams & Players':'टीमें और खिलाड़ी',
+ 'POSTPONED':'स्थगित',
+ 'Not started':'शुरू नहीं हुआ',
+ 'Team not found':'टीम नहीं मिली',
+ 'Tournament not found':'टूर्नामेंट नहीं मिला',
+ 'No players yet':'अभी कोई खिलाड़ी नहीं',
+ 'No tournaments yet':'अभी कोई टूर्नामेंट नहीं',
 };
 const ST={complete:'पूरा',completed:'पूरा',live:'लाइव',upcoming:'आने वाला',tied:'टाई'};
 const LBL={Running:'रन आउट',Caught:'कैच आउट',Fours:'चौके',Sixes:'छक्के',Stumped:'स्टंप आउट',Lbw:'एलबीडब्ल्यू',Bowled:'बोल्ड'};

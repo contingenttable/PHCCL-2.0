@@ -45,7 +45,7 @@ function transition(fn,r){
  if(first||same||!document.startViewTransition||reduced()){fn();return}
  const root=document.documentElement,kind=(r.page==='match'||from.includes('/match/'))?'shared':'slide';
  root.dataset.vt=kind;
- const ORD=['viewer/live','viewer/recent','viewer/stats'],ix=k=>ORD.indexOf(k.split('/').slice(0,2).join('/')),a0=ix(from),a1=ix(key);
+ const ORD=['viewer/live','viewer/recent','viewer/teams','viewer/tournaments','viewer/stats'],ix=k=>ORD.indexOf(k.split('/').slice(0,2).join('/')),a0=ix(from),a1=ix(key);
  root.dataset.dir=(a0>-1&&a1>-1&&a1<a0)?'back':'fwd';
  const t=document.startViewTransition(()=>{fn()});t.ready.catch(()=>{});t.updateCallbackDone?.catch(()=>{});
  t.finished.catch(()=>{}).finally(()=>{delete root.dataset.vt;delete root.dataset.dir;document.querySelectorAll('[data-vt]').forEach(el=>{el.style.viewTransitionName=''})});
@@ -87,7 +87,7 @@ function paint(r){
  view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode='viewer';document.body.dataset.page=page;document.body.classList.remove('is-gate');
  try{view.innerHTML=VW.PAGES[page](arg)}
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(friendlyErr(err.message))}</p><a class="btn" href="#/v/live">Go home</a></div>`}
- document.querySelectorAll('[data-vnav]').forEach(a=>{const on=a.dataset.vnav===(page==='recent'||page==='upcoming'?'live':page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('[data-vnav]').forEach(a=>{const on=a.dataset.vnav===({recent:'live',upcoming:'live',team:'teams',tournament:'tournaments'}[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=`${VW.TITLES[page]} · PHCCL Live`;
  if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;fixHeadings();
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}

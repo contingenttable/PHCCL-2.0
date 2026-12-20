@@ -55,8 +55,10 @@ test('XSS: public viewer pages from poisoned published snapshots',()=>{
  for(const m of db.matches){try{const snap=buildSnapshot(m,db,()=>({}));rows.push({id:m.id,published:true,score_snapshot:snap,updated_at:new Date().toISOString()})}catch{}}
  S.pub.rows=rows;S.pub.err='';S.pub.at=Date.now();
  const out=[];
- for(const [n,f] of [['live',()=>VW.live()],['recent',()=>VW.recent()],['stats',()=>VW.stats()],...rows.slice(0,6).map(r=>['match',()=>VW.match(r.id)])]){
+ const tn=new Set(),tt=new Set();for(const r of rows){tn.add(r.score_snapshot.teamA);tn.add(r.score_snapshot.teamB);tt.add(r.score_snapshot.tournament||'')}
+ for(const [n,f] of [['live',()=>VW.live()],['recent',()=>VW.recent()],['stats',()=>VW.stats()],['teams',()=>VW.teams()],['tournaments',()=>VW.tournaments()],...[...tn].slice(0,4).map(x=>['team',()=>VW.team(x)]),...[...tt].slice(0,3).map(x=>['tournament',()=>VW.tournament(x)]),...rows.slice(0,6).map(r=>['match',()=>VW.match(r.id)])]){
   out.push(String(f()||''))}
+ S.pub.bTab='players';out.push(String(VW.teams()));S.pub.bTab='teams';
  assert.ok(out.join('').length>500,'viewer rendered nothing');
  assert.ok(/&lt;img/.test(out.join('')),'viewer never displayed the poisoned names (vacuous)');
  assert.deepEqual(danger(out.join('')),[]);

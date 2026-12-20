@@ -148,7 +148,7 @@ function transition(fn,r){
  if(first||same||!document.startViewTransition||reduced()){fn();return}
  const root=document.documentElement,kind=cross?'morph':(r.mode==='viewer'&&(r.page==='match'||from.includes('/match/')))?'shared':'slide';
  root.dataset.vt=kind;
- const ORD=['v/live','v/recent','v/stats','scorer/home','scorer/score','scorer/matches','scorer/teams','scorer/tournaments','scorer/stats','scorer/settings'],ix=k=>ORD.indexOf(k.split('/').slice(0,2).join('/').replace(/^viewer/,'v')),a0=ix(from.replace(/^viewer\//,'v/')),a1=ix(key.replace(/^viewer\//,'v/'));
+ const ORD=['v/live','v/recent','v/teams','v/tournaments','v/stats','scorer/home','scorer/score','scorer/matches','scorer/teams','scorer/tournaments','scorer/stats','scorer/settings'],ix=k=>ORD.indexOf(k.split('/').slice(0,2).join('/').replace(/^viewer/,'v')),a0=ix(from.replace(/^viewer\//,'v/')),a1=ix(key.replace(/^viewer\//,'v/'));
  root.dataset.dir=(a0>-1&&a1>-1&&a1<a0)?'back':'fwd';
  const t=document.startViewTransition(()=>{fn()});t.ready.catch(()=>{});t.updateCallbackDone?.catch(()=>{});
  if(kind==='morph')t.ready.then(()=>{const{x,y}=origin,rad=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
@@ -238,7 +238,7 @@ export function render(){
  }
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(friendlyErr(err.message))}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===(page==='recent'||page==='upcoming'?'live':page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===({recent:'live',upcoming:'live',team:'teams',tournament:'tournaments'}[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
  if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;fixHeadings();
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}

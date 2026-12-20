@@ -79,5 +79,5 @@ test('tournament fixture icon buttons have accessible names, in English and Hind
 });
 test('public viewer cards carry the same data-state hooks and a when-chip on upcoming',()=>{
  const v=read('viewer.js');
- assert.match(v,/lcard vcard mc" data-state="live"/);assert.match(v,/vcard mc" data-state="done"/);assert.match(v,/mc-upcoming" data-state=/);assert.match(v,/whenLabel\(item\.startsAt\)/);
+ assert.match(v,/lcard vcard vfx vfx-live" data-state="live"/);assert.match(v,/vcard vfx vfx-done" data-state="done"/);assert.match(v,/vfx vfx-up[^\n]*data-state=/);assert.match(v,/class="vfx-pill"/);
 });

@@ -14,6 +14,8 @@ export function makeViewerActions({notice,swapTab}){
   vmtab(el){S.pub.mtab=el.dataset.v;swapTab(el)},
   vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
   vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
+  vbtab(el){S.pub.bTab=el.dataset.v;swapTab(el)},    /* Teams | Players */
+  vttab(el){S.pub.tTab=el.dataset.v;swapTab(el)},    /* tournament: Points table | Matches */
   vshare(el){VW.shareMatch(el.dataset.id)},
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
   vplayershare(el){VW.sharePlayer(el.dataset.name)},

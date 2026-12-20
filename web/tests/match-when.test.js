@@ -82,7 +82,7 @@ test('every match hero (scorer + public viewer) has the date line', () => {
   reset();
   for(const m of S.db.matches)assert.match(V.match(m.id),/class="mh-when"/,'scorer hero '+m.id);
   for(const {id} of S.db.matches.slice(0,4))assert.match(VW.match(id),/class="mh-when"/,'viewer hero '+id);
-  assert.match(VW.recent(),/class="mc-sched"/);                           // result cards
+  assert.match(VW.recent(),/class="vfx-info"/);                           // result cards: one tidy date · venue block
   const css=read('consistency.css');assert.match(css,/\.mh-when\{/);
 });
 
