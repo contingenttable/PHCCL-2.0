@@ -1,7 +1,7 @@
 /* Live audience — engine (no DOM). Keeps one anonymous heartbeat going and exposes the latest counts.
    mode 'watch' : viewer tab → heartbeat every 25 s (counts as one watcher) and returns the counts
    mode 'read'  : signed-in staff → read-only snapshot every 30 s (does NOT count as a watcher)
-   mode 'off'   : nothing runs (no Supabase, scorer offline, register / toss / invite / broadcast screens)
+   mode 'off'   : nothing runs (no Supabase, scorer offline, toss / invite / broadcast screens)
    Heartbeats pause while the tab is hidden, so a backgrounded phone drops off after ~45 s — that is the honest number. */
 import {cloudReady,presencePing,onlineStats} from './cloud.js';
 

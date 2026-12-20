@@ -21,7 +21,7 @@ const {isViewerHash,FULL_ONLY_V}=await import('../route-mode.js');
 
 test('isViewerHash: spectator pages are lite, everything else is the full app',()=>{
  for(const h of['','#','#/','#/v/live','#/v/recent','#/v/stats','#/v/match/abc12345','#/v/player/Asha','#/v/rivalry/A/B','#/live','#/v/unknown-page','#/v/live?x=1'])assert.equal(isViewerHash(h),true,h);
- for(const h of['#/login','#/studio','#/home','#/score','#/matches','#/teams','#/me','#/settings','#/v/broadcast/abc','#/v/register','#/v/register/x','#/v/toss/'+'a'.repeat(48),'#/v/score-invite/'+'b'.repeat(48),'#/tournaments'])assert.equal(isViewerHash(h),false,h);
+ for(const h of['#/login','#/studio','#/home','#/score','#/matches','#/teams','#/me','#/settings','#/v/broadcast/abc','#/v/toss/'+'a'.repeat(48),'#/v/score-invite/'+'b'.repeat(48),'#/tournaments'])assert.equal(isViewerHash(h),false,h);
 });
 test('route-mode.js and app.js route() agree on which #/v/... pages are not spectator pages',()=>{
  const app=src('app.js'),body=app.slice(app.indexOf('const route=()=>{'),app.indexOf('const reduced='));
@@ -53,7 +53,7 @@ test('lite shell never imports scorer-only code',()=>{
  const seen=new Set(),walk=f=>{if(seen.has(f))return;seen.add(f);let s;try{s=src(f)}catch{return}
   for(const m of s.matchAll(/(?:^|\n)\s*import[^'"\n]*?from\s*['"]\.\/([^'"]+)['"]|(?:^|\n)\s*import\s*['"]\.\/([^'"]+)['"]/g))walk(m[1]||m[2])};
  walk('viewer-app.js');
- for(const bad of['app.js','views.js','views2.js','qm-wizard.js','qm-actions.js','qm-pages.js','register.js','broadcast.js','tournament.js','release-ui.js','xi-ui.js','demo.js','i18n.js','i18n-hi2.js','hindi-commentary.js','exporter.js'])
+ for(const bad of['app.js','views.js','views2.js','qm-wizard.js','qm-actions.js','qm-pages.js','broadcast.js','tournament.js','release-ui.js','xi-ui.js','demo.js','i18n.js','i18n-hi2.js','hindi-commentary.js','exporter.js'])
   assert.ok(!seen.has(bad),`${bad} must not be in the lite viewer's static graph (it would make every spectator download it)`);
  assert.ok(seen.has('viewer.js')&&seen.has('viewer-actions.js'));
 });
