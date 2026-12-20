@@ -24,12 +24,11 @@ import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,over
 const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
 const demoDb=lazy(()=>import('./demo.js'),'demoDb'),openUltimateCard=lazy(()=>import('./ultimate-card.js'),'openUltimateCard'),shareResultCard=lazy(()=>import('./resultcard.js'),'shareResultCard');
 const EX=()=>import('./exporter.js');
-import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,submitRegistration,listRegistrations,approveRegistration,rejectRegistration,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {momentsBetween,showMoments} from './moments.js';
 import * as BC from './broadcast.js';
-import {registerPage,mountRegister} from './register.js';
 import * as TOUCH from './touch.js';
 import {startSO,needsSO,soWinner} from './engine.js';
 import {xiSheet} from './xi-ui.js';
@@ -120,8 +119,7 @@ const route=()=>{
  const parts=(location.hash.replace(/^#\/?/,'')||'v/live').split('/');
  if(parts[0]==='v'){
   if(parts[1]==='broadcast'){const mid=decodeURIComponent(parts.slice(2).join('/'));return{mode:'broadcast',page:'broadcast',arg:mid}}
-  if(parts[1]==='register'){return{mode:'register',page:'register',arg:decodeURIComponent(parts.slice(2).join('/'))}}
-  if(parts[1]==='toss'){return{mode:'qm-toss',page:'toss',arg:tokenFromHash(location.hash,'toss')}}
+   if(parts[1]==='toss'){return{mode:'qm-toss',page:'toss',arg:tokenFromHash(location.hash,'toss')}}
   if(parts[1]==='score-invite'){return{mode:'qm-invite',page:'invite',arg:tokenFromHash(location.hash,'score-invite')}}
   const page=VW.PAGES[parts[1]]?parts[1]:'live';return{mode:'viewer',page,arg:decodeURIComponent(parts.slice(2).join('/'))}
  }
@@ -223,9 +221,6 @@ export function render(){
   if(r.mode==='broadcast'){
    view.innerHTML=BC.broadcastView(arg);
    BC.mountBroadcast(arg);
-  }else if(r.mode==='register'){
-   view.innerHTML=registerPage(arg);
-   mountRegister();
   }else if(r.mode==='qm-toss'){
    view.innerHTML=arg?tossPage():`<div class="card"><h3>This toss link is not valid</h3><p class="muted">Ask the Coordinator for a new link.</p></div>`;
    if(arg)mountToss(arg);
@@ -239,7 +234,7 @@ export function render(){
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(friendlyErr(err.message))}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===({recent:'live',upcoming:'live',team:'teams',tournament:'tournaments'}[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
- document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='register'?`Register team · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
+ document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
  if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;fixHeadings();
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  paintConn();
@@ -406,9 +401,6 @@ async function refreshPlayerPortal(){
  if(route().page==='me')render();
 }
 async function syncRoles(){G._cachedRole=await loadRole();G._roles=myRoles();G._rolesLoaded=true;return G._cachedRole}
-/* Pending registrations count (admins) → shown on the Settings button + a toast. */
-async function refreshPending(){try{const rows=await listRegistrations('pending');const n=Array.isArray(rows)?rows.length:0;
- if(n!==S.pendingRegs){const first=S.pendingRegs===undefined;S.pendingRegs=n;if(n&&first)notice(`${n} team registration${n>1?'s':''} waiting for approval — Settings → Team registrations`);if(['settings','me'].includes(route().page))render()}}catch{}}
 async function syncTeamRecord(t,{create=false}={}){
  if(!t||!cloudReady()||!loggedIn()||!isScorerRole())return;
  const roster=(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean);
@@ -479,13 +471,14 @@ async function hydrateLeague({announce=false}={}){
    skipCloud=true;
    S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
    S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
-   await mergeServerTeams().catch(()=>{});await backfillTeams();if(isAdmin())refreshPending();
+   await mergeServerTeams().catch(()=>{});await backfillTeams();
    S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from the cloud','ok');render();return;
   }
   await mergeServerTeams().catch(e=>console.warn('team merge',e.message));
   await backfillTeams();
-  if(isAdmin())refreshPending();
+  
   if(!leagueEmpty(S.db))await pushLeague(S.db);
+  publishSchedule(S.db).catch(e=>console.warn('schedule publish',e.message));
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
  if(['settings','me'].includes(route().page))render();
@@ -619,7 +612,7 @@ const fxName=f=>`${f.home?name(f.home):'TBD'} v ${f.away?name(f.away):'TBD'}`;
 const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id===id)),when=x=>`${fxName(x)} (${x.startsAt})`;return c.type==='ground'?`${c.venue}: ${when(a)} overlaps ${when(b)} by ${c.minutes} min.`:`${name(c.teamId)} plays ${when(a)} and ${when(b)} with only ${Math.max(0,c.minutes)} min between them.`};
 /* one report layout for BOTH the database Health check and the Match-day checklist */
 const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
-const checkRowsHtml=rows=>(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="reg-status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('');
+const checkRowsHtml=rows=>(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('');
 const VA=makeViewerActions({notice,swapTab});   /* every spectator tap (tabs, share, follow, calendar, reminder...) lives in viewer-actions.js, shared with the lite viewer */
 const A={
  async releaseplayer(el){const t=teamById(el.dataset.t||el.dataset.id);if(!t)return;if(!canReleasePlayer(t))return deny('release players from this team');
@@ -1124,65 +1117,6 @@ const A={
  async listscorers(){let rows;try{rows=await listScorers()}catch(err){return notice(err.message,'bad')}
   const s=openSheet('Approved scorers',`<div class="picklist">${(rows||[]).map(r=>`<div class="pick"><span><b>${esc(r.email)}</b><small>${esc(r.role)}</small></span><button type="button" class="btn sm danger" data-act="revokescorer" data-e="${esc(r.email)}" data-close>Remove</button></div>`).join('')||'<p class="muted">No scorers yet.</p>'}</div>`,{cls:'sm'})},
  async revokescorer(el){try{await revokeScorer(el.dataset.e);notice('Removed','ok')}catch(err){notice(err.message,'bad')}},
- async viewregs(){
-  let regs;try{regs=await listRegistrations('all')}catch(err){return notice(err.message,'bad')}
-  const s=openSheet('Team registrations',`<div class="reg-admin-panel" id="regPanel"></div>`,{cls:'wide'});
-  const panel=s.body.querySelector('#regPanel');
-  const drawReg=r=>{
-   const players=Array.isArray(r.players)?r.players.map(p=>`<span class="reg-player-tag">${esc(p.name||p)}</span>`).join(''):'';
-   return `<div class="reg-card" data-rid="${esc(r.id)}">
-    <div class="reg-card-head">
-     <div><h3>${esc(r.team_name)}</h3>
-     <div class="reg-card-meta">Captain: <b>${esc(r.captain)}</b> · ${esc(r.contact)} · ${esc(r.city||'')}</div></div>
-     <span class="reg-status-badge ${esc(r.status)}">${esc(r.status)}</span>
-    </div>
-    ${players?`<div class="reg-player-list">${players}</div>`:''}
-    ${r.notes?`<p class="mini muted">${esc(r.notes)}</p>`:''}
-    ${r.review_note?`<p class="mini">Review: ${esc(r.review_note)}</p>`:''}
-    ${r.status==='pending'?`<div class="reg-actions">
-      <button class="btn sm primary" data-act="approvereg" data-rid="${esc(r.id)}">${icon('check')}Approve</button>
-      <button class="btn sm danger" data-act="rejectreg" data-rid="${esc(r.id)}">${icon('x')}Reject</button>
-    </div>`:''}
-    ${r.status==='approved'?`<p class="mini ok">Approved${r.owner_email?` · Owner: ${esc(r.owner_email)}`:''}</p>`:''}
-   </div>`};
-   panel.innerHTML=regs.length?regs.map(drawReg).join(''):'<p class="muted pad">No registrations yet.</p>';
- },
- async approvereg(el){
-  const rid=el.dataset.rid;
-  let reg=null;
-  try{const all=await listRegistrations('all');reg=all.find(r=>r.id===rid)}catch{}
-  // The owner is very often a player too → let the admin say which squad slot is the owner, so the account becomes Team Admin + Scorer + Player in one step.
-  const names=[...new Set((Array.isArray(reg?.players)?reg.players:[]).map(p=>String(typeof p==='string'?p:p?.name||'').trim()).filter(Boolean))];
-  const cap=String(reg?.captain||'').trim();
-  const def=names.find(n=>normName(n)===normName(cap))||'';
-  const opts=[['','— the owner does not play —'],...names.map(n=>[n,n])];
-  if(cap&&!def)opts.push([cap,`${cap} (captain — will be added to the squad)`]);
-  const v=await formSheet('Approve team registration',[
-   {name:'teamname',label:'Team name in the league',required:true,maxlength:60,value:reg?.team_name||''},
-   {name:'email',label:'Team owner e-mail (optional)',placeholder:'captain@example.com',value:reg?.contact?.includes('@')?reg.contact:''},
-   {name:'ownerPlayer',label:'Owner also plays as',type:'select',value:def||(cap?cap:''),options:opts},
-   {name:'note',label:'Note to team (optional)',placeholder:'Welcome to the league!'},
-  ],{submit:'Approve & add team',note:'Creates the team. The owner becomes Team Admin + Scorer (and Player if you pick their squad name) — immediately if the account exists and its e-mail is confirmed, otherwise on their first sign-in with that e-mail.'});
-  if(!v||!v.teamname)return;
-  if(v.ownerPlayer&&!(v.email||'').trim())return notice('Enter the owner\u2019s e-mail to link them as a player','bad');
-  try{
-   // ONE database call: approve + create team + attach owner (+ link owner as player). Either everything happens or nothing does.
-   try{await approveRegistration(rid,v.note||'',(v.email||'').trim(),v.teamname.trim(),v.ownerPlayer||'')}catch(e){throw need008(e)}
-   S.pendingRegs=null;
-   const added=await mergeServerTeams();          // pull the new team into this device's league now
-   if(added||S.db.teams.some(t=>t.cloudId))FX.burst();
-   notice(`Team "${v.teamname}" approved and added to the league`,'ok');
-   if(cloudReady()&&loggedIn())pushLeague(S.db).catch(err=>notice('Saved — cloud backup: '+err.message,'bad'));
-   refreshPending();
-   A.viewregs();
-  }catch(err){notice(err.message,'bad')}
- },
- async rejectreg(el){
-  const rid=el.dataset.rid;
-  const v=await formSheet('Reject registration',[{name:'note',label:'Reason',required:true,placeholder:'e.g. Duplicate team name'}],{submit:'Reject',danger:true});
-  if(!v)return;
-  try{await rejectRegistration(rid,v.note);notice('Registration rejected');A.viewregs()}catch(err){notice(err.message,'bad')}
- },
  async assignscorer(){
   if(!S.db.teams.length)return notice('Create teams first','bad');
   const v=await formSheet('Assign someone to a team',[
@@ -1262,7 +1196,7 @@ const A={
   let rows;try{rows=await listAllUsers()}catch(err){return notice(err.message,'bad')}
   UM.sheet?.close();
   const COL={super_admin:'#ff9f43',admin:'#d9b76a',team_admin:'#4d7cff',scorer:'#34e5a0',player:'#a77bff',none:'var(--dim)'};
-  const chip=(ro,em)=>`<span class="reg-status-badge" style="background:color-mix(in srgb,${COL[ro]||'#666'} 18%,transparent);color:${COL[ro]||'var(--dim)'};border-color:color-mix(in srgb,${COL[ro]||'#666'} 38%,transparent)">${esc(ro)}${ro==='none'?'':`<button type="button" data-act="rmrole" data-e="${esc(em)}" data-r="${esc(ro)}" aria-label="Remove role ${esc(ro)}" title="Remove ${esc(ro)}" style="all:unset;cursor:pointer;margin-left:7px;opacity:.85">×</button>`}</span>`;
+  const chip=(ro,em)=>`<span class="status-badge" style="background:color-mix(in srgb,${COL[ro]||'#666'} 18%,transparent);color:${COL[ro]||'var(--dim)'};border-color:color-mix(in srgb,${COL[ro]||'#666'} 38%,transparent)">${esc(ro)}${ro==='none'?'':`<button type="button" data-act="rmrole" data-e="${esc(em)}" data-r="${esc(ro)}" aria-label="Remove role ${esc(ro)}" title="Remove ${esc(ro)}" style="all:unset;cursor:pointer;margin-left:7px;opacity:.85">×</button>`}</span>`;
   const me=myEmail();
   const row=r=>{const roles=(r.roles&&r.roles.length)?r.roles:[],self=r.email===me;
    return `<div class="pick um-row" data-q="${esc(r.email.toLowerCase())}" style="flex-direction:column;align-items:stretch;gap:8px"><span><b>${esc(r.email)}</b>${self?' <small>(you)</small>':''}<small style="display:block">${r.last_sign_in_at?'Last sign-in '+esc(fullStr(r.last_sign_in_at)):'Never signed in'}</small></span><span style="display:flex;gap:4px;flex-wrap:wrap">${(roles.length?roles:['none']).map(x=>chip(x,r.email)).join('')}</span><span style="display:flex;gap:6px;flex-wrap:wrap"><button type="button" class="btn sm" data-act="addrole" data-e="${esc(r.email)}">${icon('plus')}Role</button><button type="button" class="btn sm" data-act="userpw" data-e="${esc(r.email)}">${icon('lock')}Set password</button>${self?'':`<button type="button" class="btn sm danger" data-act="userdel" data-e="${esc(r.email)}">${icon('trash')}Delete</button>`}</span></div>`};
