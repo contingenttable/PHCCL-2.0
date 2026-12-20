@@ -15,6 +15,7 @@ export function makeViewerActions({notice,swapTab}){
   vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
   vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
   vbtab(el){S.pub.bTab=el.dataset.v;swapTab(el)},    /* Teams | Players */
+  vtmtab(el){S.pub.teamTab=el.dataset.v;swapTab(el)},   /* team page: Overview | Squad | Stats */
   vttab(el){S.pub.tTab=el.dataset.v;swapTab(el)},    /* tournament: Points table | Matches */
   vshare(el){VW.shareMatch(el.dataset.id)},
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},

@@ -15,7 +15,7 @@ import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady,fetchPublicOne} from './cloud.js';
 import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
-import {tabs,tile,tbl} from './ui.js';
+import {tabs,tile,tbl,formChips} from './ui.js';
 import {openSheet} from './sheets.js';
 import {worm,manhattan,donut} from './charts.js';
 const notice=(m,k='')=>{const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.className='toast show '+k;setTimeout(()=>t.classList.remove('show'),3600)};
@@ -33,7 +33,7 @@ import {winProbability} from './winprob.js';
 import {fixtureIcs} from './ics.js';
 import * as RM from './reminder.js';
 import {headToHead,partnershipRuns,rivalryOf} from './viewstats.js';
-export const sigOf=()=>snaps().map(x=>x.id+x.updatedAt).join('|');
+export const sigOf=()=>snaps().map(x=>x.id+x.updatedAt).join('|')+'|'+(S.pub.schedule?.updatedAt||'');
 
 /* ---------- small pieces ---------- */
 export const ballHtml=e=>{const f=ballFace(e);return `<span class="ball ${f.c}"><i>${esc(f.t)}</i></span>`};
@@ -358,7 +358,6 @@ function matchHero(id,s,tab='summary'){
 }
 const withBalls=s=>s.innings.filter(i=>i.balls>0||i.live);
 // Fan Zone feature removed (optional migration 016 deleted)
-export function fanCard(id,sIn){ return ''; }
 function tabSummary(id,s){
  const liveNow=isLive(s),cur=curInn(s),bp=bpOf(s),inns=s.innings.filter(i=>i.balls>0);
  const wpr=liveNow?winProbability(s):null;
@@ -373,7 +372,7 @@ function tabSummary(id,s){
  const h=headToHead(snaps(),s,id),h2h=h.played?`<div class="card h2h"><h3>Head to head · ${h.played} previous meeting${h.played>1?'s':''}</h3><a class="more rv-link" href="#/v/rivalry/${encodeURIComponent(h.a+'~'+h.b)}">Rivalry ${icon('next')}</a><div class="h2h-bar" role="img" aria-label="${esc(h.a)} ${h.aWins} wins, ${esc(h.b)} ${h.bWins} wins${h.ties?`, ${h.ties} tied`:''}"><span class="h2h-a" style="flex:${h.aWins||.0001}"></span>${h.ties?`<span class="h2h-t" style="flex:${h.ties}"></span>`:''}<span class="h2h-b" style="flex:${h.bWins||.0001}"></span></div><div class="h2h-n"><span><b>${h.aWins}</b> ${esc(h.a)}</span>${h.ties?`<span>${h.ties} tied</span>`:''}<span>${esc(h.b)} <b>${h.bWins}</b></span></div><div class="stack">${h.last.map(m=>`<a class="h2h-r" href="#/v/match/${esc(m.id)}"><span>${esc(m.result||'Completed')}</span>${icon('next','chev')}</a>`).join('')}</div></div>`:'';
  const tp=isDone(s)?topPerformer(s):null,tpCard=tp?`<div class="vcard tperf"><span class="gl-i">${icon('star')}</span><div><small>Top performer</small><b>${esc(tp.name)}</b><em>${esc(tp.line)}${tp.team?' · '+esc(tp.team):''}</em></div></div>`:'';
  const st=storyOf(s,getLang()),storyCard=st.length?`<div class="vcard story"><h3 class="pl-h">Match story</h3><ol class="story-l">${st.map(x=>`<li><span class="st-i">${icon(x.icon)}</span><span>${esc(x.text)}</span></li>`).join('')}</ol></div>`:'';
- return `${fanCard(id,s)}${tpCard}${storyCard}${strip}${wpBar}<div class="grid2">${inns.map(top).join('')}</div><div class="grid2">${inns.map(key).join('')}</div>${h2h}`;
+ return `${tpCard}${storyCard}${strip}${wpBar}<div class="grid2">${inns.map(top).join('')}</div><div class="grid2">${inns.map(key).join('')}</div>${h2h}`;
 }
 function tabScorecard(id,s){
  const bp=bpOf(s),list=withBalls(s);
@@ -573,9 +572,10 @@ function leagueModel(){
   for(const inn of s.innings){const bt=T(inn.batting),bw=T(inn.bowling);
    inn.batters.forEach(b=>b.name&&bt&&bt.players.add(b.name));inn.bowlers.forEach(b=>b.name&&bw&&bw.players.add(b.name))}
  }
+ for(const st of S.pub.schedule?.teams||[]){const t=T(st.name);if(t)st.players.forEach(p=>p&&t.players.add(p))}
  for(const u of up)[[u.home,u.homeLogo],[u.away,u.awayLogo]].forEach(([n,lg])=>{const t=T(n);if(!t)return;if(lg&&!t.logo)t.logo=lg;t.upcoming.push(u);t.tours.add(bUp(u)||FRIENDLY)});
  const bat=new Map(agg.allBat.map(b=>[b.name,b])),bowl=new Map(agg.allBowl.map(b=>[b.name,b]));
- const list=[...teams.values()].map(t=>({...t,players:[...t.players],rec:rec.get(t.name)||{played:0,won:0,lost:0,tied:0,runs:0,rr:0}})).sort((a,b)=>b.rec.won-a.rec.won||a.name.localeCompare(b.name));
+ const list=[...teams.values()].map(t=>({...t,players:[...t.players],live:t.matches.some(x=>isLive(x.snap)),rec:rec.get(t.name)||{played:0,won:0,lost:0,tied:0,runs:0,rr:0}})).sort((a,b)=>b.rec.won-a.rec.won||a.name.localeCompare(b.name));
  const seen=new Set(),players=[];
  for(const t of list)for(const n of t.players){if(seen.has(n))continue;seen.add(n);players.push({name:n,team:t.name,runs:bat.get(n)?.runs||0,wkts:bowl.get(n)?.wickets||0,played:bat.has(n)||bowl.has(n)})}
  players.sort((a,b)=>b.runs-a.runs||b.wkts-a.wkts||a.name.localeCompare(b.name));
@@ -584,15 +584,29 @@ function leagueModel(){
 const pStat=p=>[p.runs?`${p.runs} runs`:'',p.wkts?`${p.wkts} wkts`:''].filter(Boolean).join(' · ')||(p.played?'–':'');
 const emptyCard=(ic,h,p)=>`<div class="vcard idle"><div class="idle-ball">${icon(ic)}</div><h3>${h}</h3><p class="muted">${p}</p></div>`;
 
+/* last five finished results, newest first: W / L / T (same chips the admin team cards use) */
+const formOf=t=>t.matches.filter(x=>isDone(x.snap)).sort((a,b)=>(Date.parse(b.updatedAt)||0)-(Date.parse(a.updatedAt)||0)).slice(0,5).map(x=>x.snap.winner?(x.snap.winner===t.name?'W':'L'):'T');
+const winPct=r=>r.played?Math.round(r.won*100/r.played):0;
+/* Same markup (and CSS) as the admin Teams / Players pages, so both sides look and behave alike. */
+const vSearch=ph=>`<label class="pdir-search">${icon('search')}<input class="search" data-input="vq" type="search" placeholder="${ph}" value="${esc(S.pub.q||'')}" aria-label="${ph}" maxlength="60" autocomplete="off"></label>`;
+const vPlayerCard=(p,i)=>`<a class="pcd" href="#/v/player/${encodeURIComponent(p.name)}" style="--h:${hueOf(p.name)};--i:${Math.min(i,12)}" aria-label="${esc(p.name)}, ${esc(p.team)}"><div class="pcd-h">${avatar(p.name,'lg')}<div class="pcd-id"><b class="pcd-n">${esc(p.name)}</b><span class="pcd-t"><i></i>${esc(p.team)}</span></div>${icon('next','pcd-go')}</div>${p.played?`<div class="pcd-s"><span><b>${p.runs}</b><small>Runs</small></span><span><b>${p.wkts}</b><small>Wkts</small></span></div>`:`<div class="pcd-new">${icon('clock','chip-sm-ic')}Yet to play a match</div>`}</a>`;
+
 export function teams(){
- if(loading())return vbar(tabs([['teams','Teams'],['players','Players']],'teams','vbtab','fit'),'Teams & Players')+`<div class="mt">${skelSquad(4)}</div>`;
- const m=leagueModel(),tab=S.pub.bTab==='players'?'players':'teams';
- const tr=t=>`<a class="vli" href="#/v/team/${encodeURIComponent(t.name)}">${teamAvatar(t.name,'lg',t.logo)}<span class="vli-m"><b>${esc(t.name)}</b><small>${t.players.length} player${t.players.length===1?'':'s'}${t.rec.played?` · ${t.rec.played} played`:''}</small></span><span class="vli-r">${t.rec.played?`<b>${t.rec.won}W</b> ${t.rec.lost}L`:''}</span>${icon('next','chev')}</a>`;
- const pr=p=>`<a class="vli" href="#/v/player/${encodeURIComponent(p.name)}">${avatar(p.name,'sm')}<span class="vli-m"><b>${esc(p.name)}</b><small>${esc(p.team)}</small></span><span class="vli-r">${esc(pStat(p))}</span>${icon('next','chev')}</a>`;
- const body=tab==='teams'
-  ?(m.teams.length?`<div class="vcard vflist">${m.teams.map(tr).join('')}</div>`:emptyCard('users','No teams yet','Teams appear here once matches are published.'))
-  :(m.players.length?`<div class="vcard vflist">${m.players.map(pr).join('')}</div>`:emptyCard('users','No players yet','Players appear here once squads or scorecards are published.'));
- return vbar(tabs([['teams','Teams'],['players','Players']],tab,'vbtab','fit'),'Teams & Players')+banner()+`<div class="mt">${body}</div>`;
+ const tb=(a)=>tabs([['teams','Teams'],['players','Players']],a,'vbtab','fit');
+ if(loading())return vbar(tb('teams'),'Teams & Players')+`<div class="mt">${skelSquad(4)}</div>`;
+ const m=leagueModel(),tab=S.pub.bTab==='players'?'players':'teams',q=String(S.pub.q||'').trim().toLowerCase();
+ const tc=t=>{const r=t.rec,pl=t.players.length;
+  return `<a class="tcard card" href="#/v/team/${encodeURIComponent(t.name)}"><div class="tc-h">${teamAvatar(t.name,'xl',t.logo)}<div><b>${esc(t.name)}</b><small>${pl} player${pl===1?'':'s'}${t.live?' · <span class="chip live chip-xs">LIVE</span>':''}</small></div></div><div class="tc-rec"><strong>${r.won}<i>–</i>${r.lost}</strong><small>${winPct(r)}% win · ${r.played} played</small></div>${formChips(formOf(t))}</a>`};
+ let body;
+ if(tab==='teams')body=m.teams.length?`<div class="grid3 tgrid">${m.teams.map(tc).join('')}</div>`:emptyCard('users','No teams yet','Teams appear here once the league publishes them.');
+ else{
+  const shown=m.players.filter(p=>!q||p.name.toLowerCase().includes(q)||p.team.toLowerCase().includes(q)).sort((a,b)=>a.name.localeCompare(b.name));
+  body=`<section class="pdir"><div class="pdir-top"><div><span class="eyebrow">Everyone in the league</span><h2>Players <span class="chip chip-xs">${shown.length}${shown.length!==m.players.length?` / ${m.players.length}`:''}</span></h2></div>${vSearch('Search name or team')}</div>`
+   +(!m.players.length?emptyCard('users','No players yet','Players appear here once squads or scorecards are published.')
+    :!shown.length?emptyCard('search','No players match','Try a different name or team.')
+    :`<div class="pdir-grid">${shown.map(vPlayerCard).join('')}</div>`)+`</section>`;
+ }
+ return vbar(tb(tab),'Teams & Players')+banner()+`<div class="mt">${body}</div>`;
 }
 
 export function team(name){
@@ -600,31 +614,43 @@ export function team(name){
  if(loading())return vhead('Team','Team','',back)+skelBoard();
  const m=leagueModel(),t=m.by.get(name);
  if(!t)return vhead('Team',name&&name.length<60?name:'Team not found','',back)+banner()+`<div class="mt">${emptyCard('users','Team not found','It may not have any published matches yet.')}</div>`;
- const r=t.rec,cell=(l,v)=>`<div><strong>${v}</strong><small>${l}</small></div>`;
- const squad=t.players.map(n=>({name:n,runs:m.bat.get(n)?.runs||0,wkts:m.bowl.get(n)?.wickets||0,played:m.bat.has(n)||m.bowl.has(n)})).sort((a,b)=>b.runs-a.runs||b.wkts-a.wkts||a.name.localeCompare(b.name));
- const sr=p=>`<a class="vli" href="#/v/player/${encodeURIComponent(p.name)}">${avatar(p.name,'sm')}<span class="vli-m"><b>${esc(p.name)}</b></span><span class="vli-r">${esc(pStat(p))}</span>${icon('next','chev')}</a>`;
+ const tab=['overview','squad','stats'].includes(S.pub.teamTab)?S.pub.teamTab:'overview',r=t.rec,f=formOf(t);
+ const squad=t.players.map(n=>({name:n,team:t.name,runs:m.bat.get(n)?.runs||0,wkts:m.bowl.get(n)?.wickets||0,played:m.bat.has(n)||m.bowl.has(n)})).sort((a,b)=>b.runs+b.wkts*20-a.runs-a.wkts*20||a.name.localeCompare(b.name));
+ const bestBat=squad.filter(p=>p.runs>0).sort((a,b)=>b.runs-a.runs)[0],bestBowl=squad.filter(p=>p.wkts>0).sort((a,b)=>b.wkts-a.wkts)[0];
+ const star=(k,p,v,u)=>p?`<a class="perf card" href="#/v/player/${encodeURIComponent(p.name)}"><span class="eyebrow">${k}</span><div class="pf-main">${avatar(p.name,'lg')}<div><b>${esc(p.name)}</b><small>${esc(t.name)}</small></div><strong>${v}<em>${u}</em></strong></div></a>`:'';
  const opp=s=>s.teamA===name?s.teamB:s.teamA,sc=s=>{const i=inningsOf(s,name);return i?`${i.runs}/${i.wickets}`:''};
  const mr=x=>{const s=x.snap,live=isLive(s);return `<a class="vli" href="#/v/match/${esc(x.id)}"><span class="vli-m"><b>vs ${esc(opp(s))}</b><small>${esc(live?'Live now':isDone(s)?(s.result||'Completed'):'Not started')}</small></span><span class="vli-r">${live?'<span class="chip live">LIVE</span>':esc(sc(s))}</span>${icon('next','chev')}</a>`};
  const ur=u=>`<div class="vli"><span class="vli-m"><b>vs ${esc(u.home===name?u.away:u.home)}</b><small>${esc([vfxDate(u.startsAt,true)||'Date TBD',u.venue].filter(Boolean).join(' · '))}</small></span></div>`;
- const ms=t.matches.slice(0,12);
- return vhead('Team',t.name,`${t.players.length} players${t.tours.size?` · ${[...t.tours].slice(0,2).join(', ')}`:''}`,back)+banner()
-  +`<div class="mt"><div class="vcard vsum">${cell('Played',r.played)}${cell('Won',r.won)}${cell('Lost',r.lost)}${cell('Tied',r.tied)}</div>`
-  +(t.upcoming.length?`<h3 class="pl-h">Upcoming</h3><div class="vcard vflist">${t.upcoming.map(ur).join('')}</div>`:'')
-  +`<h3 class="pl-h">Squad</h3>${squad.length?`<div class="vcard vflist">${squad.map(sr).join('')}</div>`:emptyCard('users','No squad yet','Players appear once a squad or scorecard is published.')}`
-  +(ms.length?`<h3 class="pl-h">Matches</h3><div class="vcard vflist">${ms.map(mr).join('')}</div>`:'')+`</div>`;
+ const banner_=`<section class="banner-p card"><div class="bp-bg" style="--h:${hueOf(t.name)}"></div><div class="bp-in">${teamAvatar(t.name,'xxl',t.logo)}<div class="bp-t"><span class="eyebrow">Team</span><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.players.length} players</span><span class="chip">${r.played} matches</span>${formChips(f)}</div></div></div></section>`;
+ let body;
+ if(tab==='overview'){
+  const ms=t.matches.slice(0,12);
+  body=`<div class="stat-strip">${tile('Played',r.played)}${tile('Won',r.won)}${tile('Lost',r.lost)}${tile('Tied',r.tied)}</div>`
+   +((bestBat||bestBowl)?`<div class="grid2">${star('Top batter',bestBat,bestBat?.runs,'runs')}${star('Top bowler',bestBowl,bestBowl?.wkts,'wkts')}</div>`:'')
+   +(t.upcoming.length?`<div class="sect"><h2>Upcoming <span class="chip chip-xs">${t.upcoming.length}</span></h2></div><div class="vcard vflist">${t.upcoming.map(ur).join('')}</div>`:'')
+   +(ms.length?`<div class="sect"><h2>Matches <span class="chip chip-xs">${t.matches.length}</span></h2></div><div class="vcard vflist">${ms.map(mr).join('')}</div>`:'');
+ }else if(tab==='squad'){
+  body=`<div class="row between"><h2>Squad <span class="chip chip-xs">${squad.length}</span></h2></div>`
+   +(squad.length?`<div class="pdir-grid sq-grid">${squad.map(vPlayerCard).join('')}</div>`:emptyCard('users','No squad yet','Players appear once a squad or scorecard is published.'));
+ }else{
+  body=`<div class="card"><h3>Record</h3><div class="tiles2">${tile('Win rate',winPct(r)+'%')}${tile('Runs scored',r.runs||0)}${tile('Net run rate',r.rr?(r.rr>=0?'+':'')+r.rr.toFixed(2):'—')}${tile('Matches',r.played)}</div></div>`;
+ }
+ return vhead('Team',t.name,'',back)+banner()+banner_+tabs([['overview','Overview'],['squad','Squad'],['stats','Stats']],tab,'vtmtab','fit stick')+`<div class="mt stack">${body}</div>`;
 }
 
 function tourModel(){
  const rows=snaps(),up=upcomingItems(),map=new Map(),G=n=>{n=String(n||'').trim()||FRIENDLY;if(!map.has(n))map.set(n,{name:n,rows:[],up:[],teams:new Set(),at:0});return map.get(n)};
  for(const x of rows){const g=G(x.snap.tournament);g.rows.push(x);g.teams.add(x.snap.teamA);g.teams.add(x.snap.teamB);g.at=Math.max(g.at,Date.parse(x.updatedAt)||0)}
  for(const u of up){const g=G(bUp(u));g.up.push(u);g.teams.add(u.home);g.teams.add(u.away)}
+ for(const st of S.pub.schedule?.tournaments||[]){const g=G(st.name);st.groups.forEach(gr=>gr.teams.forEach(n=>g.teams.add(n)))}
  const list=[...map.values()].map(g=>({...g,teams:[...g.teams].filter(n=>n&&n!=='TBD'),live:g.rows.filter(x=>isLive(x.snap)).length,done:g.rows.filter(x=>isDone(x.snap)).length}));
  list.sort((a,b)=>(b.live>0)-(a.live>0)||(a.name===FRIENDLY)-(b.name===FRIENDLY)||b.at-a.at);
  return {list,by:new Map(list.map(g=>[g.name,g]))};
 }
 /* points table from finished published matches: win 2 · tie / no result 1 · ties broken by wins, then net run rate */
-function pointsTable(rows){
+function pointsTable(rows,names=[]){
  const t=new Map(),R=n=>{if(!t.has(n))t.set(n,{name:n,p:0,w:0,l:0,t:0,nr:0,pts:0,rf:0,of:0,ra:0,oa:0});return t.get(n)};
+ names.forEach(R);
  for(const {snap:s} of rows){if(!isDone(s))continue;const a=R(s.teamA),b=R(s.teamB);
   if(!started(s)){a.p++;b.p++;a.nr++;b.nr++;a.pts++;b.pts++;continue}
   a.p++;b.p++;
@@ -647,14 +673,17 @@ export function tournament(name){
  if(loading())return vhead('Tournament','Tournament','',back)+skelBoard();
  const g=tourModel().by.get(name);
  if(!g)return vhead('Tournament',name&&name.length<80?name:'Not found','',back)+banner()+`<div class="mt">${emptyCard('trophy','Tournament not found','It may not have any published matches yet.')}</div>`;
- const hasTable=g.name!==FRIENDLY&&g.done>0,tab=hasTable&&S.pub.tTab!=='matches'?'table':'matches';
+ const sg=(S.pub.schedule?.tournaments||[]).find(x=>x.name===g.name)?.groups||[],hasTable=g.name!==FRIENDLY&&(g.done>0||sg.length>0),tab=hasTable&&S.pub.tTab!=='matches'?'table':'matches';
  const fav=followed(),lv=g.rows.filter(x=>isLive(x.snap)),dn=g.rows.filter(x=>isDone(x.snap));
  const grid=cards=>`<div class="lgrid">${cards.join('')}</div>`;
  const sect=(h,cards)=>cards.length?`<h3 class="pl-h">${h}</h3>${grid(cards)}`:'';
  let body;
  if(tab==='table'){
-  const tb=pointsTable(g.rows).map((r,k)=>[`<span class="vt-n"><em>${k+1}</em><a class="plink" href="#/v/team/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b></a></span>`,r.p,r.w,r.l,`<b>${r.pts}</b>`,(r.nrr>=0?'+':'')+r.nrr.toFixed(2)]);
-  body=`<div class="vcard vtable">${tbl(['Team','P','W','L','Pts','NRR'],tb,'vtbl')}</div><p class="muted c">Win 2 · tie or no result 1 · ties are not shown separately · from published matches.</p>`;
+  const heads=['Team','P','W','L','Pts','NRR'],line=(r,k)=>[`<span class="vt-n"><em>${k+1}</em><a class="plink" href="#/v/team/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b></a></span>`,r.p,r.w,r.l,`<b>${r.pts}</b>`,(r.nrr>=0?'+':'')+r.nrr.toFixed(2)],
+   one=(rows,names)=>`<div class="vcard vtable">${tbl(heads,pointsTable(rows,names).map(line),'vtbl')}</div>`;
+  /* Group-wise: one table per group (a match counts for a group only when both teams belong to it, so knockout games never leak in). */
+  body=(sg.length?sg.map(gr=>{const set=new Set(gr.teams);return `<h3 class="pl-h">${esc(gr.name)}</h3>${one(g.rows.filter(x=>set.has(x.snap.teamA)&&set.has(x.snap.teamB)),gr.teams)}`}).join(''):one(g.rows,[]))
+   +`<p class="muted c">Win 2 · tie or no result 1 · ties broken by wins, then net run rate · from published matches.</p>`;
  }else body=sect('Live',favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map(liveCard))+sect('Upcoming',favFirst(g.up,x=>[x.home,x.away],fav).map(upcomingCardSimple))+sect('Completed',favFirst(dn,x=>[x.snap.teamA,x.snap.teamB],fav).map(resultCard))
   ||emptyCard('trophy','No matches yet','Fixtures and results appear here as they are published.');
  return vhead('Tournament',g.name,`${g.teams.length} teams · ${g.rows.length+g.up.length} matches`,back)+banner()

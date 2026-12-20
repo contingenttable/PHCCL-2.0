@@ -89,13 +89,6 @@ export function formatProb(prob) {
   return Math.round(prob * 100) + '%';
 }
 
-// Get color for probability bar
-export function probColor(prob, team) {
-  // Return CSS-friendly color based on probability
-  if (prob >= 0.8) return team === 'batting' ? '#22c55e' : '#ef4444'; // green/red
-  if (prob >= 0.6) return team === 'batting' ? '#84cc16' : '#f97316'; // lime/orange
-  return '#6b7280'; // gray - even match
-}
 
 // Phase detection for phase-wise stats
 export function detectPhase(balls, totalBalls, powerplayOvers = 2, deathOvers = 2) {
