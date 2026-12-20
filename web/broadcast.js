@@ -4,6 +4,7 @@
    ───────────────────────────────────────────────────────────────────────────── */
 import {esc, icon, avatar} from './util.js';
 import {S} from './state.js';
+import {slot,slotRgb} from './accent.js';
 import {ballFace, isLive, isDone} from './snapshot.js';
 import {snaps, roll, setRoll, initRolls} from './viewer.js';
 
@@ -110,10 +111,10 @@ function _startLoop() {
   if (!_rafId) { ensureCanvas(); _rafId = requestAnimationFrame(_loop); }
 }
 
-const SPARK_C   = ['#d9b76a','#d9b76a','#7db6ff','#a77bff','#fff'];
-const CONFETTI_C = ['#d9b76a','#f6e7bd','#d9b76a','#7db6ff','#a77bff','#e6c880','#ff5d7a'];
+const SPARK_C   = () => [slot(),slot(),'#7db6ff','#a77bff','#fff'];
+const CONFETTI_C = () => [slot(),'#f6e7bd',slot(),'#7db6ff','#a77bff',slot('e6c880'),'#ff5d7a'];
 
-function sparks(x, y, color = '#d9b76a', n = 30) {
+function sparks(x, y, color = slot(), n = 30) {
   if (reduced()) return;
   _startLoop();
   for (let i = 0; i < n; i++) {
@@ -131,6 +132,7 @@ function confetti(big = true) {
   _startLoop();
   const n = big ? 150 : 50;
   const cx = innerWidth / 2, cy = innerHeight * 0.38;
+  const cc = CONFETTI_C();
   for (let i = 0; i < n; i++) {
     const a = big
       ? Math.random() * Math.PI * 2
@@ -142,7 +144,7 @@ function confetti(big = true) {
       vx:Math.cos(a)*v, vy:Math.sin(a)*v-(big?4:2),
       g:.22, drag:.993, rot:Math.random()*6, vr:(Math.random()-.5)*.4,
       s:3+Math.random()*(big?6:4),
-      c:CONFETTI_C[i % CONFETTI_C.length],
+      c:cc[i % cc.length],
       life:100+Math.random()*80});
   }
 }
@@ -158,7 +160,7 @@ function rings(x, y, color = '#ff4d6d') {
   }
 }
 
-function floatText(text, x, y, color = '#d9b76a') {
+function floatText(text, x, y, color = slot()) {
   if (reduced()) return;
   _startLoop();
   _parts.push({kind:'text', text, x, y,
@@ -223,8 +225,8 @@ export function reactToUpdate(id, snap) {
     if (lb.bat === 6 && !lb.ot && !lb.wide && !lb.noBall) {
       shake(12, 500);
       confetti(true);
-      floatText('MAXIMUM!', innerWidth/2, innerHeight*.26, '#d9b76a');
-      sparks(innerWidth/2, innerHeight*.4, '#d9b76a', 44);
+      floatText('MAXIMUM!', innerWidth/2, innerHeight*.26, slot());
+      sparks(innerWidth/2, innerHeight*.4, slot(), 44);
       overlay(
         `<div class="bc-ov-six">
           <span class="bc-ov-num">6</span>
@@ -284,8 +286,8 @@ function _spawnDuck(name) {
   duck.className = 'bc-duck-icon';
   duck.setAttribute('aria-hidden', 'true');
   duck.innerHTML = `<svg viewBox="0 0 40 30" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <ellipse cx="20" cy="20" rx="12" ry="8" fill="#e6c880" opacity=".92"/>
-    <circle  cx="28" cy="14" r="5.5" fill="#e6c880"/>
+    <ellipse cx="20" cy="20" rx="12" ry="8" fill="${slot('e6c880')}" opacity=".92"/>
+    <circle  cx="28" cy="14" r="5.5" fill="${slot('e6c880')}"/>
     <circle  cx="30" cy="13" r="1.4" fill="#222"/>
     <path d="M33 12.5 Q37 11 36.5 14 Q35 15.5 33 14" fill="#ff9900"/>
     <path d="M10 24 L6 28 M12 24 L8 28" stroke="#ff9900" stroke-width="2" stroke-linecap="round"/>
@@ -303,6 +305,7 @@ function startMesh(canvas) {
   if (!canvas || reduced()) return;
   const ctx = canvas.getContext('2d');
   let t = 0;
+  const glow = `rgba(${slotRgb()},.14)`;
   function draw() {
     canvas.width  = innerWidth;
     canvas.height = innerHeight;
@@ -310,7 +313,7 @@ function startMesh(canvas) {
     const blobs = [
       {px:.20+.09*Math.sin(t*.38), py:.26+.07*Math.cos(t*.29), r:.4,  c:'rgba(38,78,170,.20)'},
       {px:.78+.08*Math.cos(t*.32), py:.18+.09*Math.sin(t*.43), r:.36, c:'rgba(38,78,170,.18)'},
-      {px:.55+.07*Math.sin(t*.27), py:.86+.06*Math.cos(t*.5),  r:.42, c:'rgba(217,183,106,.14)'},
+      {px:.55+.07*Math.sin(t*.27), py:.86+.06*Math.cos(t*.5),  r:.42, c:glow},
     ];
     for (const b of blobs) {
       const grd = ctx.createRadialGradient(b.px*innerWidth, b.py*innerHeight, 0,

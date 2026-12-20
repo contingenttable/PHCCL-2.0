@@ -382,7 +382,7 @@ function statusLine(s,liveNow){
 function soLine(s){const o=s.so;if(!o)return '';
  const sc=o.teams.map(t=>`${esc(t.name)} ${t.runs}/${t.wickets}${t.overs?` (${esc(t.overs)})`:''}`).join(' · ');
  return `<p class="mini c so-line"><b>Super Over${o.round>1?' #'+o.round:''}</b> · ${sc}${o.status==='completed'?(o.winner?` · ${esc(o.winner)} won`:' · tied'):' · live'}</p>`}
-function matchHero(id,s){
+function matchHero(id,s,tab='summary'){
  const liveNow=isLive(s),done=isDone(s),cur=curInn(s),res=statusLine(s,liveNow);
  const meta=[s.tournament||'Friendly',`${s.overs} overs`,s.venue].filter(Boolean).join(' · ');
  const side=team=>{const i=inningsOf(s,team),n=s.innings.indexOf(i),win=s.winner===team;
@@ -390,7 +390,7 @@ function matchHero(id,s){
    ?`<strong>${roll(i.runs,`${id}:${n}:r`)}<i>/</i>${roll(i.wickets,`${id}:${n}:w`)}</strong><small>${esc(i.overs)} ov</small>`
    :`<strong class="dim">—</strong><small>Yet to bat</small>`}</div>`};
  const toss=s.toss&&s.toss.winner?`<p class="mini c">${esc(s.toss.winner)} won the toss and chose to ${s.toss.elected==='bowl'?'bowl':'bat'}</p>`:'';
- return `<section class="mhero card" data-live="${esc(id)}">
+ return `<section class="mhero card${tab==='summary'?'':' mh-compact'}" data-live="${esc(id)}">
   <div class="mh-top"><span class="chip ${done?'done':liveNow?'live':''}">${done?'RESULT':liveNow?'LIVE':'UPCOMING'}</span><small>${esc(meta)}</small></div>
   ${whenHero(s)}
   <div class="mh-row">${side(s.teamA)}<span class="vs">VS</span>${side(s.teamB)}</div>
@@ -475,7 +475,7 @@ export function match(id){
  if(!row)return vhead('Match centre','Match not found','',back)+`<div class="mt"><div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>Match not found</h3><p class="muted">It may not be published yet or was removed.</p><a class="btn primary" href="#/v/live">Live scores</a></div></div>`;
  const s=row.snap,tab=['summary','scorecard','commentary','analysis','squads'].includes(S.pub.mtab)?S.pub.mtab:'summary';
  const body=tab==='scorecard'?tabScorecard(id,s):tab==='commentary'?tabCommentary(id,s):tab==='analysis'?tabAnalysis(id,s):tab==='squads'?tabSquads(id,s):tabSummary(id,s);
- return vhead('Match centre',`${s.teamA} vs ${s.teamB}`,'',back)+banner()+matchHero(id,s)
+ return vhead('Match centre',`${s.teamA} vs ${s.teamB}`,'',back).replace('class="vhead"','class="vhead vh-sm"')+banner()+matchHero(id,s,tab)
   +tabs([['summary','Summary'],['scorecard','Scorecard'],['commentary','Commentary'],['analysis','Analysis'],['squads','Squads']],tab,'vmtab','fit stick')
   +`<div class="mt stack">${body}</div>`;
 }

@@ -18,6 +18,7 @@ import {matchLink} from './sharecard.js';
 import {fullStr,timeStr,localDay} from './dt.js';
 import * as V from './views.js';
 import * as W from './views2.js';
+import {setAccent} from './accent.js';
 import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,overthrowSheet,searchSheet} from './sheets.js';
 /* rarely used pieces load on demand to keep the first load small */
 const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
@@ -170,6 +171,7 @@ function swapTab(el){
  view.setAttribute('data-stable','');
  const sy=window.scrollY;
  mt.replaceWith(nmt);
+ {const oh=view.querySelector('.mhero'),nh=tmp.querySelector('.mhero');if(oh&&nh&&oh.className!==nh.className)oh.className=nh.className}   /* match-centre hero shrinks once you leave Summary */
  barsOld.forEach((b,i)=>{const nb=barsNew[i],ob=[...b.children],nn=[...nb.children];
   if(ob.length!==nn.length){b.innerHTML=nb.innerHTML;return}
   ob.forEach((x,k)=>{x.className=nn[k].className;x.setAttribute('aria-selected',nn[k].getAttribute('aria-selected'))})});
@@ -1096,6 +1098,7 @@ const A={
  async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${localDay()}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
+ accent(el){setAccent(el.dataset.v);render()},
  langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
   if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();

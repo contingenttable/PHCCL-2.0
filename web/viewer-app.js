@@ -64,6 +64,7 @@ function swapTab(el){
  view.setAttribute('data-stable','');
  const sy=window.scrollY;
  mt.replaceWith(nmt);
+ {const oh=view.querySelector('.mhero'),nh=tmp.querySelector('.mhero');if(oh&&nh&&oh.className!==nh.className)oh.className=nh.className}   /* hero shrinks once you leave Summary */
  barsOld.forEach((b,i)=>{const nb=barsNew[i],ob=[...b.children],nn=[...nb.children];
   if(ob.length!==nn.length){b.innerHTML=nb.innerHTML;return}
   ob.forEach((x,k)=>{x.className=nn[k].className;x.setAttribute('aria-selected',nn[k].getAttribute('aria-selected'))})});
