@@ -38,6 +38,7 @@ const done=db=>db.matches.find(m=>m.status==='completed'),live=db=>db.matches.fi
 const screens=db=>[
  ['home','#/home'],['score','#/score'],['teams','#/teams'],['team',`#/team/${db.teams[0].id}`],['matches','#/matches'],
  ['match-result',`#/match/${done(db).id}`],...(live(db)?[['match-live',`#/match/${live(db).id}`]]:[]),
+ ['match-scorecard',`#/match/${done(db).id}`,'Scorecard'],['player',`#/player/${db.players[0].id}`],
  ['tournaments','#/tournaments'],['stats','#/stats'],['lineup','#/lineup'],['me','#/me'],
  /* public viewer: without a cloud these show their offline / empty states, which must still render cleanly */
  ['viewer-live','#/v/live'],['viewer-upcoming','#/v/upcoming'],['viewer-stats','#/v/stats']];
@@ -64,7 +65,7 @@ const png=async f=>PNG.sync.read(await readFile(f));
 if(!existsSync(join(DIST,'index.html'))){console.error('dist/ not found — run `npm run build` first.');process.exit(2)}
 await new Promise(r=>server.listen(0,r));const port=server.address().port;
 const exe=process.env.CHROME_PATH||undefined;
-const browser=await chromium.launch({executablePath:exe});
+const browser=await chromium.launch({executablePath:exe,args:process.env.NOSANDBOX?['--no-sandbox','--disable-gpu']:[]});
 const db=seed(),list=screens(db).filter(([n])=>!ONLY||n.includes(ONLY));
 await Promise.all([mkdir(BASE,{recursive:true}),rm(CUR,{recursive:true,force:true}).then(()=>mkdir(CUR,{recursive:true})),rm(DIFF,{recursive:true,force:true}).then(()=>mkdir(DIFF,{recursive:true}))]);
 const failures=[];let checked=0;
@@ -77,9 +78,9 @@ for(const vp of VIEWPORTS){
  const page=await ctx.newPage(),errs=[];
  page.on('pageerror',e=>errs.push('pageerror: '+e.message));
  page.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text().slice(0,160))});
- for(const [name,hash] of list){
+ for(const [name,hash,clickText] of list){
   const id=`${name}.${vp.id}`;errs.length=0;
-  await page.goto(`http://localhost:${port}/${hash}`);await page.waitForTimeout(900);
+  await page.goto(`http://localhost:${port}/${hash}`);await page.waitForTimeout(900);if(clickText){await page.getByText(clickText,{exact:true}).first().click();await page.waitForTimeout(400)}
   await page.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'});
   const a=await page.evaluate(audit),problems=[];let note='';
   if(errs.length)problems.push(...errs.slice(0,3));

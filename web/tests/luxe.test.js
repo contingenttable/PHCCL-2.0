@@ -26,7 +26,7 @@ test('new Home components do not reuse existing class names',()=>{
 
 test('viewer uses the single brand accent; reduced motion respected',()=>{
   const css=read('luxe.css');
-  assert.match(css,/body\[data-mode=viewer\]\{--acc:#d9b76a/);
+  assert.match(css,/body\[data-mode=viewer\]\{--acc:var\(--g-d9b76a,#d9b76a\)/);
   assert.match(css,/prefers-reduced-motion/);
   assert.match(css,/data-theme=light/);
 });

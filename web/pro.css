@@ -113,7 +113,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .fb i{display:block;width:100%;border-radius:9px 9px 4px 4px;transform-origin:bottom;
  background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));animation:fbGrow .7s var(--ease-out,ease-out) both}
 .fb.no i{background:linear-gradient(180deg,#a9d8ff,var(--info))}
-.fb.mid i{background:linear-gradient(180deg,#ecd292,#34d1bf)}
+.fb.mid i{background:linear-gradient(180deg,var(--g-ecd292,#ecd292),#34d1bf)}
 .fb.hi i{background:linear-gradient(180deg,#ffe7a8,var(--gold))}
 .fb.duck i{background:var(--danger);opacity:.7}
 .fb small{font-size:10px;margin-bottom:4px}

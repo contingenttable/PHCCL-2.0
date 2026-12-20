@@ -14,7 +14,8 @@ import {whenStr} from './dt.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
 import {accountHero,securityCard} from './account-ui.js';
-import {setCard,actionTile,fileTile,themeTile,setTabs,kpi} from './settings-ui.js';
+import {setCard,actionTile,fileTile,themeTile,accentTile,setTabs,kpi} from './settings-ui.js';
+import {ACCENTS,getAccent} from './accent.js';
 import {getCloud,viaGateway,cloudReady,loggedIn,isAdmin,isSuperAdmin,myRoles,hasRole,loginUser} from './cloud.js';
 import {who,pinSet,pinIsDefault} from './gate.js';
 import {canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canLinkPlayer,canReleasePlayer} from './perms.js';
@@ -263,7 +264,7 @@ export function stats(){
  const filter=`<select class="sel" data-change="statsT" aria-label="Tournament filter"><option value="">All matches</option>${db.tournaments.map(t=>`<option value="${esc(t.id)}"${t.id===tid?' selected':''}>${esc(t.name)}</option>`).join('')}</select>`;
  let body='';
  if(tab==='leaders'){
-  body=`<div class="grid3">${leaderboards(db,tid).map((b,i)=>`<section class="card board-c"><div class="bc-h"><h3>${esc(b.title)}</h3><span class="unit">${esc(b.unit)}</span></div>${b.rows.slice(0,5).map((r,k)=>`<a class="lrow${k===0?' first':''}" href="#/player/${esc(r.id)}"><span class="rk">${k+1}</span>${av(r.id,k===0?'md':'sm')}<span class="ln"><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></span><strong>${esc(r.value)}</strong></a>`).join('')||'<p class="muted pad">No data yet.</p>'}</section>`).join('')}</div>`;
+  body=`<div class="grid3">${leaderboards(db,tid).map((b,i)=>`<section class="card board-c"><div class="bc-h"><h3>${esc(b.title)}</h3><span class="unit">${esc(b.unit)}</span></div>${b.rows.slice(0,5).map((r,k)=>`<a class="lrow${k===0?' first':''}" href="#/player/${esc(r.id)}"><span class="rk">${k+1}</span>${av(r.id,'md')}<span class="ln"><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></span><strong>${esc(r.value)}</strong></a>`).join('')||'<p class="muted pad">No data yet.</p>'}</section>`).join('')}</div>`;
  }else if(tab==='batting'){
   const t=statTables(db,tid).bat;body=`<div class="card flush">${t.length?tbl(['Player','M','Inn','NO','Runs','HS','Avg','SR','4s','6s','50+'],t.map(r=>[`<span class="tcell">${av(r.id,'sm')}${pl(r.id)}</span>`,r.matches,r.inns,r.no,`<b>${r.runs}</b>`,`${r.hs}${r.hsNo?'*':''}`,fx(r.average,1),fx(r.strikeRate,1),r.fours,r.sixes,r.f50+r.f100]),'wide'):'<p class="muted pad">No batting data yet.</p>'}</div>`;
  }else if(tab==='bowling'){
@@ -329,6 +330,7 @@ export function settings({embedded=false}={}){
 
  /* ── General ── */
  const general=setCard({ic:'sun',title:'Appearance',desc:'Dark is easier on the eyes at night matches; light is crisp in bright sun.',body:`<div class="theme-grid">${themeTile('auto','Auto',theme)}${themeTile('dark','Dark',theme)}${themeTile('light','Light',theme)}</div>`})
+  +setCard({ic:'star',title:'Theme colour',desc:'Pick the accent colour used across the app. Saved on this device only.',body:`<div class="accent-grid" role="group" aria-label="Theme colour">${ACCENTS.map(a=>accentTile(a,getAccent())).join('')}</div>`})
  +setCard({ic:'download',title:'Your data',desc:cloudReady()&&loggedIn()
    ?'Teams, players and matches are saved on this device <b>and</b> in your private cloud account. They restore automatically on any device you sign into.'
    :'Data lives only on this device. Connect to the cloud to sync across devices.',

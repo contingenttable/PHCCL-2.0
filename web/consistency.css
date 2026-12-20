@@ -145,3 +145,60 @@ body .brand .logo,body[data-mode=viewer] .vtop .brand .logo{width:46px;height:46
 @media (max-width:640px){body .brand .logo,body[data-mode=viewer] .vtop .brand .logo{width:42px;height:42px}}
 
 .gate-ball-icon img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(0,0,0,.4))}
+
+/* ── Touch: no tap target under 44px on phones/tablets ─────────────────────────────
+   Earlier layers sized several controls at 30–38px AFTER ux.css had set 44px. Real size for primary actions;
+   small secondary pills keep their compact look and get an invisible 44px hit area instead. */
+@media(pointer:coarse){
+ .upd .btn,.upd-x{min-height:44px}
+ .upd-x{min-width:44px;width:44px;height:44px}
+ .mc:not(.vmh) .mc-foot .btn.sm.mc-start{height:44px}
+ body[data-mode=viewer] .vtop-r .icon-btn{width:44px;height:44px;min-width:44px!important}
+ body[data-mode=viewer] .vtop-r .btn.sm{min-height:44px}
+ .mc:not(.vmh) .mc-sched .mc-cal,.mc:not(.vmh) .mc-sched .mc-rem,.mc:not(.vmh) .mc-sched .mc-wa{position:relative}
+ .mc:not(.vmh) .mc-sched .mc-cal::after,.mc:not(.vmh) .mc-sched .mc-rem::after,.mc:not(.vmh) .mc-sched .mc-wa::after{content:"";position:absolute;inset:-7px -3px}
+}
+
+/* ── Match card: one surface, flat sections ───────────────────────────────────────────────
+   Used by scorer fixtures, the public arena and Live Centre (.mc / .lcard). Earlier layers drew the batting row, chase meter,
+   this-over strip, crease line and schedule chip as separate boxed cards INSIDE the card. They are now plain sections divided
+   by hairlines; the batting side is marked with a thin accent bar instead of a filled box. */
+html body .mc:not(.vmh) .mc-row{background:none;border:0;border-radius:0;box-shadow:inset 3px 0 0 transparent;padding:6px 0 6px 12px}
+html body .mc:not(.vmh) .mc-row:is(.cur,.win){background:none;border:0;border-radius:0;padding:6px 0 6px 12px;box-shadow:inset 3px 0 0 var(--acc)}
+html body .mc:not(.vmh) :is(.lc-meter,.lc-over,.lc-crease,.mc-sched){background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:10px 0 2px;margin-top:10px}
+html body .mc:not(.vmh) .lc-crease{padding-top:8px;margin-top:8px}
+html body .mc:not(.vmh) .chip.live{box-shadow:none}
+
+/* ── Header: icon controls are quiet; only Go live and the account avatar carry weight ───────
+   Search / watch / theme used to be three raised tiles on every page. */
+html body header.top .top-r .icon-btn{background:none;border-color:transparent;box-shadow:none}
+html body header.top .top-r .icon-btn:hover{background:var(--acc-soft)}
+html body header.top .top-r .icon-btn:active{background:var(--acc-soft);transform:none}
+html body header.top .top-r{gap:2px}
+html body[data-mode=viewer] .vtop-r .icon-btn{background:none;border-color:transparent;box-shadow:none}
+html body[data-mode=viewer] .vtop-r .icon-btn:hover{background:var(--acc-soft)}html body[data-mode=viewer] .vtop-r .btn.sm.vstudio{background:none;border-color:transparent;box-shadow:none}
+
+/* ── Scorecard tables: fit the phone, no box inside the innings card ────────────────────────
+   The batting table was 4px wider than its scroller, which clipped the SR column on 390px screens. */
+html body .card.inn .tscroll{border:0;border-radius:0;background:none;box-shadow:none}
+@media(max-width:480px){
+ html body .card.inn .tbl :is(th,td){padding-inline:5px}
+ html body .card.inn .tbl :is(th,td):first-child{padding-left:10px}
+}
+
+/* ── Player profile: stats are plain cells, not boxes inside boxes ─────────────────────────── */
+@media(max-width:640px){
+ html body .bp-stats{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:6px;border-top:1px solid var(--line)}
+ html body .bp-stats .bp-stat{grid-column:span 2;background:none;border:0;border-radius:0;box-shadow:none;padding:10px 4px}
+ html body .bp-stats .bp-stat:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--line)}
+ html body .bp-stats .bp-stat:is(:nth-child(2),:nth-child(3),:nth-child(5)){border-left:1px solid var(--line)}
+ html body .bp-stats .bp-stat.mvp-c{grid-column:span 3}
+}
+html body .disc-grid{gap:0}
+html body .disc-grid>div{background:none;border-radius:0;padding:10px 6px;border-top:1px solid var(--line)}
+html body .disc-grid>div:not(:nth-child(3n+1)){border-left:1px solid var(--line)}
+/* a discipline with no data (e.g. bowling for a pure batter) is one quiet line, not a 145px card */
+html body .card.disc.dim .disc-big{display:none}
+html body .card.disc.dim{padding-block:14px}
+
+html body .card.disc.dim{align-self:start}
