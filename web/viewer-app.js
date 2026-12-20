@@ -144,6 +144,7 @@ const A={
  themetoggle(){const cur=document.documentElement.dataset.theme;localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme()},
  toviewer(){location.hash='#/v/live'},
 };
+document.addEventListener('input',e=>{if(e.target.dataset?.input==='vq'){S.pub.q=e.target.value;render()}});
 document.addEventListener('click',e=>{const c=e.target.closest('[data-vt]');if(c){S.vtId=c.dataset.vt;c.style.viewTransitionName='vt-card'}},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.disabled||el.dataset.busy)return;const fn=A[el.dataset.act];if(!fn)return;
  const fail=err=>{console.error(err);notice(err.message||'Something went wrong','bad')};

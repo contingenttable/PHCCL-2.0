@@ -6,6 +6,7 @@ import * as RM from './reminder.js';
 import {S} from './state.js';
 import {friendlyErr} from './util.js';
 import {getLang} from './lang.js';
+import {openQr} from './qr-share.js';
 
 export function makeViewerActions({notice,swapTab}){
  const fixtureOf=el=>({id:el.dataset.id,home:el.dataset.h,away:el.dataset.a,startsAt:el.dataset.s,venue:el.dataset.v,tournament:el.dataset.t});
@@ -15,7 +16,9 @@ export function makeViewerActions({notice,swapTab}){
   vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
   vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
   vbtab(el){S.pub.bTab=el.dataset.v;swapTab(el)},    /* Teams | Players */
+  vtmtab(el){S.pub.teamTab=el.dataset.v;swapTab(el)},   /* team page: Overview | Squad | Stats */
   vttab(el){S.pub.tTab=el.dataset.v;swapTab(el)},    /* tournament: Points table | Matches */
+  qrshow(el){openQr(el.dataset.k,el.dataset.v,el.dataset.l,{notice})},   /* QR for a match / team / player page */
   vshare(el){VW.shareMatch(el.dataset.id)},
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
   vplayershare(el){VW.sharePlayer(el.dataset.name)},

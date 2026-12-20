@@ -25,7 +25,7 @@ import {resolveLinkedPlayer,teamCapacities,selfLinkChoices} from './identity.js'
 
 /* ---------- TEAMS ---------- */
 export function teams(){
- const db=S.db;
+ const db=S.db,tab=S.ui.teamsTab==='players'?'players':'teams';
  const myIds=new Set(S.myTeamIds||[]),capOf=Object.fromEntries(teamCapacities(db,S.myTeamRows||[],myRoles()).map(c=>[c.team.id,c.capacity]));
  const pf=S.profile||null,pn=x=>String(x||'').trim().toLowerCase(),isProfTeam=t=>!!pf&&((pf.team_id&&(t.id===String(pf.team_id)||t.cloudId===String(pf.team_id)))||(pf.team_name&&pn(t.name)===pn(pf.team_name)));
  const sorted=db.teams.slice().sort((a,b)=>(isProfTeam(b)-isProfTeam(a))||0);
@@ -34,8 +34,8 @@ export function teams(){
  const hero=myT&&pf?`<a class="myteam-hero card" href="#/team/${esc(myT.id)}">${av(myT.id,'xl')}<div class="mth-t"><span class="eyebrow">Your team</span><b>${esc(myT.name)}</b><small>${me?`Playing as <strong>${esc(me.name)}</strong> · `:''}${myT.roster.length} in the squad</small></div><span class="btn sm primary">${icon('users')}View squad</span></a>`:'';
  if(S.dirState==='loading'&&!db.teams.length)return head('Teams & players',{eyebrow:'Squads'})+skelSquad(6);
  return head('Teams & players',{eyebrow:'Squads',actions:canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>`:''})
-  +hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to apply the latest database update.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
-  +playerDirectory();
+  +tabs([['teams','Teams'],['players','Players']],tab,'tmtab','fit')+(tab==='players'?playerDirectory():hero+(db.teams.length?`<div class="grid3 tgrid">${cards}</div>`:empty('No teams yet',canCreateTeam()?'Create a team and add players, or load the demo league.':(S.dirErr==='missing'?'The league directory is not switched on yet — ask the league admin to apply the latest database update.':loggedIn()&&cloudReady()?'Teams and squads appear here as soon as the league admin publishes them. Pull down / reopen in a moment.':'Teams appear here once the league admin approves registrations.'),canCreateTeam()?`<button class="btn primary" data-act="newteam">${icon('plus')}New team</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}`:''))
+  );
 }
 
 /* ---------- TEAM PROFILE ---------- */
@@ -48,7 +48,7 @@ function upcomingXi(db,t){
 export function team(id){
  const db=S.db,p=teamProfile(db,id);if(!p&&S.dirState==='loading')return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+skelSquad(4);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
  const t=p.team,tab=['overview','squad','stats'].includes(S.ui.teamTab)?S.ui.teamTab:'overview',canManage=canEditTeam(t);
- const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${[...t.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${av(t.id,'xxl')}<div class="bp-t"><span class="eyebrow">Team</span><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.roster.length} players</span><span class="chip">${p.played.length} matches</span>${formChips(p.form)}</div></div><div class="bp-r">${ring(p.winPct,fx(p.winPct,0)+'%','Win rate')}</div></div>${canManage?`<div class="bp-actions"><button class="btn primary sm" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn sm" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>${p.played.length?'':`<button class="btn sm danger icon-only" data-act="delteam" data-id="${esc(t.id)}" aria-label="Delete team" title="Delete team">${icon('trash')}</button>`}</div>`:''}</section>`;
+ const banner=`<section class="banner-p card"><div class="bp-bg" style="--h:${[...t.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${av(t.id,'xxl')}<div class="bp-t"><span class="eyebrow">Team</span><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.roster.length} players</span><span class="chip">${p.played.length} matches</span>${formChips(p.form)}</div><div class="chips"><button type="button" class="btn sm" data-act="qrshow" data-k="team" data-v="${esc(t.name)}" data-l="${esc(t.name)}">${icon('qr')}QR</button></div></div><div class="bp-r">${ring(p.winPct,fx(p.winPct,0)+'%','Win rate')}</div></div>${canManage?`<div class="bp-actions"><button class="btn primary sm" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn sm" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>${p.played.length?'':`<button class="btn sm danger icon-only" data-act="delteam" data-id="${esc(t.id)}" aria-label="Delete team" title="Delete team">${icon('trash')}</button>`}</div>`:''}</section>`;
  const tiles=`<div class="stat-strip">${tile('Played',p.res.length)}${tile('Won',p.won)}${tile('Lost',p.lost)}${tile('Tied',p.tied)}${tile('Avg score',fx(p.avg,0),`RR ${fx(p.rr,2)}`)}${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—')}</div>`;
  let body='';
  if(tab==='overview'){
@@ -105,7 +105,7 @@ export function player(id){
      ${designationTag}
      ${p.pom?`<span class="chip gold">${icon('award')} ${p.pom}× POM</span>`:''}
     </div>
-    <button type="button" class="btn sm primary ucard-open" data-act="ucard" data-id="${esc(id)}">${icon('star')}Player card</button>
+    <button type="button" class="btn sm primary ucard-open" data-act="ucard" data-id="${esc(id)}">${icon('star')}Player card</button> <button type="button" class="btn sm" data-act="qrshow" data-k="player" data-v="${esc(p.name)}" data-l="${esc(p.name)}">${icon('qr')}QR</button>
    </div>
   </div>
   <div class="bp-stats">
@@ -343,14 +343,13 @@ export function settings({embedded=false}={}){
 
  /* ── People ── */
  const peopleHtml=canPeople?setCard({ic:'users',title:'People &amp; access',badge:roleBadge,cls:'wide',tone:sa?'gold':'',
-  desc:sa?'Create accounts, add or remove roles, reset passwords, review team registrations and assign people to teams. Everything about a person (roles, password, delete) is inside <b>Manage users</b>.':'Approve scorers, review team registrations, and assign scorers or Team Admins to teams.',
+  desc:sa?'Create accounts, add or remove roles, reset passwords and assign people to teams. Everything about a person (roles, password, delete) is inside <b>Manage users</b>.':'Approve scorers, and assign scorers or Team Admins to teams.',
   body:`<div class="act-grid">
    ${sa?actionTile({act:'listallusers',ic:'users',label:'Manage users',desc:'Roles, passwords, delete',primary:true}):actionTile({act:'addscorer',ic:'plus',label:'Approve scorer',desc:'Let an account score matches',primary:true})+actionTile({act:'listscorers',ic:'users',label:'View scorers',desc:'See and remove scorers'})}
-   ${actionTile({act:'viewregs',ic:'check',label:'Team registrations',desc:S.pendingRegs?`${S.pendingRegs} waiting for review`:'Review new team sign-ups',primary:!!S.pendingRegs,badge:S.pendingRegs||0})}
    ${actionTile({act:'assignscorer',ic:'link',label:'Assign scorer / Team Admin',desc:'Rights are per team'})}
    ${actionTile({act:'linkplayer',ic:'user',label:'Link player account',desc:'Connect a login to a squad player'})}
    ${actionTile({act:'listmatches',ic:'radio',label:'Match assignments',desc:'Who scores which match'})}
-  </div><p class="mini" style="margin-top:12px">Team owners can register at <a href="#/v/register" style="color:var(--acc-text)">#/v/register</a></p>`}):'';
+  </div>`}):'';
 
  /* ── System ── */
  const rules=cloudReady()&&loggedIn()&&sa?setCard({ic:'shield',title:'Match rules &amp; health',badge:roleBadge,tone:'gold',desc:'Set who may score matches, check the system and read the audit log. The database enforces these rules.',
@@ -371,14 +370,14 @@ export function settings({embedded=false}={}){
  const panel=(k,html)=>`<div class="set-panel" data-panel="${k}"${k===cur?'':' hidden'}>${html}</div>`;
  const kpis=`<div class="set-kpis">${kpi(S.db.teams.length,'Teams')}${kpi(S.db.players.length,'Players')}${kpi(S.db.matches.length,'Matches')}</div>`;
  return `<div class="set-hero">${embedded?'':head('Settings',{eyebrow:'Preferences & data'})}${cloudBanner}${kpis}</div>`
-  +(avail.length>1?setTabs(avail,cur,{people:S.pendingRegs||0}):'')
+  +(avail.length>1?setTabs(avail,cur,{}):'')
   +panel('general',general)+(canPeople?panel('people',peopleHtml):'')+(canSystem?panel('system',systemHtml):'')
   +`<p class="mini c mt">PHCCL · rev 16 · Free &amp; open assets: Lucide icons (ISC), Manrope &amp; DM Sans (OFL), no tracking, works offline.</p>`;
 }
 
 /* ---------- MY ACCOUNT: every hat the signed-in account wears — roles, per-team rights, and which squad player it is ---------- */
 export function me(){
- const rs=myRoles(),info={super_admin:['Super Admin','Full control: all users, roles, registrations, settings'],admin:['Admin','Approve teams and scorers, manage the league'],team_admin:['Team Admin','Manage the team(s) you are Team Admin of, and their squads'],scorer:['Scorer','Score matches and go live'],player:['Player','Your own stats and fixtures']};
+ const rs=myRoles(),info={super_admin:['Super Admin','Full control: all users, roles, settings'],admin:['Admin','Approve teams and scorers, manage the league'],team_admin:['Team Admin','Manage the team(s) you are Team Admin of, and their squads'],scorer:['Scorer','Score matches and go live'],player:['Player','Your own stats and fixtures']};
  const p=S.profile,pl=resolveLinkedPlayer(S.db,p);
  const caps=teamCapacities(S.db,S.myTeamRows||[],rs);
  const manages=hasRole('team_admin')||isAdmin();
@@ -397,7 +396,7 @@ export function me(){
   :choices.length?`<section class="card pad"><h3>Do you play too?</h3><p class="muted">Team Admins and owners are often players. Link your account to your squad slot to see your own stats here — you keep every role you already have.</p><div class="row"><button class="btn primary" data-act="linkme">${icon('users')}Link me to a player</button></div></section>`
   :hasRole('player')?`<section class="card pad"><h3>Linked player</h3><p class="muted">Your account has the Player role but is not linked to a squad player yet. Ask your Team Admin or a league admin to link it.</p></section>`:'';
  const canSet=!cloudReady()||isAdmin()||isSuperAdmin(),mt=canSet&&S.ui.meTab==='settings'?'settings':'account';
- const mtabs=canSet?tabs([['account','Account'],['settings',`Settings${S.pendingRegs?' \u00b7 '+S.pendingRegs:''}`]],mt,'metab'):'';
+ const mtabs=canSet?tabs([['account','Account'],['settings','Settings']],mt,'metab'):'';
  if(mt==='settings')return head('My account',{eyebrow:'Profile, security & settings'})+mtabs+settings({embedded:true});
  return head('My account',{eyebrow:'Profile & security'})+mtabs+accountHero()+securityCard()
  +`<section class="card pad"><h3>What your roles allow</h3><p class="muted">One account can hold several roles at once${both?' — here you are both a Team Admin and a Player':''}.</p>

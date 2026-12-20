@@ -54,4 +54,3 @@ export function fixtureCard(f,{teamId,now=Date.now(),ok=false,can=false,name=x=>
   <div class="fxc-side">${xi}${act}</div>
  </article>`;
 }
-export const fixtureList=(fixtures,opts)=>`<div class="fxc-list">${fixtures.map(f=>fixtureCard(f,opts)).join('')}</div>`;

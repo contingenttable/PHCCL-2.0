@@ -59,29 +59,6 @@ export function playersCsv(db,tid=''){
  }
  return toCsv(rows);
 }
-/* Phase-wise stats export (powerplay / middle / death) */
-export function phaseStatsCsv(m,db){
- const rows=[['Innings','Team','Phase','Runs','Wickets','Balls','Overs','Run rate','4s','6s']];
- m.innings.forEach((inn,i)=>{
-  const phases=getPhaseStats(inn,m.rules);
-  for(const [name,stats] of Object.entries(phases)){
-   const bp=m.rules?.ballsPerOver||6;
-   rows.push([
-    i+1,
-    pname(db,inn.batting),
-    name.charAt(0).toUpperCase()+name.slice(1),
-    stats.runs,
-    stats.wickets,
-    stats.balls,
-    oversOf(stats.balls,bp),
-    f2(stats.runRate),
-    stats.fours,
-    stats.sixes
-   ]);
-  }
- });
- return toCsv([[`${pname(db,m.teamA)} vs ${pname(db,m.teamB)} - Phase-wise Statistics`],[],...rows]);
-}
 /* Match summary CSV - comprehensive single-row export */
 export function matchSummaryCsv(db,tournamentId=''){
  const matches=tournamentId?db.matches.filter(m=>m.tournamentId===tournamentId):db.matches;

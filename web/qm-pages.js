@@ -8,7 +8,7 @@ import {tossView} from './qm-toss.js';
 import {clock} from './qm-time.js';
 
 const msg=e=>/not valid any more/i.test(String(e?.message))?'This link has expired or was already replaced. Ask the Coordinator for a new one.':String(e?.message||e||'Something went wrong');
-const shell=(title,inner)=>`<div class="reg-root"><a class="bc-crumb" href="#/v/live">${icon('back')}Back to live scores</a><div class="card" style="display:grid;gap:12px"><span class="eyebrow">Qwick Match</span><h1 style="margin:0">${esc(title)}</h1><div id="qp">${inner}</div></div></div>`;
+const shell=(title,inner)=>`<div class="page-root"><a class="bc-crumb" href="#/v/live">${icon('back')}Back to live scores</a><div class="card" style="display:grid;gap:12px"><span class="eyebrow">Qwick Match</span><h1 style="margin:0">${esc(title)}</h1><div id="qp">${inner}</div></div></div>`;
 
 export const tossPage=()=>shell('Match toss',skeletonCards(1));
 export function mountToss(token){

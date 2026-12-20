@@ -116,3 +116,29 @@
 .pp-pick .pp-role{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pp-pick .pp-stats{font-size:12px;color:var(--dim);margin-top:1px}
 .pp-pick .chev{flex:0 0 auto;opacity:.4}
+
+/* ---- Phone declutter (all pages) ---- */
+@media(max-width:699px){
+ /* bottom bar: only the open tab keeps its label, the rest are icons (less noise, bigger tap targets) */
+ .nav .ni:not(.on):not(.fab) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+ .nav .ni{padding:10px 2px 8px}
+ /* filter chips become one swipeable row instead of a wall of wrapped buttons */
+ .pchips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+ .pchips::-webkit-scrollbar{display:none}.pchips .pchip{flex:none}
+ /* sort row and tab strips: single scrollable line */
+ .pdir-tools{gap:8px}.pdir-ctl{max-width:100%;overflow-x:auto;scrollbar-width:none}
+ .pdir-top{flex-direction:column;align-items:stretch;gap:10px}.pdir-search{width:100%}
+ /* cards breathe: one per row, tighter padding, no hover-only extras */
+ .grid3,.tgrid{grid-template-columns:1fr!important;gap:10px}
+ .stat-strip{grid-template-columns:repeat(2,1fr)}
+ .banner-p .bp-r{display:none}
+ .bp-in{gap:12px}.bp-t h1{font-size:22px}
+ .foot{display:none}
+}
+
+/* QR sheet (match / team / player) */
+.qrs{display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.qrs-t{text-align:center;margin:0}.qrs-t b{display:block;font-size:18px;overflow-wrap:anywhere}.qrs-t small{color:var(--muted)}
+.qrs .qm-qr svg{width:min(260px,66vw);height:min(260px,66vw)}
+.qrs .qm-link{display:flex;gap:8px}.qrs .qm-link input{flex:1;min-width:0}
+.vhead .icon-btn[data-act=qrshow]{margin-left:auto}
