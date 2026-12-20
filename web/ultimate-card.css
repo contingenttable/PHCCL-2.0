@@ -17,17 +17,17 @@
 .uc-ovr span{font:800 15px Manrope,sans-serif;letter-spacing:.18em;color:var(--c1);margin-top:4px}
 .uc-tm{margin-left:auto;width:44px;height:44px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:rgba(255,255,255,.1);box-shadow:0 0 0 2px color-mix(in srgb,var(--c1) 70%,transparent);order:3}
 .uc-tm img{width:100%;height:100%;object-fit:contain}.uc-tm i{font:800 15px Manrope,sans-serif;font-style:normal}
-.uc-tier{position:absolute;right:56px;top:4px;font:800 9px Manrope,sans-serif;letter-spacing:.22em;color:var(--c1);font-style:normal;white-space:nowrap}
+.uc-tier{position:absolute;right:56px;top:4px;font:800 12px Manrope,sans-serif;letter-spacing:.22em;color:var(--c1);font-style:normal;white-space:nowrap}
 .uc-photo{position:absolute;left:50%;top:21%;transform:translateX(-50%);width:50%;aspect-ratio:1;z-index:1}
 .uc-photo .av{width:100%;height:100%;font-size:clamp(46px,14vw,62px);box-shadow:0 0 0 3px var(--c1),0 18px 40px -14px color-mix(in srgb,var(--c1) 80%,#000)}
 .uc-photo .av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
 .uc-name{position:absolute;left:10px;right:10px;top:60.5%;margin:0;text-align:center;text-transform:uppercase;z-index:2;font:800 clamp(17px,5.2vw,22px)/1.1 Manrope,sans-serif;letter-spacing:.04em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.uc-des{position:absolute;left:0;right:0;top:67.5%;text-align:center;font:700 9.5px Manrope,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--c1);z-index:2}
+.uc-des{position:absolute;left:0;right:0;top:67.5%;text-align:center;font:700 12px Manrope,sans-serif;letter-spacing:.24em;text-transform:uppercase;color:var(--c1);z-index:2}
 .uc-stats{position:absolute;left:18px;right:18px;top:72%;display:grid;grid-template-columns:repeat(3,1fr);gap:6px 4px;z-index:2;padding-top:8px;border-top:1px solid color-mix(in srgb,var(--c1) 40%,transparent)}
-.uc-stats span{display:grid;justify-items:center;font:700 9px Manrope,sans-serif;letter-spacing:.14em;color:var(--c1)}
+.uc-stats span{display:grid;justify-items:center;font:700 12px Manrope,sans-serif;letter-spacing:.14em;color:var(--c1)}
 .uc-stats b{font:800 19px/1.15 Manrope,sans-serif;color:#fff;font-variant-numeric:tabular-nums}
-.uc-foot{position:absolute;left:18px;right:18px;bottom:11px;display:flex;gap:8px;justify-content:space-between;font:600 9px 'DM Sans',sans-serif;color:#aab2c0;z-index:2;white-space:nowrap}
-.uc-foot strong{font:800 9px Manrope,sans-serif;letter-spacing:.2em;color:var(--c1)}.uc-foot span:nth-child(2){overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center}
+.uc-foot{position:absolute;left:18px;right:18px;bottom:11px;display:flex;gap:8px;justify-content:space-between;font:600 12px 'DM Sans',sans-serif;color:#aab2c0;z-index:2;white-space:nowrap}
+.uc-foot strong{font:800 12px Manrope,sans-serif;letter-spacing:.2em;color:var(--c1)}.uc-foot span:nth-child(2){overflow:hidden;text-overflow:ellipsis;flex:1;text-align:center}
 .uc-note{text-align:center;margin:12px 6px 4px;font-size:13px}
 .uc-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
 /* reveal: the card flips in from its back with a foil flash; legends also get a slow pulse */

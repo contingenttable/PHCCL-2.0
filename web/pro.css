@@ -80,7 +80,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
  background:color-mix(in srgb,var(--surface-2) 62%,transparent);border:1px solid var(--line);
  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
 .bp-stat b{display:block;font:800 clamp(20px,4.4vw,30px)/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.035em}
-.bp-stat small{display:block;margin-top:3px;font:800 9.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bp-stat small{display:block;margin-top:3px;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.09em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:640px){.bp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.bp-stat.mvp-c{grid-column:1/-1}}
 .bp-stat.mvp-c{background:linear-gradient(180deg,color-mix(in srgb,var(--gold) 20%,var(--surface-2)),color-mix(in srgb,var(--gold) 6%,var(--surface)));border-color:color-mix(in srgb,var(--gold) 45%,transparent)}
 .bp-stat.mvp-c b{color:var(--gold)}
@@ -102,7 +102,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .disc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
 .disc-grid>div{padding:10px 4px;border-radius:12px;background:var(--tray);box-shadow:inset 0 2px 5px var(--tray-lo);text-align:center;min-width:0}
 .disc-grid b{display:block;font:800 17px Manrope,'DM Sans',system-ui,sans-serif}
-.disc-grid small{display:block;font-size:10px;text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.disc-grid small{display:block;font-size:12px;text-transform:uppercase;letter-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* form chart */
 .fb-sum{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
@@ -116,8 +116,8 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .fb.mid i{background:linear-gradient(180deg,var(--g-ecd292,#ecd292),#34d1bf)}
 .fb.hi i{background:linear-gradient(180deg,#ffe7a8,var(--gold))}
 .fb.duck i{background:var(--danger);opacity:.7}
-.fb small{font-size:10px;margin-bottom:4px}
-.fb-leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--muted)}
+.fb small{font-size:12px;margin-bottom:4px}
+.fb-leg{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:var(--muted)}
 .fb-leg span{display:inline-flex;align-items:center;gap:6px}
 .fb-leg .k{width:10px;height:10px;border-radius:3px;background:var(--acc-text)}
 .fb-leg .k.no{background:var(--info)}.fb-leg .k.mid{background:#34d1bf}.fb-leg .k.hi{background:var(--gold)}
@@ -130,7 +130,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .badges.v2 .badge small{line-height:1.25}
 .bprog{width:84%;height:5px;border-radius:9px;background:var(--surface-3);overflow:hidden;margin-top:6px}
 .bprog i{display:block;height:100%;border-radius:9px;background:var(--acc-text)}
-.badge .bp-n{font:700 10.5px Manrope,'DM Sans',system-ui,sans-serif;color:var(--dim)}
+.badge .bp-n{font:700 12px Manrope,'DM Sans',system-ui,sans-serif;color:var(--dim)}
 
 /* entrance */
 .pv-grid>*{animation:rise .6s var(--ease-out,ease-out) both}
@@ -153,7 +153,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .pchips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:3px 2px;max-width:100%;-webkit-overflow-scrolling:touch}
 .pchips::-webkit-scrollbar{display:none}
 .pchip{flex:none;display:inline-flex;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font:700 12.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:color .15s,background .15s,border-color .15s,transform .1s}
-.pchip b{font:800 11px Manrope,'DM Sans',system-ui,sans-serif;padding:2px 8px;border-radius:99px;background:var(--tray);color:var(--text)}
+.pchip b{font:800 12px Manrope,'DM Sans',system-ui,sans-serif;padding:2px 8px;border-radius:99px;background:var(--tray);color:var(--text)}
 .pchip:hover{color:var(--text);border-color:var(--line-2)}
 .pchip:active{transform:scale(.97)}
 .pchip.on{color:var(--acc-ink);background:linear-gradient(180deg,var(--acc-top),var(--acc-bot));border-color:var(--acc-edge);box-shadow:0 6px 16px -8px var(--acc)}
@@ -180,7 +180,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .pcd-s{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .pcd-s span{padding:9px 4px;border-radius:13px;background:var(--tray);box-shadow:inset 0 2px 5px var(--tray-lo);text-align:center}
 .pcd-s b{display:block;font:800 18px/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.03em}
-.pcd-s small{display:block;margin-top:2px;font:800 9.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.pcd-s small{display:block;margin-top:2px;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase}
 .pcd-new{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border-radius:13px;border:1px dashed var(--line-2);color:var(--dim);font:600 12px 'DM Sans',system-ui,sans-serif}
 .pdir-grid>.pcd:nth-child(2){animation-delay:.04s}.pdir-grid>.pcd:nth-child(3){animation-delay:.08s}.pdir-grid>.pcd:nth-child(n+4){animation-delay:.12s}
 #view[data-stable] .pcd{animation:none!important}
@@ -194,20 +194,20 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .dp-k>span{position:absolute;right:10px;top:10px;color:var(--dim);opacity:.55}
 .dp-k>span .ic{width:18px;height:18px}
 .dp-k b{font:800 24px/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.03em}
-.dp-k small{font:800 10px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.dp-k small{font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .dp-spots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}
 .dp-spot{position:relative;display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"k k k" "a n s";align-items:center;gap:8px 12px;padding:14px 16px;border-radius:22px;overflow:hidden;min-width:0;text-decoration:none;color:inherit;
  background:linear-gradient(135deg,hsl(var(--h) 70% 50%/.22),var(--surface) 70%);border:1px solid hsl(var(--h) 60% 55%/.4);box-shadow:inset 0 1px 0 var(--card-hi),0 14px 28px -20px hsl(var(--h) 80% 45%/.7);transition:transform .25s var(--ease-out,ease-out)}
 @media(hover:hover) and (pointer:fine){.dp-spot:hover{transform:translateY(-3px)}}
 .dp-spot:active{transform:scale(.985)}
-.dp-spot-k{grid-area:k;display:inline-flex;align-items:center;gap:6px;font:800 10.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--gold,var(--muted))}
+.dp-spot-k{grid-area:k;display:inline-flex;align-items:center;gap:6px;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--gold,var(--muted))}
 .dp-spot-k .ic{width:15px;height:15px}
 .dp-spot .av{grid-area:a;--s:50px;outline:2px solid hsl(var(--h) 75% 58%/.6);outline-offset:3px}
 .dp-spot-n{grid-area:n;display:flex;flex-direction:column;min-width:0}
 .dp-spot-n b{font:800 15.5px/1.2 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.02em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-spot-n small{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dp-spot strong{grid-area:s;font:800 26px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.04em;text-align:right}
-.dp-spot strong em{display:block;font:800 9.5px Manrope,'DM Sans',system-ui,sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
+.dp-spot strong em{display:block;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-top:3px}
 .pdir-ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .rchip{flex:none;display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--muted);font:700 12.5px 'DM Sans',system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:color .15s,background .15s,border-color .15s}
 .rchip .ic{width:14px;height:14px}
@@ -223,7 +223,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .pcd.medal .pcd-rank{opacity:.9;font-size:13px;top:12px;right:14px;width:26px;height:26px;border-radius:50%;display:grid!important;place-items:center;color:#1a1300;letter-spacing:0;box-shadow:0 4px 12px -4px rgba(0,0,0,.5)}
 .pcd.m1 .pcd-rank{background:linear-gradient(135deg,#ffe38a,#e0a82e)}.pcd.m2 .pcd-rank{background:linear-gradient(135deg,#f1f3f6,#aab3bf)}.pcd.m3 .pcd-rank{background:linear-gradient(135deg,#f2c29a,#c07a43)}
 .pcd.medal .pcd-go{display:none}
-.pcd-m{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font:600 11.5px 'DM Sans',system-ui,sans-serif;color:var(--muted);text-align:center}
+.pcd-m{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font:600 12px 'DM Sans',system-ui,sans-serif;color:var(--muted);text-align:center}
 .pcd-m b{color:var(--text);font-weight:800;margin-left:2px}
 .pcd-bar{display:block;height:4px;border-radius:4px;background:var(--tray);overflow:hidden;position:relative}
 .pcd-bar:after{content:"";position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:4px;background:linear-gradient(90deg,hsl(var(--h) 80% 55%),hsl(calc(var(--h) + 40) 85% 62%))}
@@ -241,7 +241,7 @@ button.lc-broadcast-btn{font:inherit;cursor:pointer;-webkit-appearance:none;appe
 .pli-s{text-align:center;opacity:.8}.pli-s.on{opacity:1}
 .pli-s b{display:block;font:800 15px/1.1 Manrope,'DM Sans',system-ui,sans-serif}
 .pli-s.on b{color:var(--acc-text,var(--text))}
-.pli-s small{display:block;font:800 9px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pli-s small{display:block;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .pdir-grid>.pcd:nth-child(n+7){animation-delay:.16s}
 .pdir-list>.pli:nth-child(n+8){animation:none}
 #view[data-stable] .pli{animation:none!important}

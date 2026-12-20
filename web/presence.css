@@ -8,7 +8,7 @@
 .pres-pill:hover{transform:translateY(-1px)}.pres-pill:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pres-pill[data-stale="1"]{opacity:.6;filter:saturate(.5)}
 .pres-n{font-variant-numeric:tabular-nums;min-width:1ch;letter-spacing:.01em}
-.pres-l{font-weight:700;font-size:11.5px;color:var(--dim);letter-spacing:.04em;text-transform:uppercase}
+.pres-l{font-weight:700;font-size:12px;color:var(--dim);letter-spacing:.04em;text-transform:uppercase}
 .pres-pill.bump .pres-n{animation:presPop .5s cubic-bezier(.2,1.4,.4,1)}
 @keyframes presPop{0%{transform:scale(1)}35%{transform:scale(1.28);color:var(--ok,#34d399)}100%{transform:scale(1)}}
 .pres-dot{position:relative;width:9px;height:9px;border-radius:50%;background:var(--ok,#34d399);flex:none;box-shadow:0 0 0 0 color-mix(in srgb,var(--ok,#34d399) 60%,transparent)}
@@ -39,7 +39,7 @@
 .pp-bar{height:7px;border-radius:9px;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden}
 .pp-bar i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--ok,#34d399),color-mix(in srgb,var(--ok,#34d399) 55%,#60a5fa));transition:width .5s cubic-bezier(.2,.9,.3,1)}
 .pp-rows b{text-align:right;font-variant-numeric:tabular-nums}
-.pp-f{display:flex;justify-content:space-between;gap:10px;padding-top:11px;border-top:1px solid var(--line);font-size:11.5px;color:var(--dim)}
+.pp-f{display:flex;justify-content:space-between;gap:10px;padding-top:11px;border-top:1px solid var(--line);font-size:12px;color:var(--dim)}
 .pp-f span{display:flex;align-items:center;gap:6px}.pp-f .ic{width:14px;height:14px;color:var(--gold,#fbbf24)}.pp-f b{color:var(--text)}
-.pp-priv{display:flex;align-items:center;gap:7px;margin:10px 0 0;font-size:11px;color:var(--dim)}.pp-priv .ic{width:13px;height:13px}
+.pp-priv{display:flex;align-items:center;gap:7px;margin:10px 0 0;font-size:12px;color:var(--dim)}.pp-priv .ic{width:13px;height:13px}
 @media(prefers-reduced-motion:reduce){.pres-dot:after,.pres-pill.bump .pres-n,.pres-pop{animation:none}.pp-bar i,.pres-pill{transition:none}}

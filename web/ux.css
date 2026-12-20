@@ -114,5 +114,5 @@
 .pp-pick .pp-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .pp-pick .pp-info b{font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pp-pick .pp-role{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.pp-pick .pp-stats{font-size:11px;color:var(--dim);margin-top:1px}
+.pp-pick .pp-stats{font-size:12px;color:var(--dim);margin-top:1px}
 .pp-pick .chev{flex:0 0 auto;opacity:.4}

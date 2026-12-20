@@ -60,17 +60,17 @@
 .sc-strip span{padding:9px 4px 8px;border-radius:14px;background:var(--tray);box-shadow:inset 0 2px 6px var(--tray-lo);text-align:center;animation:pxIn .5s var(--px-out) both}
 .sc-strip span:nth-child(2){animation-delay:.05s}.sc-strip span:nth-child(3){animation-delay:.1s}.sc-strip span:nth-child(4){animation-delay:.15s}
 .sc-strip b{display:block;font:800 17px/1.1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.03em}
-.sc-strip b em{font-style:normal;font-weight:700;font-size:11px;color:var(--muted);margin-left:3px}
-.sc-strip small{display:block;margin-top:3px;font:800 9.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.sc-strip b em{font-style:normal;font-weight:700;font-size:12px;color:var(--muted);margin-left:3px}
+.sc-strip small{display:block;margin-top:3px;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .sc-strip span:nth-child(2) b{color:var(--acc-text)}.sc-strip span:nth-child(1) b{color:var(--info)}
 
 /* chase meter — scorer board and viewer cards share one look */
 .meter,.lc-meter{margin:12px 0 2px;padding:10px 12px 9px;border-radius:15px;background:var(--tray);box-shadow:inset 0 2px 6px var(--tray-lo)}
-.mt-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:800 10px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.mt-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .mt-h b{font-size:18px;letter-spacing:-.03em;color:var(--text)}
 .mt-bar{position:relative;height:9px;margin:7px 0 6px;border-radius:9px;background:color-mix(in srgb,var(--text) 9%,transparent);overflow:hidden}
 .mt-bar i{position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:9px;overflow:hidden;transform-origin:left;animation:pxGrow .9s var(--px-out) both;background:linear-gradient(90deg,var(--danger),var(--warn) 45%,var(--acc) 75%)}
-.meter small,.lc-meter small{display:block;font:700 11.5px 'DM Sans',system-ui,sans-serif;color:var(--muted)}
+.meter small,.lc-meter small{display:block;font:700 12px 'DM Sans',system-ui,sans-serif;color:var(--muted)}
 .meter.good .mt-h b,.lc-meter.good .mt-h b{color:var(--acc-text)}.meter.tough .mt-h b,.lc-meter.tough .mt-h b{color:var(--danger)}.meter.even .mt-h b,.lc-meter.even .mt-h b{color:var(--warn)}
 
 /* over chips */
@@ -81,7 +81,7 @@
 
 /* run keypad: labelled, glossy, with depth + colour glow */
 .padb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;position:relative;overflow:hidden;transition:transform .12s var(--px-out),box-shadow .2s,filter .2s}
-.padb .pk-n{line-height:1}.padb .pk-s{font:800 9.5px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.padb .pk-n{line-height:1}.padb .pk-s{font:800 12px/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
 .padb:after{content:"";position:absolute;inset:0 0 52% 0;border-radius:inherit;background:linear-gradient(180deg,rgba(255,255,255,.2),transparent);pointer-events:none}
 .padb.four{box-shadow:0 0 0 1px rgba(95,176,255,.25),0 12px 26px -12px rgba(95,176,255,.85)}
 .padb.six{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent),0 12px 26px -12px color-mix(in srgb,var(--acc) 90%,transparent)}
@@ -118,8 +118,8 @@
 .pmini .av{outline:2px solid hsl(var(--h) 75% 58%/.5);outline-offset:2px;flex:none}
 .pm-id{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .pm-id b{font:800 14px/1.2 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pm-id small{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--muted)}
-.pm-tag{font:800 9.5px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;font-style:normal;padding:4px 8px;border-radius:99px;color:var(--dim);background:var(--tray)}
+.pm-id small{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.pm-tag{font:800 12px Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;font-style:normal;padding:4px 8px;border-radius:99px;color:var(--dim);background:var(--tray)}
 .pm-tag.on{color:var(--acc-text);background:var(--acc-soft)}
 .pmini.on{border-color:hsl(var(--h) 60% 55%/.4)}
 @media(hover:hover) and (pointer:fine){.pmini:hover{transform:translateX(4px);border-color:hsl(var(--h) 70% 58%/.6);box-shadow:0 10px 26px -16px hsl(var(--h) 80% 55%/.7)}}
@@ -132,7 +132,7 @@
 .rd-hav .av{box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 35%,transparent),0 10px 26px -10px color-mix(in srgb,var(--acc) 60%,transparent)}
 .rd-imp{min-height:1px}
 
-@media(max-width:480px){.sc-strip b{font-size:15px}.padb .pk-s{font-size:9px}}
+@media(max-width:480px){.sc-strip b{font-size:15px}.padb .pk-s{font-size:12px}}
 @media(prefers-reduced-motion:reduce){
  .board:after,.lcard:after,.vt-hero:after,.px-orbs i,.px-ev,.px-wash,.board .chip.live,.lcard .chip.live,.mt-bar i,.board .chase .bar i:after,.lp-bar i:after,.mt-bar i:after,
  .sc-strip span,.padb,.lgrid.stg .lcard,.sq-grid .sq-item,.oncrease .oc:nth-child(1):after,.vt-hero .vm-t.win,.vribbon .vr-k.on,.thisover .balls .ball:last-child,.lc-over.upd .ball,.comm .cm:first-child,.vcm:first-child{animation:none!important}

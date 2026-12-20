@@ -23,7 +23,7 @@
 .rd-row input{position:absolute;opacity:0;pointer-events:none}
 .rd-row:has(input:focus-visible){outline:2px solid var(--acc);outline-offset:2px}
 .rd-row.on{border-color:color-mix(in srgb,var(--danger) 60%,transparent);background:color-mix(in srgb,var(--danger) 9%,var(--card,var(--surface)))}
-.rd-who{display:grid;min-width:0;flex:1}.rd-who b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rd-who small{color:var(--dim);font-size:11.5px}
+.rd-who{display:grid;min-width:0;flex:1}.rd-who b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rd-who small{color:var(--dim);font-size:12px}
 .rd-tick{width:24px;height:24px;display:grid;place-items:center;border-radius:50%;border:1.5px solid var(--line-2);color:transparent;flex:none;transition:all .16s}
 .rd-tick .ic{width:14px;height:14px}
 .rd-row.on .rd-tick{background:var(--danger);border-color:var(--danger);color:#fff;transform:scale(1.06)}
@@ -34,12 +34,12 @@
 .rd-impact .ok .ic{color:var(--ok)}.rd-impact .warn .ic{color:var(--warn)}.rd-impact .bad{color:var(--danger)}.rd-impact .bad .ic{color:var(--danger)}
 .rd-impact.idle{display:flex;gap:10px;align-items:center;color:var(--dim);font-size:13px}.rd-impact.idle .ic{width:18px;height:18px}
 .rd-force{display:flex;gap:12px;align-items:center;margin-top:10px;padding:12px;border-radius:14px;border:1.5px dashed color-mix(in srgb,var(--danger) 55%,transparent);background:var(--danger-soft);cursor:pointer}
-.rd-force span{display:grid}.rd-force small{color:var(--dim);font-size:11.5px}
+.rd-force span{display:grid}.rd-force small{color:var(--dim);font-size:12px}
 .rd-reasons{flex-wrap:wrap}.rd-reasons .opt{min-height:38px;padding:0 13px;font-size:13px}
 .sheet.rel .sheet-actions .btn:disabled{opacity:.45;cursor:not-allowed}
 
 .rl-list{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
 .rl-item{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--surface)}
-.rl-item.done{opacity:.65}.rl-t{display:grid;min-width:0;flex:1}.rl-t b{font-size:14px}.rl-t small{color:var(--dim);font-size:11.5px;line-height:1.35}
+.rl-item.done{opacity:.65}.rl-t{display:grid;min-width:0;flex:1}.rl-t b{font-size:14px}.rl-t small{color:var(--dim);font-size:12px;line-height:1.35}
 .rl-card{margin-top:16px}
 @media(prefers-reduced-motion:reduce){.sq-rel,.rd-row,.rd-tick{transition:none}.sq-rel:hover{transform:none}}

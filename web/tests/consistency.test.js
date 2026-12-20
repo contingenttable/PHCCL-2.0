@@ -1,9 +1,9 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const html=read('index.html'),tok=read('tokens.css'),con=read('consistency.css');
-test('tokens.css loads before every layer, consistency.css after every layer',()=>{
+test('tokens.css loads before every layer, consistency.css then design-system.css after every layer',()=>{
  const links=[...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]);
- assert.equal(links[0],'fonts.css');assert.equal(links[1],'tokens.css');assert.equal(links.at(-1),'consistency.css');
+ assert.equal(links[0],'fonts.css');assert.equal(links[1],'tokens.css');assert.equal(links.at(-1),'design-system.css');assert.equal(links.at(-2),'consistency.css');
 });
 test('token scale defines radius, spacing, motion, elevation and z-layers',()=>{
  for(const t of ['--r-xs','--r-sm','--r-md','--r-lg','--r-xl','--r-pill','--sp-4','--t-base','--e-out','--el-2','--z-toast','--hit'])assert.ok(tok.includes(t+':'),t);

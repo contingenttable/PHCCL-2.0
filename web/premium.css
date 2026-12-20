@@ -227,7 +227,7 @@ html[data-vt=slide][data-dir=fwd]::view-transition-old(root),html[data-vt=slide]
 html[data-vt=slide][data-dir=fwd]::view-transition-new(root),html[data-vt=slide][data-dir=back]::view-transition-new(root){animation-duration:var(--dur-4)}
 
 /* admin chip + card */
-.pill-admin{display:inline-block;margin-right:8px;padding:3px 9px;border-radius:999px;font:800 10.5px Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;vertical-align:2px;
+.pill-admin{display:inline-block;margin-right:8px;padding:3px 9px;border-radius:999px;font:800 12px Manrope,sans-serif;letter-spacing:.08em;text-transform:uppercase;vertical-align:2px;
  color:#2b1d00;background:linear-gradient(135deg,#ffe28a,#f5b73b);box-shadow:0 4px 14px -4px rgba(245,183,59,.6)}
 .admin-card{border-color:rgba(245,183,59,.35)}
 
