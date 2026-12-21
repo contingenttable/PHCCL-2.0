@@ -1,0 +1,50 @@
+/* Full-screen scoreboard: opens on a TV / projector / big phone. Always dark and high-contrast, whatever the app theme is. */
+.led-root{--sb-acc:#c8f169;--sb-mut:#9fb0cf;--sb-line:rgba(255,255,255,.12);--sb-red:#ff5a5f;--sb-grn:#46e28a;
+ position:fixed;inset:0;z-index:2000;display:flex;flex-direction:column;gap:clamp(8px,2vh,28px);padding:clamp(14px,3.2vmin,44px);
+ background:radial-gradient(110% 80% at 50% -10%,#16315f 0,#0a1226 55%,#060b18 100%);color:#f4f7ff;
+ font-family:Manrope,"Noto Sans Devanagari",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+body:has(.led-root) :is(.vtop,.vnav,.top,.nav,.aurora,.grain,.syncbar,.skip,footer){display:none!important}
+/* controls fade back until touched, so a projected board stays clean */
+.led-x,.led-fs{position:absolute;top:clamp(10px,2.2vmin,26px);z-index:3;display:grid;place-items:center;width:clamp(36px,5.4vmin,54px);height:clamp(36px,5.4vmin,54px);border-radius:14px;
+ border:1px solid var(--sb-line);background:rgba(255,255,255,.06);color:#f4f7ff;text-decoration:none;cursor:pointer;opacity:.45;transition:opacity .2s}
+.led-x:hover,.led-fs:hover,.led-x:focus-visible,.led-fs:focus-visible{opacity:1}
+.led-x{left:clamp(10px,2.2vmin,26px)}.led-fs{right:clamp(10px,2.2vmin,26px)}.led-x .ic,.led-fs .ic{width:55%;height:55%}
+.led-top{display:flex;justify-content:center;align-items:center;gap:14px;padding:0 clamp(48px,7.5vmin,80px);min-height:clamp(36px,5.4vmin,54px);font-size:clamp(13px,2.4vmin,26px);font-weight:700;color:var(--sb-mut);text-align:center}
+.led-live{font-style:normal;font-weight:800;font-size:.8em;letter-spacing:.08em;color:#fff;background:var(--sb-red);padding:.2em .7em;border-radius:999px;animation:ledblink 1.6s ease-in-out infinite}
+@keyframes ledblink{50%{opacity:.55}}
+.led-teams{flex:1 1 0;min-height:0;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:clamp(8px,2vw,32px)}
+.led-team{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35em;min-width:0;opacity:.72;transition:opacity .3s}
+.led-team.on,.led-team.win,.led-root[data-state=soon] .led-team{opacity:1}
+.led-team .av{--s:clamp(44px,11vmin,130px)}
+.led-tn{max-width:100%;font-size:clamp(18px,4.6vmin,54px);font-weight:800;text-align:center;overflow-wrap:anywhere;line-height:1.1}
+.led-sc{font-size:clamp(48px,17vmin,210px);line-height:1;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.led-team.on .led-sc,.led-team.win .led-sc{color:var(--sb-acc)}
+.led-sc i{font-style:normal;opacity:.4;margin:0 .05em}.led-sc.dim{opacity:.3;font-size:clamp(40px,11vmin,130px)}
+.led-ov{font-size:clamp(13px,2.8vmin,32px);color:var(--sb-mut);font-weight:600}
+.led-vs{font-size:clamp(13px,2.6vmin,30px);font-weight:800;letter-spacing:.14em;color:var(--sb-mut)}
+.led-status{text-align:center;font-size:clamp(17px,4.4vmin,52px);font-weight:800;color:#fff;padding:.5em .9em;border-radius:clamp(12px,2.4vmin,26px);background:rgba(255,255,255,.07);border:1px solid var(--sb-line);line-height:1.2;overflow-wrap:anywhere}
+.led-root[data-state=live] .led-status{color:var(--sb-acc);border-color:rgba(200,241,105,.35);background:rgba(200,241,105,.08)}
+.led-root[data-state=done] .led-status{color:var(--sb-grn);border-color:rgba(70,226,138,.35);background:rgba(70,226,138,.08)}
+.led-stats{display:flex;justify-content:center;flex-wrap:wrap;gap:clamp(10px,2.4vmin,30px)}
+.led-stats div{display:flex;flex-direction:column;align-items:center;gap:.15em;min-width:clamp(80px,14vmin,180px);padding:.5em 1.1em;border-radius:clamp(10px,2vmin,20px);background:rgba(255,255,255,.05);border:1px solid var(--sb-line)}
+.led-stats small{font-size:clamp(11px,2vmin,22px);color:var(--sb-mut);font-weight:700}.led-stats b{font-size:clamp(18px,4.6vmin,54px);font-variant-numeric:tabular-nums;text-align:center;overflow-wrap:anywhere}
+.led-foot{display:flex;align-items:flex-end;justify-content:space-between;gap:clamp(12px,3vw,40px)}
+.led-bot{flex:1;min-width:0;display:flex;justify-content:space-between;align-items:flex-end;gap:clamp(10px,3vw,40px);flex-wrap:wrap}
+.led-pl{flex:1 1 260px;display:flex;flex-direction:column;gap:.3em;padding:.6em 1em;border-radius:clamp(10px,2vmin,20px);background:rgba(255,255,255,.05);border:1px solid var(--sb-line)}
+.led-p{display:flex;justify-content:space-between;gap:12px;font-size:clamp(14px,3vmin,34px);font-weight:700}.led-p b{font-variant-numeric:tabular-nums}.led-p small{font-size:.65em;color:var(--sb-mut);margin-left:.3em}
+.led-p.bowl{color:var(--sb-mut);border-top:1px solid var(--sb-line);padding-top:.3em}.led-p.bowl b{color:#f4f7ff}
+.led-over{display:flex;gap:clamp(5px,1.2vmin,14px)}
+.led-b{display:grid;place-items:center;min-width:clamp(28px,6vmin,64px);height:clamp(28px,6vmin,64px);padding:0 .3em;border-radius:999px;background:#24324d;font-weight:800;font-size:clamp(12px,2.8vmin,30px)}
+.led-b.w{background:var(--sb-red)}.led-b.four{background:#2f80ed}.led-b.six{background:#a259ff}.led-b.x{background:#8a6d1f}.led-b.dot{opacity:.6}
+.led-qr{flex:none;display:flex;flex-direction:column;align-items:center;gap:.4em;margin-left:auto}
+.led-qrc{width:clamp(76px,16vmin,190px);padding:clamp(4px,.8vmin,10px);border-radius:clamp(8px,1.4vmin,16px);background:#fff;line-height:0}
+.led-qrc .qm-qr{margin:0;padding:0;border:0;background:none;box-shadow:none;width:100%}.led-qrc svg{width:100%;height:auto;display:block}
+.led-qr small{font-size:clamp(10px,1.9vmin,20px);color:var(--sb-mut);font-weight:700}
+.led-msg{margin:auto;text-align:center;font-size:clamp(20px,6vmin,64px);font-weight:800}.led-msg small{display:block;font-size:.4em;color:var(--sb-mut);margin-top:.6em}
+@media (max-width:700px) and (orientation:portrait){
+ .led-teams{grid-template-columns:1fr;align-content:center;gap:clamp(10px,2vh,24px)}.led-vs{display:none}
+ .led-team{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"av tn sc" "av ov sc";align-items:center;justify-items:start;column-gap:14px;row-gap:2px;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,.05);border:1px solid var(--sb-line)}
+ .led-team .av{grid-area:av;--s:clamp(44px,13vw,80px)}.led-tn{grid-area:tn;font-size:clamp(17px,5vw,28px);text-align:left}.led-ov{grid-area:ov}.led-sc{grid-area:sc;font-size:clamp(44px,15vw,90px)}
+ .led-pl{flex:none}.led-bot{flex-direction:column;align-items:stretch}.led-over{justify-content:center}.led-foot{flex-direction:column;align-items:stretch}.led-qr{margin:0 auto}
+}
+@media (prefers-reduced-motion:reduce){.led-live{animation:none}}

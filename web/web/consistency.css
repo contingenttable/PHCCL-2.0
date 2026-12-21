@@ -1,0 +1,221 @@
+/* PHCCL consistency layer (v3) — loaded LAST. Unifies the legacy namespaces and
+   enforces the shared primitives: focus, touch targets, numerals, motion, contrast modes, print. */
+
+/* 1 ▸ legacy token namespaces now resolve to the one scale */
+:root:root{
+ --lx-ease:var(--e-out);--vp-ease:var(--e-out);--ease-out:var(--e-out);--ease-std:var(--e-std);--ease-in:var(--e-in);--ease-pop:var(--e-pop);
+ --dur-1:var(--t-fast);--dur-2:var(--t-base);--dur-3:var(--t-slow);--dur-4:var(--t-slower);
+ --lx-r-s:var(--r-xs);--lx-r-m:var(--r-md);--lx-r-l:var(--r-lg);
+ --lx-sh-1:var(--el-1);--lx-sh-2:var(--el-2);
+}
+
+/* 2 ▸ one focus ring everywhere (keyboard only; never clipped by overflow containers) */
+:focus{outline:none}
+:focus-visible{outline:var(--ring) solid var(--acc-text);outline-offset:2px}
+:is(input,select,textarea):focus-visible{outline-offset:0}
+
+/* 3 ▸ primitives share radius + touch target */
+:is(.btn,.icon-btn,.ni,.vn,.acct-btn){min-height:var(--hit);-webkit-tap-highlight-color:transparent}
+.icon-btn,.acct-btn{min-width:var(--hit)}
+:is(.chip,.status,.tag,.pill,.nb){border-radius:var(--r-pill)}
+:is(.card,.vcard,.lcard,.sheet){border-radius:var(--r-lg)}
+:is(input,select,textarea){border-radius:var(--r-sm)}
+:is(.btn,.icon-btn){border-radius:var(--r-sm)}
+
+/* 4 ▸ numbers never jitter while a match is live */
+:is(.big,.tv,.score,.sc,.rr,.rrr,.ov,.stat,.tbl td,.tbl th,table td,table th,.vc-score,.cnt){font-variant-numeric:tabular-nums lining-nums;font-feature-settings:"tnum" 1,"lnum" 1}
+
+/* 5 ▸ type polish */
+body{text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+h1,h2,h3{text-wrap:balance}p,li{text-wrap:pretty}
+::selection{background:color-mix(in srgb,var(--acc) 40%,transparent);color:var(--text)}
+:root{scrollbar-color:var(--line-2) transparent;scrollbar-width:thin}
+
+/* 6 ▸ safe areas + overscroll for installed (PWA / Capacitor) mode */
+body{overscroll-behavior-y:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+.toast{z-index:var(--z-toast)}
+
+/* 7 ▸ motion: honour the OS setting in one place, keep tiny state fades */
+@media(prefers-reduced-motion:reduce){
+ *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+ .aurora,.grain{animation:none!important}
+}
+
+/* 8 ▸ contrast + forced-colors users keep every boundary visible */
+@media(prefers-contrast:more){:root{--line:var(--line-2);--muted:var(--text)}.card,.vcard,.lcard{border-color:var(--line-2)}}
+@media(forced-colors:active){
+ .btn,.icon-btn,.chip,.card,.vcard,.lcard,input,select,textarea{border:1px solid ButtonText}
+ .btn.primary,.ni.on,.vn.on{outline:2px solid Highlight}
+}
+
+/* 9 ▸ hover only where hover exists (no sticky hover on touch) */
+@media(hover:none){.btn:hover,.card:hover,.vcard:hover,.lcard:hover{filter:none;transform:none}}
+
+/* 10 ▸ print: clean scorecards */
+@media print{
+ .aurora,.grain,.syncbar,.top,.vtop,.nav,.vnav,.toast,.foot,#sheetRoot,.skip{display:none!important}
+ body{background:#fff!important;color:#000!important}main{max-width:none;padding:0;margin:0}
+ .card,.vcard,.lcard{box-shadow:none!important;background:#fff!important;color:#000!important;border:1px solid #bbb!important;break-inside:avoid}
+}
+
+/* 11 ▸ first-paint skeleton + update prompt */
+.boot{display:grid;gap:var(--sp-3)}
+.boot i{display:block;height:84px;border-radius:var(--r-lg);background:linear-gradient(100deg,var(--surface) 30%,var(--surface-3) 50%,var(--surface) 70%);background-size:200% 100%;animation:boot-sh 1.4s linear infinite}
+.boot i:first-child{height:44px;width:46%}
+@keyframes boot-sh{to{background-position:-200% 0}}
+.upd{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sp-6) + env(safe-area-inset-bottom,0px));z-index:var(--z-toast);display:flex;align-items:center;gap:var(--sp-3);max-width:min(94vw,520px);padding:var(--sp-3) var(--sp-4);border-radius:var(--r-md);background:var(--surface-2);color:var(--text);border:1px solid var(--acc-text);box-shadow:var(--el-3);font-weight:600;font-size:var(--fs-sm)}
+.upd .btn{min-height:36px;padding:0 var(--sp-4)}.upd-x{width:36px;height:36px;min-width:36px;font-size:20px;line-height:1}
+@media(max-width:699px){.upd{bottom:calc(98px + env(safe-area-inset-bottom,0px))}}
+
+/* ── Match-card buttons: one system for scorer + viewer ───────────────────────────────────────────
+   prestige.css turns EVERY .btn.sm in .mc-foot into a 36px circle, which clipped the "Start" label
+   (text "Start" → "Star"). Only the icon-only arrow is a circle; labelled actions are pills of the same height. */
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start{width:auto;min-width:84px;height:36px;padding:0 16px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;gap:6px;
+ font:800 13px/1 Manrope,sans-serif;white-space:nowrap;margin-left:auto;flex:none}
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start svg{width:15px;height:15px;flex:none}
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start+.btn.sm,.mc:not(.vmh) .mc-foot .btn.sm+.btn.sm.mc-start{margin-left:8px}
+.mc:not(.vmh) .mc-foot .res{flex:1 1 auto;min-width:0}
+.mc:not(.vmh) .mc-sched .mc-cal{min-height:30px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto}
+.mc:not(.vmh) .mc-sched .mc-cal svg{width:13px;height:13px}
+/* Whole upcoming card opens the match centre (a real <a> overlay, so the calendar <button> stays valid HTML) */
+.mc.mc-linked{cursor:pointer}
+.mc .mc-hit{position:absolute;inset:0;z-index:1;border-radius:inherit}
+.mc .mc-hit:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.mc.mc-linked .mc-cal{position:relative;z-index:2}
+.mc.mc-linked:hover .mc-foot .btn.sm{transform:translateX(2px)}
+.mc .mc-foot .btn.sm{transition:transform .18s ease}
+@media (prefers-reduced-motion:reduce){.mc.mc-linked:hover .mc-foot .btn.sm,.mc .mc-foot .btn.sm{transition:none;transform:none}}
+/* Same "Upcoming" chip on both sides (red pulse dot) and a visible but quiet "Yet to bat" */
+.mc.mc-upcoming .mc-sc small{opacity:.8}
+.mc .mc-top .fx-when{font-style:normal}
+/* Match date / time line under the header of every match hero (scorer + viewer) */
+.mh-when{display:flex;align-items:center;justify-content:center;gap:6px;margin:-6px 0 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.mh-when svg{width:13px;height:13px;flex-shrink:0;color:var(--acc-text,var(--acc))}
+/* reminder + WhatsApp buttons next to "Add to calendar" on upcoming cards */
+.mc-sched .mc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto;justify-content:flex-end}
+.mc-sched .mc-acts .mc-cal{margin-left:0}
+.mc:not(.vmh) .mc-sched .mc-rem,.mc:not(.vmh) .mc-sched .mc-wa{min-height:30px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border-radius:999px;padding:6px 12px;position:relative;z-index:2}
+.mc .mc-rem svg,.mc .mc-wa svg{width:13px;height:13px}
+.mc .mc-rem[aria-pressed="true"]{color:var(--acc-text);box-shadow:inset 0 0 0 1px var(--acc)}
+
+/* Viewer Luxe — final layer for the public viewer only. Quiet chrome, the score is the hero.
+   Scoped to body[data-mode=viewer] so the studio is untouched. Loaded last. */
+.sr-only{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+
+body[data-mode=viewer] #view>.vbar{
+  display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;justify-content:flex-start;
+  margin:4px 0 14px;padding:0;border:0}
+body[data-mode=viewer] #view>.vbar>.seg{flex:1 1 280px;max-width:460px;margin:0}
+body[data-mode=viewer] #view>.vbar>.sync-pill{flex:0 0 auto}
+@media (max-width:520px){
+  body[data-mode=viewer] #view>.vbar>.seg{flex:1 1 100%;max-width:none;order:2}
+  body[data-mode=viewer] #view>.vbar>.sync-pill{order:1;margin-left:0}
+}
+
+/* Follow: one calm, scrollable row instead of a wrapping block */
+body[data-mode=viewer] .fbar{margin:0 0 14px;gap:10px}
+body[data-mode=viewer] .fbar-l{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+body[data-mode=viewer] .fbar-c{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;
+  -webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent)}
+body[data-mode=viewer] .fbar-c::-webkit-scrollbar{display:none}
+body[data-mode=viewer] .fchip{flex:none;scroll-snap-align:start}
+
+/* Today at a glance: a slim secondary strip under the matches, not a card that pushes them down */
+body[data-mode=viewer] .glance{margin:22px 0 0;padding:14px 16px;background:transparent;box-shadow:none;border:1px solid var(--line);border-radius:20px}
+body[data-mode=viewer] .glance h3{margin:0 0 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.7}
+body[data-mode=viewer] .gl-grid{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity}
+body[data-mode=viewer] .gl-grid::-webkit-scrollbar{display:none}
+body[data-mode=viewer] .gl-c{flex:0 0 auto;min-width:168px;scroll-snap-align:start;background:color-mix(in srgb,var(--text) 4%,transparent)}
+@media (min-width:900px){body[data-mode=viewer] .gl-grid{display:grid;grid-template-columns:repeat(3,1fr)}body[data-mode=viewer] .gl-c{min-width:0}}
+
+/* Breathing room between match cards */
+body[data-mode=viewer] .lgrid{gap:16px}
+
+/* Section pages (Stats, Player, Rivalry): one tidy title row; the status pill sits beside it, the eyebrow/subtitle are dropped */
+body[data-mode=viewer] #view>.vhead:not(:has(>.icon-btn)){display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap;margin:4px 0 16px;padding:0 0 12px}
+body[data-mode=viewer] #view>.vhead:not(:has(>.icon-btn)) .eyebrow,
+body[data-mode=viewer] #view>.vhead:not(:has(>.icon-btn)) p.muted{display:none}
+body[data-mode=viewer] #view>.vhead:not(:has(>.icon-btn)) h1{font-size:clamp(22px,4.6vw,30px);margin:0}
+
+/* PHCCL emblem as the brand mark */
+.brand .logo{background:none!important;box-shadow:none!important;border-radius:50%!important;overflow:visible}
+.brand .logo img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 3px 8px rgba(0,0,0,.35))}
+.brand:hover .logo{transform:scale(1.06)!important}
+body .brand .logo,body[data-mode=viewer] .vtop .brand .logo{width:46px;height:46px;border-radius:50%}
+@media (max-width:640px){body .brand .logo,body[data-mode=viewer] .vtop .brand .logo{width:42px;height:42px}}
+
+.gate-ball-icon img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 8px 20px rgba(0,0,0,.4))}
+
+/* ── Touch: no tap target under 44px on phones/tablets ─────────────────────────────
+   Earlier layers sized several controls at 30–38px AFTER ux.css had set 44px. Real size for primary actions;
+   small secondary pills keep their compact look and get an invisible 44px hit area instead. */
+@media(pointer:coarse){
+ .upd .btn,.upd-x{min-height:44px}
+ .upd-x{min-width:44px;width:44px;height:44px}
+ .mc:not(.vmh) .mc-foot .btn.sm.mc-start{height:44px}
+ body[data-mode=viewer] .vtop-r .icon-btn{width:44px;height:44px;min-width:44px!important}
+ body[data-mode=viewer] .vtop-r .btn.sm{min-height:44px}
+ .mc:not(.vmh) .mc-sched .mc-cal,.mc:not(.vmh) .mc-sched .mc-rem,.mc:not(.vmh) .mc-sched .mc-wa{position:relative}
+ .mc:not(.vmh) .mc-sched .mc-cal::after,.mc:not(.vmh) .mc-sched .mc-rem::after,.mc:not(.vmh) .mc-sched .mc-wa::after{content:"";position:absolute;inset:-7px -3px}
+}
+
+/* ── Match card: one surface, flat sections ───────────────────────────────────────────────
+   Used by scorer fixtures, the public arena and Live Centre (.mc / .lcard). Earlier layers drew the batting row, chase meter,
+   this-over strip, crease line and schedule chip as separate boxed cards INSIDE the card. They are now plain sections divided
+   by hairlines; the batting side is marked with a thin accent bar instead of a filled box. */
+html body .mc:not(.vmh) .mc-row{background:none;border:0;border-radius:0;box-shadow:inset 3px 0 0 transparent;padding:6px 0 6px 12px}
+html body .mc:not(.vmh) .mc-row:is(.cur,.win){background:none;border:0;border-radius:0;padding:6px 0 6px 12px;box-shadow:inset 3px 0 0 var(--acc)}
+html body .mc:not(.vmh) :is(.lc-meter,.lc-over,.lc-crease,.mc-sched){background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;padding:10px 0 2px;margin-top:10px}
+html body .mc:not(.vmh) .lc-crease{padding-top:8px;margin-top:8px}
+html body .mc:not(.vmh) .chip.live{box-shadow:none}
+
+/* ── Header: icon controls are quiet; only Go live and the account avatar carry weight ───────
+   Search / watch / theme used to be three raised tiles on every page. */
+html body header.top .top-r .icon-btn{background:none;border-color:transparent;box-shadow:none}
+html body header.top .top-r .icon-btn:hover{background:var(--acc-soft)}
+html body header.top .top-r .icon-btn:active{background:var(--acc-soft);transform:none}
+html body header.top .top-r{gap:2px}
+html body[data-mode=viewer] .vtop-r .icon-btn{background:none;border-color:transparent;box-shadow:none}
+html body[data-mode=viewer] .vtop-r .icon-btn:hover{background:var(--acc-soft)}html body[data-mode=viewer] .vtop-r .btn.sm.vstudio{background:none;border-color:transparent;box-shadow:none}
+
+/* ── Scorecard tables: fit the phone, no box inside the innings card ────────────────────────
+   The batting table was 4px wider than its scroller, which clipped the SR column on 390px screens. */
+html body .card.inn .tscroll{border:0;border-radius:0;background:none;box-shadow:none}
+@media(max-width:480px){
+ html body .card.inn .tbl :is(th,td){padding-inline:5px}
+ html body .card.inn .tbl :is(th,td):first-child{padding-left:10px}
+}
+
+/* ── Player profile: stats are plain cells, not boxes inside boxes ─────────────────────────── */
+@media(max-width:640px){
+ html body .bp-stats{grid-template-columns:repeat(6,minmax(0,1fr));gap:0;margin-top:6px;border-top:1px solid var(--line)}
+ html body .bp-stats .bp-stat{grid-column:span 2;background:none;border:0;border-radius:0;box-shadow:none;padding:10px 4px}
+ html body .bp-stats .bp-stat:nth-child(n+4){grid-column:span 3;border-top:1px solid var(--line)}
+ html body .bp-stats .bp-stat:is(:nth-child(2),:nth-child(3),:nth-child(5)){border-left:1px solid var(--line)}
+ html body .bp-stats .bp-stat.mvp-c{grid-column:span 3}
+}
+html body .disc-grid{gap:0}
+html body .disc-grid>div{background:none;border-radius:0;padding:10px 6px;border-top:1px solid var(--line)}
+html body .disc-grid>div:not(:nth-child(3n+1)){border-left:1px solid var(--line)}
+/* a discipline with no data (e.g. bowling for a pure batter) is one quiet line, not a 145px card */
+html body .card.disc.dim .disc-big{display:none}
+html body .card.disc.dim{padding-block:14px}
+
+html body .card.disc.dim{align-self:start}
+
+/* ── Match centre: once you leave Summary the hero shrinks to a scoreboard strip, so the tab content is what you see ── */
+html body .mhero.mh-compact{padding:12px 12px 10px}
+html body .mhero.mh-compact :is(.mh-when,.mini.c,.mh-act,.mh-more){display:none}
+html body .mhero.mh-compact .mh-top{margin-bottom:8px}
+html body .mhero.mh-compact .mh-row{align-items:center}
+html body .mhero.mh-compact .mh-t{gap:2px}
+html body .mhero.mh-compact .mh-t .av{width:34px;height:34px;font-size:12px}
+html body .mhero.mh-compact .mh-t>b{font-size:12.5px}
+html body .mhero.mh-compact .mh-res{font-size:14px;margin-top:6px}
+
+/* ── Charts: axis text was ~5px on phones (640-unit SVG scaled to ~320px) ── */
+@media(max-width:640px){html body .chart .gt{font-size:19px}}
+html body .mhero.mh-compact :is(.lc-prog,.lc-meter,.lc-nb,.so-line){display:none}
+/* the viewer's match page repeats the team names in its title and hero: keep the title as a quiet label */
+html body .vhead.vh-sm h1{font-size:clamp(17px,4.6vw,22px);line-height:1.2}
+

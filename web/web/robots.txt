@@ -1,0 +1,28 @@
+# PHCCL Live — Patna High Court Cricket League
+# https://kw-2-0.vercel.app/
+
+User-agent: *
+Allow: /
+Allow: /llms.txt
+
+# AI crawlers — explicitly allowed to index
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: CCBot
+Allow: /
