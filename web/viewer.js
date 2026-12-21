@@ -115,16 +115,21 @@ const teamName=id=>S.db.teams.find(t=>t.id===id)?.name||'TBD';
 // Helper: look up a team logo from the db by id (for local/preview mode only)
 const teamLogo=id=>S.db.teams.find(t=>t.id===id)?.logo||'';
 
-function upcomingItems(){
+/* Stable key for schedule rows published before ids were added (so every card still opens). */
+const fxKey=it=>'x'+Math.abs([it.home,it.away,it.startsAt].join('|').split('').reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)).toString(36);
+function upcomingItems(all=false){
  // In cloud mode: read from S.pub.schedule (fetched from Supabase, visible on ALL devices).
  // In local/preview mode: read from S.db directly (scorer's own device only).
  if(cloudReady()){
   const items=S.pub.schedule?.items;
-  if(Array.isArray(items))return items.slice(0,20);
+  if(Array.isArray(items))return items.filter(it=>it&&it.home&&it.away).map(it=>it.id||it.matchId?it:{...it,id:fxKey(it)}).slice(0,all?60:20);
   // Schedule not yet fetched (first load) — fall through to S.db as a temporary fill
   // so the scorer's own device still shows something immediately.
  }
 
+ return localUpcoming();
+}
+function localUpcoming(){
  // Local fallback — works on the scorer's device and when Supabase is not configured
  // A — fixture-based: scheduled/postponed fixtures that don't have a live match yet
  const fixtureItems=S.db.fixtures
@@ -170,6 +175,20 @@ function upcomingItems(){
   return new Date(a.startsAt)-new Date(b.startsAt);
  });
  return all.slice(0,20);
+}
+
+/* One scheduled item by id: the published schedule first, then this device's own league (the admin's fixture may not have been published yet). */
+function findUpcoming(id){
+ const hit=x=>x&&(x.id===id||x.matchId===id);
+ return upcomingItems(true).find(hit)||(cloudReady()?localUpcoming().find(hit):null)||null;
+}
+/* A published match that has no ball yet, shaped like a schedule item. */
+const itemOfRow=({id,snap:s})=>({kind:'match',id,matchId:id,home:s.teamA,homeLogo:s.teamALogo||'',away:s.teamB,awayLogo:s.teamBLogo||'',tournament:s.tournament||'',venue:s.venue||'',startsAt:s.scheduledAt||'',overs:s.overs,postponed:false});
+/* Finished matches for head-to-head: the published ones plus this device's own completed matches (an admin's results are not always published). */
+function h2hRows(){
+ const rows=snaps(),seen=new Set(rows.map(r=>r.id)),extra=[];
+ if(cloudReady())try{for(const m of S.db.matches){if(seen.has(m.id)||m.status!=='completed')continue;extra.push({...normalizeRow({id:m.id,updated_at:m.updatedAt||new Date().toISOString(),score_snapshot:buildSnapshot(m,S.db,project)}),local:true})}}catch{}
+ return rows.concat(extra);
 }
 
 // Returns { label, urgent, seconds } — drives the live countdown display
@@ -428,10 +447,25 @@ function tabSquads(id,s){
 /* ---------- LED SCOREBOARD ----------
    A full-screen, stadium-board style view of one match for a TV / projector / big phone.
    Built from the same published snapshot as the match page, so it updates itself like every other viewer page. */
+function ledSoon(it,exit,fs,toss){
+ const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
+ const side=n=>`<div class="led-team"><span class="led-tn">${esc(n)}</span><b class="led-sc">–</b><small class="led-ov">Yet to bat</small></div>`;
+ const stat=(k,v)=>v?`<div><small>${k}</small><b>${esc(v)}</b></div>`:'';
+ const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
+ return `<div class="led-root" data-state="soon">${exit}${fs}
+  <div class="led-top"><span>${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}</span></div>
+  <div class="led-teams">${side(it.home)}<span class="led-vs">VS</span>${side(it.away)}</div>
+  <div class="led-status">${pp?'MATCH POSTPONED':'MATCH NOT STARTED YET'}</div>
+  <div class="led-stats">${stat('When',when)}${stat('Overs',it.overs?`${it.overs}`:'')}${stat('Toss',tossTxt)}</div>
+ </div>`;
+}
 export function led(id){
  const exit=`<a class="led-x" href="#/v/match/${encodeURIComponent(id)}" aria-label="Back to match">×</a>`,fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('led')}</button>`;
  if(loading())return `<div class="led-root">${exit}<p class="led-msg">LOADING…</p></div>`;
  const row=snaps().find(x=>x.id===id);
+ /* Not live yet (not published, or published with no ball bowled): show the board with both teams and say so, instead of an error. */
+ const pre=!row?findUpcoming(id):started(row.snap)?null:itemOfRow(row);
+ if(pre)return ledSoon(pre,exit,fs,row?.snap?.toss);
  if(!row)return `<div class="led-root">${exit}<p class="led-msg">MATCH NOT FOUND<small>It may not be published yet</small></p></div>`;
  const s=row.snap,bp=bpOf(s),A=s.teamA,B=s.teamB,innOf=t=>s.innings.find(i=>i.batting===t),cur=curInn(s),done=isDone(s),live=isLive(s);
  const chasing=!done&&cur&&cur.target?cur:null;
@@ -463,36 +497,41 @@ export function fixture(id){
  if(loading())return vhead('Match','Match','',back)+skelBoard();
  const row=snaps().find(x=>x.id===id);
  if(row&&started(row.snap))return match(id);                 // the match has begun: show the live match centre
- const it=upcomingItems().find(x=>x.id===id||x.matchId===id);
+ const it=row?itemOfRow(row):findUpcoming(id);
  if(!it)return vhead('Match','Match not found','',back)+banner()+`<div class="mt">${emptyCard('cal','Match not found','It may have been removed or not published yet.')}</div>`;
  const m=leagueModel(),T1=m.by.get(it.home),T2=m.by.get(it.away),pp=!!it.postponed,p=whenParts(it.startsAt),dd=!pp&&p?dayDistance(p):null;
  const tab=['info','squads','h2h'].includes(S.pub.fTab)?S.pub.fTab:'info',enc=encodeURIComponent;
  const when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date TBD');
  const tm=(n,logo,t)=>`<a class="fxh-t" href="#/v/team/${enc(n)}">${teamAvatar(n,'xl',t?.logo||logo||'')}<b>${esc(n)}</b>${t&&t.rec.played?`<small>${t.rec.won}W · ${t.rec.lost}L</small>`:'<small>&nbsp;</small>'}</a>`;
- const idv=it.id||it.matchId||'',future=!pp&&p&&new Date(it.startsAt).getTime()>Date.now();
+ const idv=it.id||it.matchId||id,future=!pp&&p&&new Date(it.startsAt).getTime()>Date.now();
  const fxAttr=`data-id="${esc(idv)}" data-h="${esc(it.home)}" data-a="${esc(it.away)}" data-s="${esc(it.startsAt)}" data-v="${esc(it.venue||'')}" data-t="${esc(it.tournament||'')}"`;
  const remOn=future&&RM.has(RM.idOf({id:idv,home:it.home,away:it.away,startsAt:it.startsAt}));
  const bell=future?`<button type="button" class="btn sm vfx-bell${remOn?' on':''}" data-act="vremind" ${fxAttr} aria-pressed="${remOn}">${icon('bell')}${remOn?'Reminder on':'Remind me'}</button>`:'';
  const hero=`<section class="banner-p card fxh-card"><div class="bp-bg" style="--h:${hueOf(it.home)}"></div><div class="bp-in fxh"><span class="chip ${pp?'warn':'live'} fxh-st">${pp?'POSTPONED':'MATCH NOT STARTED'}</span>`
   +`<div class="fxh-row">${tm(it.home,it.homeLogo,T1)}<span class="fxh-vs">VS</span>${tm(it.away,it.awayLogo,T2)}</div>`
-  +`<div class="fxh-when"><b>${esc(when)}</b>${dd?`<em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:''}</div>${it.venue?`<small class="muted">${esc(it.venue)}</small>`:''}${bell}</div></section>`;
+  +`<div class="fxh-when"><b>${esc(when)}</b>${dd?`<em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:''}</div>${it.venue?`<small class="muted">${esc(it.venue)}</small>`:''}${bell}<a class="btn sm" href="#/v/led/${enc(idv)}">${icon('led')}LED scoreboard</a></div></section>`;
  let body;
  if(tab==='info'){
   const kv=(k,v)=>v?`<div class="fxi"><small>${k}</small><b>${esc(v)}</b></div>`:'';
-  const cmp=(l,a,b)=>`<div class="fxc"><b>${a}</b><small>${l}</small><b>${b}</b></div>`,rc=t=>t?t.rec:{played:0,won:0,lost:0};
-  const r1=rc(T1),r2=rc(T2);
-  body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${kv('Toss','Not held yet')}${kv('Status',pp?'Postponed':'Match not started')}</div>`
-   +`<h3 class="pl-h">Team comparison</h3><div class="vcard fxcmp"><div class="fxc fxc-h"><b>${esc(it.home)}</b><small></small><b>${esc(it.away)}</b></div>${cmp('Played',r1.played,r2.played)}${cmp('Won',r1.won,r2.won)}${cmp('Lost',r1.lost,r2.lost)}${cmp('Win %',winPct(r1)+'%',winPct(r2)+'%')}<div class="fxc"><span>${formChips(T1?formOf(T1):[])||'–'}</span><small>Form</small><span>${formChips(T2?formOf(T2):[])||'–'}</span></div></div>`;
+  const cmp=(l,a,b)=>`<div class="fxr"><b>${a}</b><small>${l}</small><b>${b}</b></div>`,rc=t=>t?t.rec:{played:0,won:0,lost:0};
+  const r1=rc(T1),r2=rc(T2),hh=rivalryOf(h2hRows(),it.home,it.away),hhTxt=hh.played?`${it.home} ${hh.aWins} – ${hh.bWins} ${it.away}${hh.ties?` (${hh.ties} tied)`:''}`:'First meeting';
+  body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${kv('Head to head',hhTxt)}${kv('Toss',row?.snap?.toss?.winner?`${row.snap.toss.winner} won the toss`:'Not held yet')}${kv('Status',pp?'Postponed':'Match not started')}</div>`
+   +`<h3 class="pl-h">Team comparison</h3><div class="vcard fxcmp"><div class="fxr fxr-h"><b>${esc(it.home)}</b><small></small><b>${esc(it.away)}</b></div>${cmp('Played',r1.played,r2.played)}${cmp('Won',r1.won,r2.won)}${cmp('Lost',r1.lost,r2.lost)}${cmp('Win %',winPct(r1)+'%',winPct(r2)+'%')}<div class="fxr"><span>${formChips(T1?formOf(T1):[])||'–'}</span><small>Form</small><span>${formChips(T2?formOf(T2):[])||'–'}</span></div></div>`;
  }else if(tab==='squads'){
   const col=(n,t)=>{const ps=t?[...t.players]:[];return `<div class="vcard fxsq"><div class="sq-h"><b>${esc(n)}</b><span class="chip chip-xs">${ps.length}</span></div>${ps.length?ps.map(x=>`<a class="vli" href="#/v/player/${enc(x)}">${avatar(x,'sm')}<span class="vli-m"><b>${esc(x)}</b></span>${icon('next','chev')}</a>`).join(''):'<p class="muted pad">Squad not announced yet.</p>'}</div>`};
   body=`<div class="grid2">${col(it.home,T1)}${col(it.away,T2)}</div>`;
  }else{
-  const r=rivalryOf(snaps(),it.home,it.away),tot=r.aWins+r.bWins+r.ties||1,pct=n=>Math.round(n*100/tot);
+  const rows=h2hRows(),pub=new Set(snaps().map(x=>x.id)),r=rivalryOf(rows,it.home,it.away),tot=r.aWins+r.bWins+r.ties||1,pct=n=>Math.round(n*100/tot);
+  const lead=r.aWins===r.bWins?`Level at ${r.aWins}–${r.bWins}`:`${r.aWins>r.bWins?it.home:it.away} lead ${Math.max(r.aWins,r.bWins)}–${Math.min(r.aWins,r.bWins)}`;
+  const mt=x=>{const inner=`<b>${esc(x.winner||'Tied')}</b><small>${esc(x.result)}</small>${icon('next')}`;return pub.has(x.id)?`<a class="rv-m" href="#/v/match/${enc(x.id)}">${inner}</a>`:`<div class="rv-m">${inner}</div>`};
+  const pf=(k,p,v)=>p?`<div class="fxr"><b>${esc(p.name)}</b><small>${k}</small><span>${v}</span></div>`:'';
   body=r.played
    ?`<div class="vcard rv-hero"><div class="rv-side"><strong>${r.aWins}</strong><span>${esc(it.home)}</span></div><div class="rv-mid"><small>${r.ties?`${r.ties} tied`:'wins'}</small></div><div class="rv-side"><strong>${r.bWins}</strong><span>${esc(it.away)}</span></div><div class="rv-bar" role="img" aria-label="${esc(it.home)} ${r.aWins} wins, ${esc(it.away)} ${r.bWins} wins"><i class="a" style="width:${pct(r.aWins)}%"></i><i class="t" style="width:${pct(r.ties)}%"></i><i class="b" style="width:${pct(r.bWins)}%"></i></div></div>`
-    +`<h3 class="pl-h">Last meetings</h3><div class="vcard"><div class="rv-list">${r.meetings.map(x=>`<a class="rv-m" href="#/v/match/${enc(x.id)}"><b>${esc(x.winner||'Tied')}</b><small>${esc(x.result)}</small>${icon('next')}</a>`).join('')}</div></div>`
+    +`<div class="vcard fxcmp"><div class="fxr fxr-h"><b>${esc(it.home)}</b><small>${esc(lead)} in ${r.played}</small><b>${esc(it.away)}</b></div><div class="fxr"><span>${formChips(r.formA)}</span><small>Recent form</small><span>${formChips(r.formB)}</span></div></div>`
+    +(r.topBat||r.topBowl?`<h3 class="pl-h">Best in this rivalry</h3><div class="vcard fxcmp">${pf('Most runs',r.topBat,`${r.topBat?.runs} <small>${esc(r.topBat?.team||'')}</small>`)}${pf('Most wickets',r.topBowl,`${r.topBowl?.wkts} <small>${esc(r.topBowl?.team||'')}</small>`)}</div>`:'')
+    +`<h3 class="pl-h">Last meetings</h3><div class="vcard"><div class="rv-list">${r.meetings.map(mt).join('')}</div></div>`
     +`<a class="btn" href="#/v/rivalry/${enc(it.home+'~'+it.away)}">Full rivalry</a>`
-   :emptyCard('users','No previous meetings','These teams have not played a finished match yet.');
+   :emptyCard('users','No previous meetings','These teams have not played a finished match against each other yet. Check the Info tab for each side\'s season record and form.');
  }
  return vhead('Match',`${it.home} vs ${it.away}`,it.tournament||'Friendly',back)+banner()+hero
   +tabs([['info','Info'],['squads','Squads'],['h2h','Head to head']],tab,'vftab','fit stick')+`<div class="mt stack">${body}</div>`;

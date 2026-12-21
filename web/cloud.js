@@ -141,7 +141,7 @@ export function buildScheduleSnapshot(db){
   if(f.status!=='scheduled'&&f.status!=='postponed')continue;
   if(f.matchId)continue; // already has a live match
   const tour=db.tournaments.find(t=>t.id===f.tournamentId);
-  upcoming.push({kind:'fixture',home:f.home?nm(f.home):sideLabel(f,'home',db.fixtures),homeLogo:logo(f.home),away:f.away?nm(f.away):sideLabel(f,'away',db.fixtures),awayLogo:logo(f.away),tournament:[tour?.name||'',f.stage&&f.stage!=='group'?f.label:''].filter(Boolean).join(' · '),venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
+  upcoming.push({kind:'fixture',id:String(f.id||''),matchId:'',home:f.home?nm(f.home):sideLabel(f,'home',db.fixtures),homeLogo:logo(f.home),away:f.away?nm(f.away):sideLabel(f,'away',db.fixtures),awayLogo:logo(f.away),tournament:[tour?.name||'',f.stage&&f.stage!=='group'?f.label:''].filter(Boolean).join(' · '),venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
  }
  // B — matches with no ball bowled yet (quick matches + unstarted tournament matches)
  const fixMatchIds=new Set(db.fixtures.map(f=>f.matchId).filter(Boolean));
@@ -149,7 +149,7 @@ export function buildScheduleSnapshot(db){
   if(m.innings.some(inn=>inn.events.some(e=>e.type==='ball')))continue; // started
   if(m.status==='no_result'||m.status==='abandoned')continue; // finished without a ball
   const tour=db.tournaments.find(t=>t.id===m.tournamentId);
-  upcoming.push({kind:'match',home:nm(m.teamA),homeLogo:logo(m.teamA),away:nm(m.teamB),awayLogo:logo(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
+  upcoming.push({kind:'match',id:String(m.id||''),matchId:String(m.id||''),home:nm(m.teamA),homeLogo:logo(m.teamA),away:nm(m.teamB),awayLogo:logo(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
  }
  // Sort: dated first (soonest), undated last
  upcoming.sort((a,b)=>{if(!a.startsAt&&!b.startsAt)return 0;if(!a.startsAt)return 1;if(!b.startsAt)return -1;return new Date(a.startsAt)-new Date(b.startsAt)});
