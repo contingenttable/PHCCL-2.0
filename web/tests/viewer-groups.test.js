@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {JSDOM} from 'jsdom';
+const mem=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
+globalThis.localStorage=mem();globalThis.sessionStorage=mem();globalThis.PHCCL_PUBLIC_CLOUD={};
+const dom=new JSDOM('<!doctype html><body></body>');
+for(const k of['window','document','navigator'])if(!(k in globalThis)||k==='window'||k==='document')try{Object.defineProperty(globalThis,k,{value:dom.window[k]??dom.window,configurable:true})}catch{}
+const {S}=await import('../state.js');
+const VW=await import('../viewer.js');
+const {buildScheduleSnapshot,scheduleOf,SCHEDULE_ID}=await import('../cloud.js');
+
+const mkDb=()=>{
+ const P=n=>({id:'p'+n,name:'Player '+n}),T=(id,name,ps)=>({id,name,roster:ps.map(n=>'p'+n)});
+ return {players:[1,2,3,4,5,6].map(P),teams:[T('t1','Alpha',[1,2]),T('t2','Bravo',[3]),T('t3','Cobra',[4,5]),T('t4','Delta',[6])],
+  tournaments:[{id:'u1',name:'Cup',groups:[{id:'g1',name:'Group A',teamIds:['t1','t2']},{id:'g2',name:'Group B',teamIds:['t3','t4']}]}],fixtures:[],matches:[]};
+};
+const load=db=>{const snap=buildScheduleSnapshot(db);S.pub.rows=[];S.pub.err='';S.pub.at=Date.now();S.pub.bTab='teams';S.pub.tTab='table';
+ S.pub.schedule=scheduleOf([{id:SCHEDULE_ID,score_snapshot:snap,updated_at:snap.updatedAt}])};
+
+test('schedule snapshot carries every team with its squad, and the groups of each tournament',()=>{
+ const s=buildScheduleSnapshot(mkDb());
+ assert.deepEqual(s.teams.find(t=>t.name==='Alpha').players,['Player 1','Player 2']);
+ assert.deepEqual(s.tournaments[0].groups.map(g=>[g.name,g.teams]),[['Group A',['Alpha','Bravo']],['Group B',['Cobra','Delta']]]);
+});
+test('viewer Teams page lists teams and players even before any match is published',()=>{
+ load(mkDb());
+ const t=VW.teams();for(const n of['Alpha','Bravo','Cobra','Delta'])assert.ok(t.includes(n),n);
+ S.pub.teamTab='squad';assert.match(VW.team('Alpha'),/Player 1/);assert.match(VW.team('Alpha'),/Player 2/);S.pub.teamTab='overview';
+ S.pub.bTab='players';assert.match(VW.teams(),/Player 6/);
+});
+test('viewer tournament page shows one points table per group, even with no match played yet',()=>{
+ load(mkDb());
+ const h=VW.tournament('Cup');
+ assert.match(h,/Group A/);assert.match(h,/Group B/);
+ assert.equal((h.match(/<table/g)||[]).length,2,'two group tables');
+ const a=h.slice(h.indexOf('Group A'),h.indexOf('Group B'));
+ assert.ok(a.includes('Alpha')&&a.includes('Bravo')&&!a.includes('Cobra'),'each group only lists its own teams');
+});
+
+test('viewer team cards and team page: card grid, group chip, squad player cards',()=>{
+ load(mkDb());
+ const t=VW.teams();
+ assert.equal((t.match(/class="tcard card"/g)||[]).length,4,'one card per team, same markup as admin');
+ assert.ok(!/Group [AB]/.test(t),'groups belong to the tournament page, not the team cards');assert.match(t,/2 players/);
+ const p=VW.team('Alpha');
+ assert.match(p,/class="banner-p card"/);assert.ok(!/Group [AB]/.test(p));
+ S.pub.teamTab='squad';const sq=VW.team('Alpha');
+ assert.equal((sq.match(/class="pcd"/g)||[]).length,2,'both squad players shown');S.pub.teamTab='overview';
+ assert.ok(!/data-act="(?:editfix|addplayer|newteam|delteam)"/.test(p+t),'still view-only');
+});
+test('viewer repaints when the published schedule changes',()=>{
+ load(mkDb());const a=VW.sigOf();
+ S.pub.schedule={...S.pub.schedule,updatedAt:'2099-01-01T00:00:00Z'};
+ assert.notEqual(VW.sigOf(),a);
+});
+
+test('viewer Players tab has a search (name or team) like the admin directory',()=>{
+ load(mkDb());S.pub.bTab='players';S.pub.q='';
+ const all=VW.teams();assert.match(all,/data-input="vq"/);assert.equal((all.match(/class="pcd"/g)||[]).length,6);
+ S.pub.q='player 3';assert.equal((VW.teams().match(/class="pcd"/g)||[]).length,1);
+ S.pub.q='cobra';assert.equal((VW.teams().match(/class="pcd"/g)||[]).length,2,'matches by team');
+ S.pub.q='zzzz';assert.match(VW.teams(),/No players match/);S.pub.q='';S.pub.bTab='teams';
+});
+test('admin Teams page has the same Teams | Players tabs, search on Players',async()=>{
+ const {teams:adminTeams}=await import('../views2.js');
+ S.db=mkDb();S.ui.teamsTab='teams';assert.match(adminTeams(),/data-act="tmtab"/);assert.match(adminTeams(),/class="tcard card/);
+ S.ui.teamsTab='players';const h=adminTeams();assert.match(h,/data-input="playerQ"/);assert.ok(!/class="tcard card/.test(h));S.ui.teamsTab='teams';
+});
+test('admin Matches page lists scheduled fixtures even when no match has been started',async()=>{
+ const V=await import('../views.js');
+ const db=mkDb();db.fixtures=[{id:'f1',home:'t1',away:'t2',status:'scheduled',startsAt:'2099-01-01T10:00:00Z'}];S.db=db;S.ui.matchFilter='all';
+ const h=V.matches();assert.match(h,/Upcoming fixtures/);assert.ok(!/No matches here/.test(h));assert.match(h,/class="mc card mc-upcoming"/,'fixture uses the same card as a match');assert.ok(!/class="fx"/.test(h));
+ S.ui.matchFilter='done';assert.match(V.matches(),/No matches here/);S.ui.matchFilter='all';
+});
+
+test('QR codes: every match, team and player page has a QR button, and the links point at the public viewer pages',async()=>{
+ globalThis.location={origin:'https://phccl.test',href:'https://phccl.test/',protocol:'https:',hostname:'phccl.test',pathname:'/',hash:''};
+ const {pubUrl}=await import('../qr-share.js'),{qrMatrix}=await import('../qm-ui.js');
+ assert.match(pubUrl('team','Alpha FC'),/#\/v\/team\/Alpha%20FC$/);assert.match(pubUrl('player','Player 1'),/#\/v\/player\/Player%201$/);
+ assert.match(pubUrl('match','m1'),/m1$/);
+ const m=qrMatrix(pubUrl('team','Alpha'));assert.ok(m.n>=21);assert.ok([...Array(m.n).keys()].some(r=>m.dark(r,0)));
+ load(mkDb());
+ assert.match(VW.team('Alpha'),/data-act="qrshow" data-k="team" data-v="Alpha"/);
+ const {makeViewerActions}=await import('../viewer-actions.js');assert.equal(typeof makeViewerActions({notice(){},swapTab(){}}).qrshow,'function');
+ const V2=await import('../views2.js');S.db=mkDb();assert.match(V2.team('t1'),/data-act="qrshow" data-k="team"/);
+});
+test('every match / team / player page shows the same QR icon, public and admin',async()=>{
+ const {demoDb}=await import('../demo.js'),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');
+ const db=demoDb(11);S.db=db;
+ S.pub.rows=db.matches.map(m=>({id:m.id,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}));
+ S.pub.err='';S.pub.at=Date.now();S.pub.schedule=null;
+ const m=db.matches[0];
+ assert.match(VW.match(m.id),/class="icon-btn bp-qr" data-act="qrshow" data-k="match"/);
+ assert.match(VW.team(db.teams[0].name),/class="icon-btn bp-qr" data-act="qrshow" data-k="team"/);
+ const V=await import('../views.js');assert.match(V.match(m.id),/class="icon-btn bp-qr" data-act="qrshow" data-k="match"/);
+});
+
+test('viewer Stats and Player pages use the same tabs as the admin pages',async()=>{
+ const {demoDb}=await import('../demo.js'),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');
+ const db=demoDb(11);S.db=db;
+ S.pub.rows=db.matches.map(m=>({id:m.id,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}));
+ S.pub.err='';S.pub.at=Date.now();S.pub.schedule=null;
+ for(const k of['Leaders','Batting','Bowling','Teams','Records','Points'])assert.match(VW.stats(),new RegExp('>'+k+'<'),'stats tab '+k);
+ for(const tab of['leaders','batting','bowling','teams','records','points']){S.pub.tab=tab;assert.ok(VW.stats().length>500,tab)}
+ S.pub.tab='batting';assert.match(VW.stats(),/<table/);S.pub.tab='leaders';
+ const name=db.players.find(p=>S.pub.rows.length)?.name;
+ const c=VW.player(name);for(const k of['Overview','Batting','Bowling','Matches'])assert.match(c,new RegExp('>'+k+'<'),'player tab '+k);
+ assert.match(c,/class="banner-p pv2 card"/);assert.match(c,/data-k="player"/);
+ for(const tab of['overview','batting','bowling','matches']){S.pub.pTab=tab;assert.ok(VW.player(name).length>400,tab)}S.pub.pTab='overview';
+});
+
+test('LED scoreboard: public full-screen page for a match, reachable from the viewer and the admin match page',async()=>{
+ const {demoDb}=await import('../demo.js'),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');
+ const db=demoDb(11);S.db=db;
+ S.pub.rows=db.matches.map(m=>({id:m.id,published:true,score_snapshot:buildSnapshot(m,db,project),updated_at:new Date().toISOString()}));
+ S.pub.err='';S.pub.at=Date.now();S.pub.schedule=null;
+ const m=db.matches[0],h=VW.PAGES.led(m.id);
+ assert.match(h,/class="led-root"/);assert.match(h,/class="led-teams"/);assert.match(h,/class="led-status"/);assert.match(h,/data-act="ledfs"/);
+ assert.ok(h.includes(esc2(buildSnapshot(m,db,project).teamA)),'shows team names');
+ assert.match(VW.PAGES.led('nope'),/MATCH NOT FOUND/);
+ assert.match(VW.match(m.id),new RegExp('href="#/v/led/'+m.id+'"'));
+ const V=await import('../views.js');assert.match(V.match(m.id),new RegExp('href="#/v/led/'+m.id+'"'));
+ assert.ok(VW.TITLES.led);
+});
+const esc2=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');

@@ -129,14 +129,6 @@ export function momentumCommentary(momentum) {
   return 'कांटे की टक्कर! दोनों टीमें बराबरी पर 🤝';
 }
 
-export function delayCommentary(reason) {
-  switch (reason) {
-    case 'rain': return 'बारिश के कारण खेल रुका हुआ है ☔';
-    case 'bad_light': return 'खराब रोशनी के कारण खेल रुका ⚡';
-    case 'injury': return 'चोट के कारण खेल में देरी 🏥';
-    default: return 'खेल में देरी हो रही है';
-  }
-}
 
 export function fullCommentary(event, context = {}) {
   const { players = {}, situation = {}, milestone = null, phase = null, momentum = 0 } = context;

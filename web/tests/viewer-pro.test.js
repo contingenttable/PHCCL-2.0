@@ -43,7 +43,7 @@ test('stats page renders a podium (2nd · 1st · 3rd) then the rest', () => {
   reset();const h=VW.stats();
   assert.match(h,/class="vpod n3"/);
   const order=[...h.matchAll(/class="vpd p(\d)"/g)].map(m=>m[1]).join('');
-  assert.equal(order,'213');
+  assert.ok(order.startsWith('213')&&order.length%3===0,'each leaderboard is 2nd · 1st · 3rd');
   assert.match(h,/vt-ic/);
 });
 

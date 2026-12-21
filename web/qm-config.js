@@ -92,17 +92,7 @@ export function summarizeRules(rules){
  return bits.join(', ');
 }
 
-/* Powerplay phase that covers over number n (1-based), or null. */
-export const powerplayAt=(rules,n)=>(rules?.powerplay||[]).find(p=>n>=p.from&&n<=p.to)||null;
 
-/* May the scorer change a ball bowled in over `eventOver` while the innings is in over `currentOver` (both 1-based)? */
-export function mayEditBall(perms,{eventOver,currentOver}){
- const lvl=normalizePerms(perms).editPastBalls;
- if(lvl==='off')return {ok:false,reason:'Editing past balls is switched off for this match. Ask a Coordinator.'};
- if(lvl==='over'&&eventOver!==currentOver)return {ok:false,reason:'Only the current over can be edited. Ask a Coordinator for older balls.'};
- return {ok:true,reason:lvl==='any'?'A reason is required and is kept in the audit log.':''};
-}
-export const mayOverrideUmpire=perms=>normalizePerms(perms).overrideUmpire==='reason';
 export const mayRetire=(perms,kind)=>kind==='hurt'?normalizePerms(perms).retireHurt:normalizePerms(perms).retireOut;
 export const outOfOrderBowler=perms=>normalizePerms(perms).outOfOrderBowler;
 
