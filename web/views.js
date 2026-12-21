@@ -38,11 +38,11 @@ export function home(){
 }
 const teamCode=n=>{const tag=/\(([A-Z0-9]{2,5})\)\s*$/.exec(n);if(tag)return tag[1];const w=String(n).replace(/\([^)]*\)/g,'').split(/[\s\-]+/).filter(x=>/^[A-Za-z]/.test(x));return(w.length>1?w.map(x=>x[0]).join('').slice(0,4):String(w[0]||n).slice(0,3)).toUpperCase()};
 /* Points table shows the name without its "(…)" suffix so every row is one line; the full name stays in the tooltip. */
-const shortTeam=id=>{const full=name(id),s=full.replace(/\s*\([^)]*\)\s*$/,'')||full;return `<a class="pl" href="#/team/${esc(id)}" title="${esc(full)}"><span class="tn-full">${esc(s)}</span><span class="tn-code">${esc(teamCode(full))}</span></a>`};
+const shortTeam=(id,compact=false)=>{const full=name(id),s=full.replace(/\s*\([^)]*\)\s*$/,'')||full;return `<a class="pl" href="#/team/${esc(id)}" title="${esc(full)}">${compact?esc(s):`<span class="tn-full">${esc(s)}</span><span class="tn-code">${esc(teamCode(full))}</span>`}</a>`};
 export function pointsTable(tid,compact=false,groupId=null){
  const rows=standings(S.db,tid,groupId);if(!rows.length)return '<p class="muted pad">No teams.</p>';
  const hd=compact?['#','Team','P','W','Pts','NRR']:['#','Team','P','W','L','T','Pts','NRR','Form'];
- return tbl(hd,rows.map((z,i)=>{const f=teamResults(S.db,z.id).slice(-5).map(x=>x.r);return compact?[i+1,shortTeam(z.id),z.p,z.w,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3))]:[i+1,`<span class="tcell">${av(z.id,'sm')}${shortTeam(z.id)}</span>`,z.p,z.w,z.l,z.t,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3)),formChips(f)]}),'pts');
+ return tbl(hd,rows.map((z,i)=>{const f=teamResults(S.db,z.id).slice(-5).map(x=>x.r);return compact?[i+1,shortTeam(z.id,true),z.p,z.w,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3))]:[i+1,`<span class="tcell">${av(z.id,'sm')}${shortTeam(z.id)}</span>`,z.p,z.w,z.l,z.t,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3)),formChips(f)]}),compact?'pts compact':'pts');
 }
 
 /* ---------- LIVE SCORER ---------- */

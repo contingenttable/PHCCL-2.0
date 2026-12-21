@@ -291,3 +291,9 @@ html body #view .fx-xi .btn.sm{width:112px;min-height:38px;justify-content:cente
 
 .tbl.pts .tn-code{display:none}
 @media(max-width:560px){.tbl.pts .tn-full{display:none}.tbl.pts .tn-code{display:inline}}
+
+/* Home's 6-column table: the phone rule meant for the 9-column one was hiding its Pts and NRR */
+@media(max-width:560px){
+ :root:not(#ds) .tbl.pts.compact :is(th,td):is(:nth-child(5),:nth-child(6)){display:table-cell}
+ :root:not(#ds) .tbl.pts.compact td:nth-child(2) a{max-width:36vw}
+}

@@ -1,4 +1,4 @@
-import {copyFileSync,mkdirSync,existsSync,writeFileSync} from 'node:fs';
+import {copyFileSync,mkdirSync,existsSync,writeFileSync,readdirSync,readFileSync} from 'node:fs';
 import {upstream} from './api/_upstream.js';
 /* Gateway mode (default): the browser is given url '/_c' and the server adds the real address + key (api/c.js). Set PHCCL_PROXY=0 only to ship the direct address instead. */
 const PROXY=process.env.PHCCL_PROXY!=='0';
@@ -17,4 +17,7 @@ export default {base:'./',server:{proxy:{'/_c':{target:upstream().base,changeOri
   const cfg={url:PROXY?'/_c':url,key:PROXY?'proxy':key,...(dom?{userDomain:dom}:{})};
   writeFileSync('dist/public-config.js',`window.PHCCL_PUBLIC_CLOUD=${JSON.stringify(cfg)};\n`);console.log('public-config.js generated from environment variables');
  }else if(existsSync('public-config.js'))copyFileSync('public-config.js','dist/public-config.js');
+ const assets=readdirSync('dist/assets').filter(f=>/\.(js|css|woff2|png|webmanifest)$/.test(f)).map(f=>'./assets/'+f);
+ const extra=[...assets,'./public-config.js','./theme-boot.js','./logo.png'];
+ writeFileSync('dist/sw.js',readFileSync('dist/sw.js','utf8').replace("const SHELL=[",`const SHELL=[${extra.map(u=>`'${u}'`).join(',')},`));
 }}]};

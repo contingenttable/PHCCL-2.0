@@ -4,7 +4,7 @@
 import {getLang,setLang} from './lang.js';
 export {getLang,setLang};
 export const HI={
- 'Match not started yet':'मैच अभी शुरू नहीं हुआ','Match postponed':'मैच स्थगित','Scoreboard':'स्कोरबोर्ड','Days':'दिन','Hours':'घंटे','Minutes':'मिनट','Seconds':'सेकंड','Scan to follow':'फ़ॉलो करने के लिए स्कैन करें','Date to be announced':'तारीख़ जल्द घोषित होगी','Head to head':'आमने-सामने','First meeting':'पहला मुक़ाबला','Recent form':'हालिया फ़ॉर्म','Best in this rivalry':'इस प्रतिद्वंद्विता के सर्वश्रेष्ठ','When':'कब',
+ 'Match not started yet':'मैच अभी शुरू नहीं हुआ','Match postponed':'मैच स्थगित','Scoreboard':'स्कोरबोर्ड','Days':'दिन','from':'रन · गेंद','Target':'लक्ष्य','Follow':'फ़ॉलो','PIN created - keep it safe':'PIN बन गया — इसे सुरक्षित रखें','Hours':'घंटे','Minutes':'मिनट','Seconds':'सेकंड','Scan to follow':'फ़ॉलो करने के लिए स्कैन करें','Date to be announced':'तारीख़ जल्द घोषित होगी','Head to head':'आमने-सामने','First meeting':'पहला मुक़ाबला','Recent form':'हालिया फ़ॉर्म','Best in this rivalry':'इस प्रतिद्वंद्विता के सर्वश्रेष्ठ','When':'कब',
  'Live':'लाइव','LIVE':'लाइव','Live scores':'लाइव स्कोर','Live now':'अभी लाइव','Matches':'मैच','Match':'मैच','Match centre':'मैच सेंटर','Match gallery':'मैच गैलरी',
  'Stats':'आँकड़े','Statistics':'आँकड़े','Statistics Hub':'आँकड़ा केंद्र','This over':'यह ओवर','Yet to bat':'बल्लेबाज़ी बाकी','Friendly':'दोस्ताना मैच',
  'Teams':'टीमें','Runs':'रन','Recent':'हाल के','Recent matches':'हाल के मैच','Latest results':'ताज़ा नतीजे','All results':'सभी नतीजे','Arena':'एरीना',
@@ -20,6 +20,10 @@ export const HI={
  'Skip to content':'सामग्री पर जाएँ','Patna High Court Cricket League':'पटना हाईकोर्ट क्रिकेट लीग','Wide':'वाइड','No ball':'नो बॉल','Out':'आउट','Not out':'नाबाद'
 };
 const PAT=[
+ [/^(.*?) won toss, chose to (bat|bowl)$/,m=>`${m[1]} ने टॉस जीता, ${m[2]==='bat'?'बल्लेबाज़ी':'गेंदबाज़ी'} चुनी`],
+ [/^(.+?) won the toss(?: and| ·) chose to (bat|bowl)$/,m=>`${m[1]} ने टॉस जीता, ${m[2]==='bat'?'बल्लेबाज़ी':'गेंदबाज़ी'} चुनी`],
+ [/^(.+?) won the toss$/,m=>`${m[1]} ने टॉस जीता`],
+ [/^Target (\d+)$/,m=>`लक्ष्य ${m[1]}`],
  [/^(.+) won by (\d+) runs?$/,(m)=>`${m[1]} ${m[2]} रन से जीता`],
  [/^(.+) won by (\d+) wickets?$/,(m)=>`${m[1]} ${m[2]} विकेट से जीता`],
  [/^Starts in (.+)$/,(m,t)=>`शुरू होने में ${t(m[1])}`],
