@@ -1416,6 +1416,7 @@ document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
 initI18n();startReminders({notice});FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+{const b=document.getElementById('langBtn');if(b)b.textContent=getLang()==='hi'?'EN':'हिं'}
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{})}
 /* overflow menus on the tournament page (fixture "more", tournament "More"): close on outside tap or after choosing an item */
