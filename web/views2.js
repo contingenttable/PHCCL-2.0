@@ -173,12 +173,14 @@ export function player(id){
 }
 
 /* ---------- TOURNAMENTS ---------- */
+/* Short team code for tight buttons: "(DSK)" if the name carries one, else word initials, else the first three letters. */
+const teamCode=n=>{const tag=/\(([A-Z0-9]{2,5})\)\s*$/.exec(n);if(tag)return tag[1];const w=String(n).replace(/\([^)]*\)/g,'').split(/[\s\-]+/).filter(x=>/^[A-Za-z]/.test(x));return(w.length>1?w.map(x=>x[0]).join('').slice(0,4):String(w[0]||n).slice(0,3)).toUpperCase()};
 function xiBar(f,m){if(m||!f.home||!f.away||['cancelled','played'].includes(f.status))return '';
     const parts=['home','away'].map(k=>{const t=teamById(f[k]);return t?{t,ok:!!xiOf(f,t.id),can:canDeclareXi(t,f)}:null}).filter(Boolean);
-    const btn=x=>`<button class="btn sm ${x.ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(x.t.id)}">${x.ok?icon('check'):icon('users')}<span>${esc(x.t.name)} · Playing XI</span></button>`;
+    const btn=x=>`<button class="btn sm ${x.ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(x.t.id)}" title="${esc(x.t.name)} · Playing XI" aria-label="${esc(x.t.name)} · Playing XI">${x.ok?icon('check'):icon('users')}<span>${esc(teamCode(x.t.name))} XI</span></button>`;
     const rest=parts.filter(x=>!x.can),ready=rest.filter(x=>x.ok).length;
     /* teams you cannot declare for collapse into one status chip ("Playing XI · 1/2 ready") instead of one chip per team */
-    const chip=rest.length?`<span class="chip fx-xichip ${ready===rest.length?'done':''}" title="${esc(rest.map(x=>`${x.t.name}: ${x.ok?'ready':'pending'}`).join(' · '))}">${rest.length===1?`${esc(rest[0].t.name)} · XI ${rest[0].ok?'ready':'pending'}`:`Playing XI · ${ready}/${rest.length} ready`}</span>`:'';
+    const chip=rest.length?`<span class="chip fx-xichip ${ready===rest.length?'done':''}" title="${esc(rest.map(x=>`${x.t.name}: ${x.ok?'ready':'pending'}`).join(' · '))}">${rest.length===1?`${esc(teamCode(rest[0].t.name))} · XI ${rest[0].ok?'ready':'pending'}`:`Playing XI · ${ready}/${rest.length} ready`}</span>`:'';
     return `<div class="fx-xi" role="group" aria-label="Playing XI">${parts.filter(x=>x.can).map(btn).join('')}${chip}${[f.home,f.away].some(id=>xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}<span>Print team sheet</span></button>`:''}</div>`}
 
 /* Playing XI page: the Team Admin's own upcoming fixtures, with one button per team they may declare for. */

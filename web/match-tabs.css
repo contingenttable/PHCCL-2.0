@@ -285,3 +285,9 @@ a.plink{color:inherit;text-decoration:none}a.plink:hover b,a.plink:focus-visible
 :root:not(#ds) .pts-stack .tbl.pts tbody td{height:60px;padding-block:0;vertical-align:middle;white-space:nowrap}
 .pts-stack .tbl.pts td:nth-child(2) .tcell{display:flex;align-items:center;gap:10px}
 .pts-stack .tbl.pts td:nth-child(2) a{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* Playing XI: short label, every button the same size */
+html body #view .fx-xi .btn.sm{width:112px;min-height:38px;justify-content:center;white-space:nowrap;background:transparent!important;border:1px solid var(--line-2)!important;color:var(--text)!important;box-shadow:none!important}
+
+.tbl.pts .tn-code{display:none}
+@media(max-width:560px){.tbl.pts .tn-full{display:none}.tbl.pts .tn-code{display:inline}}
