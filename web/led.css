@@ -75,3 +75,18 @@ body:has(.led-root) :is(.vtop,.vnav,.top,.nav,.aurora,.grain,.syncbar,.skip,foot
 @media (prefers-reduced-motion:reduce){.led-moment{animation:ledfade 3.5s steps(1,end) both}}
 @keyframes ledfade{to{visibility:hidden}}
 @media (max-width:700px) and (orientation:portrait){.led-root .led-team{column-gap:10px;padding:10px 12px}.led-root .led-sc{font-size:12vw}.led-root .led-tn{font-size:4.2vw;overflow-wrap:break-word}.led-root .led-team .av{--s:11vw}}
+
+/* ---------- Pre-match: big crests, live countdown, one footer row ---------- */
+.led-root[data-state=soon] .led-team{justify-content:center;gap:2.4vmin}
+.led-root[data-state=soon] .led-team .av{--s:clamp(60px,24vmin,300px);box-shadow:0 0 0 .7vmin rgba(232,199,126,.45),0 2vmin 6vmin #000a}
+.led-root[data-state=soon] .led-tn{font-size:clamp(20px,6.4vmin,86px)}
+.led-root[data-state=soon] .led-vs{font-size:clamp(18px,6vmin,76px)}
+.led-root[data-state=soon] .led-foot{align-items:center}
+.led-bot.led-pre{justify-content:center;align-items:center;gap:clamp(10px,3vmin,44px)}
+.led-count{display:flex;gap:clamp(6px,1.2vmin,16px)}
+.led-count div{display:flex;flex-direction:column;align-items:center;min-width:clamp(62px,13vmin,160px);padding:.8vmin 0;border:1px solid var(--sb-line);border-radius:6px;background:#11131a}
+.led-count b{font-size:clamp(28px,8vmin,100px);line-height:1.05;color:#f1d692;font-variant-numeric:tabular-nums}
+.led-count small,.led-root[data-state=soon] .led-stats small{font-size:clamp(12px,2.6vmin,30px);font-weight:700;color:var(--sb-mut)}
+@media (max-width:700px) and (orientation:portrait){.led-root[data-state=soon] .led-team{display:flex;flex-direction:row;justify-content:flex-start;gap:14px}.led-root[data-state=soon] .led-team .av{--s:17vw}.led-root[data-state=soon] .led-tn{font-size:6vw}}
+
+:root:not(#ds) .led-count small,:root:not(#ds) .led-root[data-state=soon] .led-stats small{font-size:clamp(12px,2.6vmin,30px)}

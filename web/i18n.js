@@ -4,7 +4,7 @@
 import {getLang,setLang} from './lang.js';
 export {getLang,setLang};
 export const HI={
- 'Match not started yet':'मैच अभी शुरू नहीं हुआ','Match postponed':'मैच स्थगित','Scoreboard':'स्कोरबोर्ड','Scan to follow':'फ़ॉलो करने के लिए स्कैन करें','Date to be announced':'तारीख़ जल्द घोषित होगी','Head to head':'आमने-सामने','First meeting':'पहला मुक़ाबला','Recent form':'हालिया फ़ॉर्म','Best in this rivalry':'इस प्रतिद्वंद्विता के सर्वश्रेष्ठ','When':'कब',
+ 'Match not started yet':'मैच अभी शुरू नहीं हुआ','Match postponed':'मैच स्थगित','Scoreboard':'स्कोरबोर्ड','Days':'दिन','Hours':'घंटे','Minutes':'मिनट','Seconds':'सेकंड','Scan to follow':'फ़ॉलो करने के लिए स्कैन करें','Date to be announced':'तारीख़ जल्द घोषित होगी','Head to head':'आमने-सामने','First meeting':'पहला मुक़ाबला','Recent form':'हालिया फ़ॉर्म','Best in this rivalry':'इस प्रतिद्वंद्विता के सर्वश्रेष्ठ','When':'कब',
  'Live':'लाइव','LIVE':'लाइव','Live scores':'लाइव स्कोर','Live now':'अभी लाइव','Matches':'मैच','Match':'मैच','Match centre':'मैच सेंटर','Match gallery':'मैच गैलरी',
  'Stats':'आँकड़े','Statistics':'आँकड़े','Statistics Hub':'आँकड़ा केंद्र','This over':'यह ओवर','Yet to bat':'बल्लेबाज़ी बाकी','Friendly':'दोस्ताना मैच',
  'Teams':'टीमें','Runs':'रन','Recent':'हाल के','Recent matches':'हाल के मैच','Latest results':'ताज़ा नतीजे','All results':'सभी नतीजे','Arena':'एरीना',

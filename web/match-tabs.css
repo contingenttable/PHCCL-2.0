@@ -259,3 +259,10 @@ a.plink{color:inherit;text-decoration:none}a.plink:hover b,a.plink:focus-visible
 .mhero .mh-more>.row.c .btn{flex:1 1 calc(50% - 8px);justify-content:center;min-height:44px}
 .mhero .mh-more>.row.c .btn.danger{flex:1 1 100%}
 
+
+/* home fixtures: `.fx span` also matched the avatar and pushed its initials to the edge */
+.fx .av{display:inline-grid;place-items:center;gap:0}
+/* points table gets the full width; leaders sit below it */
+.grid2.pts-stack{grid-template-columns:minmax(0,1fr)}
+/* Playing XI is a secondary action: outlined, so "Start" stands out */
+:root:not(#ds) .fx-xi .btn{background:transparent;border:1px solid var(--line-2);color:var(--text);box-shadow:none;font-weight:600}

@@ -204,7 +204,7 @@ export function tournaments(){
    const side=(f,s)=>f[s]?`${av(f[s],'sm')}${esc(name(f[s]))}`:`<em class="muted">${esc(sideLabel(f,s,fx_))}</em>`;
   /* Same two tabs as the public Cups page: Points table | Matches. */
   const hasTable=played>0||!!t.groups?.length,saved=(S.ui.tourTab||{})[t.id],tab=hasTable&&saved!=='matches'?'table':'matches';
-  const ptsHtml=`   <div class="grid2">
+  const ptsHtml=`   <div class="grid2 pts-stack">
     <div><div class="sect-h"><h3>Points table</h3><button class="btn sm" data-act="standingscsv" data-id="${esc(t.id)}" aria-label="Download points table as CSV">${icon('download')}CSV</button></div>${t.groups?.length?t.groups.map(g=>`<h4 class="muted">${esc(g.name)}</h4>${pointsTable(t.id,false,g.id)}`).join(''):pointsTable(t.id)}</div>
     <div><h3>Leaders</h3><div class="stack">
      ${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${av(r.id,'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}

@@ -489,14 +489,23 @@ function ledMoment(id,s,cur,done){
  return `<div class="led-moment ${k}" style="animation-delay:-${age}ms" role="status"><b>${big}</b><span>${esc(sub)}</span></div>`;
 }
 const ledStat=(k,v)=>v==null||v===''?'':`<div><small>${k}</small><b>${esc(v)}</b></div>`;
+/* Countdown to the scheduled start. Only the digits change each second; the timer stops once the board is gone. */
+const ledParts=ms=>{const t=Math.max(0,Math.floor(ms/1000));return[Math.floor(t/86400),Math.floor(t/3600)%24,Math.floor(t/60)%60,t%60].map(n=>String(n).padStart(2,'0'))};
+let ledTimer=0;
+function ledCount(startsAt){
+ const at=new Date(String(startsAt||'').replace(' ','T')).getTime();if(!(at>Date.now()))return'';
+ if(!ledTimer&&typeof requestAnimationFrame==='function')ledTimer=setInterval(()=>{const el=document.querySelector('.led-count');if(!el){clearInterval(ledTimer);ledTimer=0;return}
+  ledParts(el.dataset.at-Date.now()).forEach((v,i)=>{const b=el.querySelectorAll('b')[i];if(b.textContent!==v)b.textContent=v})},1000);
+ return `<div class="led-count" data-at="${at}" role="timer">${ledParts(at-Date.now()).map((v,i)=>`<div><b>${v}</b><small>${['Days','Hours','Minutes','Seconds'][i]}</small></div>`).join('')}</div>`;
+}
 function ledSoon(it,id,toss){
  const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
- const side=(n,logo)=>`<div class="led-team">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span><b class="led-sc dim">–</b><small class="led-ov">Yet to bat</small></div>`;
+ const side=(n,logo)=>`<div class="led-team">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
  const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
  return ledShell({id,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
   teams:`${side(it.home,it.homeLogo)}<span class="led-vs">VS</span>${side(it.away,it.awayLogo)}`,
   status:pp?'Match postponed':'Match not started yet',
-  stats:ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt),qrUrl:fixtureLink(id)});
+  bot:`<div class="led-bot led-pre">${pp?'':ledCount(it.startsAt)}<div class="led-stats">${ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt)}</div></div>`,qrUrl:fixtureLink(id)});
 }
 export function led(id){
  if(loading())return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Loading…</p></div>`;
