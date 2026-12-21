@@ -27,7 +27,6 @@ const persistSession=()=>{try{for(const r of[true,false])store(r)?.removeItem(SE
 export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[],...v,remember:r};return true}}catch{}}return false}
 export const loggedIn=()=>!!S_.token;
 export const loginUser=()=>shortName(S_.user);
-export const myRoleCached=()=>S_.role||'';
 /* true when an admin created / reset this account with a temporary password (migration 014) and the person has not chosen their own yet. */
 export const mustChangePassword=()=>!!S_.mustChange;
 /* An account can hold SEVERAL roles at once (player + scorer + admin + super_admin …). */
@@ -36,12 +35,8 @@ export const hasRole=(...r)=>myRoles().some(x=>r.includes(x));
 export const isAdmin=()=>hasRole('admin','super_admin');
 
 /* ═══ PRIVACY HELPERS (migration 012) ═══ */
-/** Check if an email is redacted (appears as ***@***.***) */
-export const isRedacted=email=>String(email||'').trim()==='***@***.***';
 /** Get the current user's own email address */
 export const myEmail=()=>S_.user||'';
-/** Check if email belongs to current user (case-insensitive) */
-export const isMyEmail=email=>String(email||'').toLowerCase().trim()===String(S_.user||'').toLowerCase().trim();
 const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||email)?{role:S_.role,roles:S_.roles}:{role:'',roles:[]};
 S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,mustChange:!!r.user?.user_metadata?.must_change_password,...keep};persistSession();return S_.user};
 
@@ -158,7 +153,11 @@ export function buildScheduleSnapshot(db){
  }
  // Sort: dated first (soonest), undated last
  upcoming.sort((a,b)=>{if(!a.startsAt&&!b.startsAt)return 0;if(!a.startsAt)return 1;if(!b.startsAt)return -1;return new Date(a.startsAt)-new Date(b.startsAt)});
- return {type:'schedule',items:upcoming.slice(0,20),updatedAt:new Date().toISOString()};
+ /* Squads and groups ride along so spectators see every team with its players and a group-wise points table, even before a match is published. */
+ const pname=id=>db.players.find(p=>p.id===id)?.name||'';
+ const teams=db.teams.slice(0,40).map(t=>({name:t.name,players:[...new Set((t.roster||[]).map(pname).filter(Boolean))].slice(0,30)}));
+ const tournaments=db.tournaments.filter(t=>(t.groups||[]).length).slice(0,10).map(t=>({name:t.name,groups:t.groups.map(g=>({name:g.name,teams:(g.teamIds||[]).map(nm).filter(Boolean)}))}));
+ return {type:'schedule',items:upcoming.slice(0,20),teams,tournaments,updatedAt:new Date().toISOString()};
 }
 
 export async function publishSchedule(db){
@@ -216,7 +215,7 @@ export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_sn
 /* Light-weight viewer sync: ask only for ids + timestamps (tiny), then download full snapshots only for rows that changed.
    Keeps data use small even with many viewers on a free plan. prev = Map(id -> row) from the last sync. */
 export async function syncPublic(prev=new Map()){
- const idx=await api('/rest/v1/phccl_public_scores?select=id,updated_at&published=eq.true&order=updated_at.desc&limit=40');
+ const idx=await api('/rest/v1/phccl_public_scores?select=id,updated_at&published=eq.true&order=updated_at.desc&limit=150');
  if(!Array.isArray(idx))throw Error('Unexpected response');
  const need=idx.filter(r=>{const o=prev.get(r.id);return !o||o.updated_at!==r.updated_at}).map(r=>r.id).sort();
  let fresh=[];
@@ -224,30 +223,13 @@ export async function syncPublic(prev=new Map()){
  const fm=new Map((fresh||[]).map(r=>[r.id,r]));
  return idx.map(r=>fm.get(r.id)||prev.get(r.id)).filter(Boolean);
 }
-export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);if(!row)return null;const s=row.score_snapshot||{};if(s.type!=='schedule'||!Array.isArray(s.items))return null;return{items:s.items,updatedAt:row.updated_at||s.updatedAt}};
+export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);if(!row)return null;const s=row.score_snapshot||{};if(s.type!=='schedule'||!Array.isArray(s.items))return null;const sn=(v,n=60)=>String(v==null?'':v).slice(0,n),arr=v=>Array.isArray(v)?v:[];
+ return{items:s.items,updatedAt:row.updated_at||s.updatedAt,
+  teams:arr(s.teams).slice(0,60).map(t=>({name:sn(t?.name),players:arr(t?.players).slice(0,40).map(p=>sn(p))})).filter(t=>t.name),
+  tournaments:arr(s.tournaments).slice(0,20).map(t=>({name:sn(t?.name,120),groups:arr(t?.groups).slice(0,12).map(g=>({name:sn(g?.name,40),teams:arr(g?.teams).slice(0,40).map(x=>sn(x))}))})).filter(t=>t.name)}};
 
-/* ═══════════════ TEAM REGISTRATION (rev 9) ══════════════════════════════════
-   Public-facing: anyone (anon or signed-in) can submit.
-   Admin-facing:  list, approve, reject.
-   Scorer-facing: read own assigned teams.                                   */
-
-/* Submit a team registration — no auth required */
-export async function submitRegistration({teamName,captain,contact,city='',players=[],notes=''}){
- return api('/rest/v1/rpc/phccl_submit_registration',{method:'POST',body:{
-  p_team_name:teamName,p_captain:captain,p_contact:contact,
-  p_city:city,p_players:players,p_notes:notes}});
-}
-
-/* Admin: list registrations. status = 'pending' | 'approved' | 'rejected' | 'all' */
-export const listRegistrations=(status='pending')=>
- api('/rest/v1/rpc/phccl_list_registrations',{method:'POST',authenticated:true,body:{p_status:status}});
-
-/* Admin: approve */
-export const approveRegistration=(regId,note='',ownerEmail='',teamName='',ownerPlayer='')=>
- api('/rest/v1/rpc/phccl_approve_registration',{method:'POST',authenticated:true,
-  body:{p_reg_id:regId,p_note:note,p_owner_email:ownerEmail,p_team_name:teamName,...(ownerPlayer?{p_owner_player:ownerPlayer}:{})}});   // p_owner_player only exists from migration 008
-
-/* Server-side teams created by approvals (visible to every admin / assigned scorer) */
+/* ═══════════════ TEAMS (server side) ═══════════════ */
+/* Server-side teams (visible to every admin / assigned scorer) */
 export const listTeams=()=>api('/rest/v1/rpc/phccl_list_teams',{method:'POST',authenticated:true,body:{}});
 /* Every signed-in account (Player included) — all teams + squad names, read-only (migration 015). */
 export const leagueDirectory=()=>api('/rest/v1/rpc/phccl_league_directory',{method:'POST',authenticated:true,body:{}});
@@ -255,11 +237,6 @@ export const leagueDirectory=()=>api('/rest/v1/rpc/phccl_league_directory',{meth
 export const syncTeams=teams=>api('/rest/v1/rpc/phccl_sync_teams',{method:'POST',authenticated:true,body:{p_teams:teams}});
 export const createTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_create_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
 export const updateTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_update_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
-/* Admin: reject */
-export const rejectRegistration=(regId,note='')=>
- api('/rest/v1/rpc/phccl_reject_registration',{method:'POST',authenticated:true,
-  body:{p_reg_id:regId,p_note:note}});
-
 /* Admin: make an account Team Admin of one team (it can already be Scorer elsewhere — rights are per team) */
 export const assignTeamAdmin=(email,teamId)=>
  api('/rest/v1/rpc/phccl_assign_team_admin',{method:'POST',authenticated:true,
@@ -379,14 +356,9 @@ export const listClaimRequests=()=>rpc('phccl_list_claim_requests');
 export const approveClaim=(matchId,approve,reason='')=>rpc('phccl_approve_claim',{p_match_id:matchId,p_approve:!!approve,p_reason:reason});
 export const releaseMatch=(matchId,reason='')=>rpc('phccl_release_match',{p_match_id:matchId,p_reason:reason});
 export const myTrust=()=>rpc('phccl_my_trust');
-export const setScorerTier=(email,senior)=>rpc('phccl_set_scorer_tier',{p_email:toEmail(email),p_senior:!!senior});
 export const createInvite=(matchId,slot='primary',hours=48)=>rpc('phccl_create_invite',{p_match_id:matchId,p_slot:slot,p_hours:hours});
-export const revokeInvites=matchId=>rpc('phccl_revoke_invites',{p_match_id:matchId});
 export const acceptInvite=token=>rpc('phccl_accept_invite',{p_token:token});
-export const nominateScorer=(teamId,email,slot='primary')=>rpc('phccl_nominate_scorer',{p_team_id:teamId,p_email:toEmail(email),p_slot:slot});
 export const teamNominees=teamIds=>rpc('phccl_team_nominees_get',{p_team_ids:teamIds});
-export const setTournamentStaff=(id,name,email,role=null)=>rpc('phccl_set_tournament_staff',{p_tournament_id:id,p_tournament_name:name,p_email:toEmail(email),p_role:role});
-export const myTournamentRoles=()=>rpc('phccl_my_tournament_roles');
 /* toss */
 export const setTossRules=(matchId,o={})=>rpc('phccl_set_toss_rules',{p_match_id:matchId,p_open_min:o.openMin??null,p_grace_min:o.graceMin??null,p_caller:o.caller??null,p_policy:o.policy??null,p_elect_min:o.electMin??null,p_in_person:o.inPerson??null});
 export const getToss=matchId=>rpc('phccl_match_toss_get',{p_match_id:matchId});

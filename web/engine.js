@@ -135,7 +135,6 @@ export function correct(db,matchId,innNo,eventId,reason){if(!reason?.trim())thro
 export function setPosition(inn,position,playerId,m=null){if(inn.status!=='live')throw Error('Innings is completed');if(!playerId)throw Error('Select a player');if(!['striker','nonStriker','bowler'].includes(position))throw Error('Invalid position');if(position!=='bowler'&&playerId===(position==='striker'?project(inn).nonStriker:project(inn).striker))throw Error('Same batter twice');if(m){const bad=cantPlay(m,playerId,position==='bowler'?'bowl':'bat');if(bad)throw Error(bad)}
  if(position!=='bowler'&&project(inn).batters[playerId]?.out)throw Error('That batter is already out');
  inn.events.push({id:uid(),type:position==='bowler'?'set_bowler':'set_batter',position,playerId})}
-export function inningsStats(m){return m.innings.map(i=>project(i,m.rules))}
 /* Points: tournament.points = {win,tie,noResult} (defaults 2 / 1 / 1; a loss is always 0). A match whose status is 'no_result' or 'abandoned'
    (rain, walkover-less wash-out) counts as played for both sides and gives each `noResult` points; it adds no runs/balls to NRR.
    Order: points, wins, net run rate, then head-to-head wins between the tied teams. */

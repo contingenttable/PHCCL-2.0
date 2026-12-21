@@ -11,7 +11,6 @@ export const CALLERS=[['visitor','Team B captain calls'],['home','Team A captain
 export const WINDOWS=[[0,'Opens at the start'],[15,'15 min before'],[30,'30 min before'],[60,'1 hour before'],[180,'3 hours before'],[1440,'24 hours before']];
 
 export const sidesOf=m=>m.sides&&m.sides.a&&m.sides.b?m.sides:{a:m.teamA,b:m.teamB};
-export const sideOfTeam=(m,teamId)=>{const s=sidesOf(m);return s.a===teamId?'a':s.b===teamId?'b':''};
 const ballsBowled=m=>(m.innings||[]).some(i=>(i.events||[]).some(e=>e.type==='ball'));
 
 /* Server toss row (jsonb from phccl_match_toss_get) → local m.toss. Returns null while nothing is decided. */
@@ -38,12 +37,6 @@ export function applyToss(m,toss){
  return m;
 }
 
-/* What the match header should say. Names come from the caller so this stays pure. */
-export function tossLine(m,nameOf){
- const t=m.toss;if(!t)return 'Toss pending';
- const w=nameOf(t.winner),el=t.elected==='bat'?'bat':'bowl';
- return t.mode==='auto'?`Auto-toss: ${w} to ${el}`:`${w} won the toss and chose to ${el}`;
-}
 
 /* The UI state of a server toss row at time `now` (ms). Drives the pill, the coin and the copy. */
 export function tossView(row,now=Date.now(),names={a:'Team A',b:'Team B'}){

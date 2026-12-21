@@ -26,6 +26,9 @@ test('presets: every preset is a valid order and presetOf finds it again',()=>{
 
 test('tournament screen shows groups, placeholders for unknown knockout teams, and only offers Start when both teams are known',()=>{
  const {db,t}=world();S.db=db;
+ S.ui.tourTab={[t.id]:'table'};
+ assert.match(V2.tournaments(),/Group A/);assert.match(V2.tournaments(),/Points table/);assert.match(V2.tournaments(),/data-act="tourtab"/);
+ S.ui.tourTab={[t.id]:'matches'};
  const html=V2.tournaments();
  assert.match(html,/Group A/);assert.match(html,/Group B/);assert.match(html,/2 groups/);
  assert.match(html,/Winner of Semi-final 1/);assert.match(html,/Qualifier 1/);assert.match(html,/Semi-final 2/);
@@ -44,7 +47,7 @@ test('a level knockout match offers Set winner; the champion is shown after the 
  for(const f of db.fixtures.filter(f=>f.stage==='group'))mk(f,6,1);
  T.resolveBracket(db,t);
  const [s1,s2,fin]=db.fixtures.filter(f=>f.stage&&f.stage!=='group');
- mk(s1,5,5);
+ mk(s1,5,5);S.ui.tourTab={[t.id]:'matches'};
  let html=V2.tournaments();assert.match(html,new RegExp(`data-act="kowinner" data-id="${s1.id}"`));assert.doesNotMatch(html,/Champion:/);
  T.setKnockoutWinner(db,s1.id,s1.home,'Super over');mk(s2,9,1);T.resolveBracket(db,t);mk(fin,9,1);
  html=V2.tournaments();assert.match(html,/Champion:/);assert.doesNotMatch(html,/data-act="kowinner"/);
