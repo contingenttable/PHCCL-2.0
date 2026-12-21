@@ -75,10 +75,13 @@ export const tierBadge=t=>{const x=TIERS[t]||TIERS.probation;return pill(x.tone,
 export const coinHtml=(state='idle',{heads='H',tails='T'}={})=>`<div class="qm-coin-stage"><div class="qm-coin" data-state="${esc(state)}" role="img" aria-label="Coin"><div class="h">${esc(heads)}</div><div class="t">${esc(tails)}</div></div></div>`;
 
 /* QR → inline svg (client side; the link never leaves the device) */
-export function qrSvg(text){
+export function qrMatrix(text){
  const q=qrcode(0,'M');q.addData(String(text));q.make();
- const n=q.getModuleCount(),cell=4,m=2,size=(n+m*2)*cell;let d='';
- for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(q.isDark(r,c))d+=`M${(c+m)*cell} ${(r+m)*cell}h${cell}v${cell}h-${cell}z`;
+ const n=q.getModuleCount();return {n,dark:(r,c)=>q.isDark(r,c)};
+}
+export function qrSvg(text){
+ const {n,dark}=qrMatrix(text),cell=4,m=2,size=(n+m*2)*cell;let d='';
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(dark(r,c))d+=`M${(c+m)*cell} ${(r+m)*cell}h${cell}v${cell}h-${cell}z`;
  return `<div class="qm-qr"><svg viewBox="0 0 ${size} ${size}" role="img" aria-label="QR code"><rect width="${size}" height="${size}" fill="#fff"/><path d="${d}" fill="#000"/></svg></div>`;
 }
 

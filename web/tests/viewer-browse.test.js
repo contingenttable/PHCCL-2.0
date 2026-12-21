@@ -40,7 +40,7 @@ test('Teams & Players pages list everyone, view-only (no edit / add / delete con
 });
 test('team page: record, squad and matches',()=>{
  const db=setup(),h=VW.team(db.teams[0].name);
- assert.match(h,/class="vcard vsum"/);assert.match(h,/>Squad</);assert.match(h,/#\/v\/match\//);
+ assert.match(h,/class="stat-strip"/);assert.match(h,/>Squad</);assert.match(h,/#\/v\/match\//);
  assert.match(VW.team('Nobody FC'),/Team not found/);
 });
 test('tournaments list and points table',()=>{

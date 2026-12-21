@@ -154,7 +154,6 @@ export function gateView(){
         <button class="btn primary lg gate-signin-btn" type="submit">${icon('mail')} Send sign-in code</button>
         <div class="gate-divider"><span>or use password</span></div>
         <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="pw">Sign in with password</button>
-        <div class="gate-reg-hint">New here? <a href="#/v/register">Register your team →</a></div>
       </form>`;
       return _gateShell({title:'Sign in',sub:'One link, all your roles — scorer, team admin, player and more.',body});
     }
@@ -179,7 +178,6 @@ export function gateView(){
     <button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Sign in</button>
     <div class="gate-divider"><span>or use email code</span></div>
     <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="code">Send me a code instead</button>
-    <div class="gate-reg-hint">New here? <a href="#/v/register">Register your team →</a></div>
   </form>`;
   return _gateShell({title:'Sign in',sub:'Access your scorer, team admin or player dashboard.',body});
 }

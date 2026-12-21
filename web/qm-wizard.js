@@ -9,7 +9,6 @@ import {startPresets,toLocalInput,shortWhen} from './qm-time.js';
 const DRAFT='phccl-qm-draft';
 const STEPS=['Teams','Venue & Time','Toss Rules','Scorer Setup','Summary'];
 const store={get(){try{return JSON.parse(localStorage.getItem(DRAFT)||'null')}catch{return null}},set(v){try{localStorage.setItem(DRAFT,JSON.stringify(v))}catch{}},clear(){try{localStorage.removeItem(DRAFT)}catch{}}};
-export const clearDraft=()=>store.clear();
 
 const blankSpec=()=>({a:'',b:'',overs:10,players:11,wide:1,noBall:1,freeHit:true,maxb:'',venue:'',when:'now',at:'',
  toss:'remote',tossWindow:TOSS_DEFAULTS.open_min,tossCaller:TOSS_DEFAULTS.caller,tossPolicy:TOSS_DEFAULTS.policy,

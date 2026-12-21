@@ -1,4 +1,4 @@
-/* Player directory (Teams tab): league pulse, spotlight leaders, search + team/role filters, 5 sort keys, grid / list views.
+/* Player directory (Teams tab): search, team filter and 5 sort keys.
    Pure render function — all state lives in S.ui (playerQ, playerTeam, playerRole, playerSort, playerView). */
 import {esc,icon,fx} from './util.js';
 import {S} from './state.js';
@@ -19,23 +19,11 @@ export function playerDirectory(){
  const mR=x=>rf==='all'||x.role===rf;
  const shown=rows.filter(x=>mQ(x)&&mT(x)&&mR(x)).sort((a,b)=>sort==='name'?a.p.name.localeCompare(b.p.name):(val[sort](b.p)-val[sort](a.p))||a.p.name.localeCompare(b.p.name));
  const top=k=>Math.max(0,...db.players.map(p=>val[k](p))),tops={runs:top('runs'),wkts:top('wkts'),mvp:top('mvp')};
- const noTeam=rows.filter(x=>!x.ts.length).length,live=rows.filter(x=>(x.r?.matches||0)>0).length;
- const totRuns=cr.reduce((s,r)=>s+r.runs,0),totWk=cr.reduce((s,r)=>s+r.wickets,0);
-
- /* league pulse */
- const pulse=[['Players',db.players.length,'users'],['Teams',db.teams.length,'users'],['Have played',live,'check'],['Runs scored',totRuns.toLocaleString(),'bat'],['Wickets',totWk,'ball']]
-  .map(([l,v,i])=>`<div class="dp-k"><span>${icon(i)}</span><b>${esc(String(v))}</b><small>${esc(l)}</small></div>`).join('');
-
- /* spotlight: one leader per category (only when someone has actually scored / taken / earned something) */
- const lead=(k,label,unit,ic)=>{if(tops[k]<=0)return'';const x=rows.filter(y=>val[k](y.p)===tops[k]).sort((a,b)=>a.p.name.localeCompare(b.p.name))[0];
-  return `<a class="dp-spot" href="#/player/${esc(x.p.id)}" style="--h:${hue(x.p.name)}"><span class="dp-spot-k">${icon(ic)}${esc(label)}</span>${av(x.p.id,'lg')}<span class="dp-spot-n"><b>${esc(x.p.name)}</b><small>${esc(x.ts[0]?.name||'No team')}</small></span><strong>${val[k](x.p).toLocaleString()}<em>${esc(unit)}</em></strong></a>`};
- const spot=[lead('runs','Orange cap','runs','bat'),lead('wkts','Purple cap','wkts','ball'),lead('mvp','MVP','pts','award')].join('');
+const noTeam=rows.filter(x=>!x.ts.length).length;
 
  /* filters */
  const chip=(v,l,n)=>`<button type="button" class="pchip${tf===v?' on':''}" data-act="pfilt" data-v="${esc(v)}" aria-pressed="${tf===v}">${esc(l)}<b>${n}</b></button>`;
  const teamChips=chip('all','All players',db.players.length)+db.teams.map(t=>chip(t.id,t.name,rows.filter(x=>x.ts.some(y=>y.id===t.id)).length)).join('')+(noTeam?chip('none','No team',noTeam):'');
- const roleCount=r=>rows.filter(x=>x.role===r).length;
- const roleChips=['all',...ROLES.filter(r=>roleCount(r))].map(r=>`<button type="button" class="rchip${rf===r?' on':''}" data-act="prole" data-v="${esc(r)}" aria-pressed="${rf===r}">${r==='all'?'':icon(roleIcon(r))}${r==='all'?'Any role':esc(r)}</button>`).join('');
  const filtered=q||tf!=='all'||rf!=='all';
 
  /* cards */
@@ -47,12 +35,10 @@ export function playerDirectory(){
   :!shown.length?`<div class="card emptycard"><div class="eic">${icon('search')}</div><h3>No players match</h3><p class="muted">Try a different name, team or role.</p><div class="row c"><button class="btn" data-act="pclear">Clear filters</button></div></div>`
   :view==='list'?`<div class="pdir-list" role="list">${shown.map(li).join('')}</div>`:`<div class="pdir-grid">${shown.map(card).join('')}</div>`;
 
- const viewSw=`<div class="seg pview" role="group" aria-label="Layout"><button type="button" class="${view==='grid'?'on':''}" data-act="pview" data-v="grid" aria-pressed="${view==='grid'}" aria-label="Card view">${icon('list')}Cards</button><button type="button" class="${view==='list'?'on':''}" data-act="pview" data-v="list" aria-pressed="${view==='list'}" aria-label="List view">${icon('sliders')}List</button></div>`;
  return `<section class="pdir"><div class="pdir-top"><div><span class="eyebrow">Everyone in the league</span><h2>Player directory <span class="chip chip-xs">${shown.length}${shown.length!==db.players.length?` / ${db.players.length}`:''}</span></h2></div>
   <label class="pdir-search">${icon('search')}<input class="search" data-input="playerQ" type="search" placeholder="Search name, nickname, team or role" value="${esc(S.ui.playerQ||'')}" aria-label="Search players" maxlength="60" autocomplete="off"></label></div>
-  ${db.players.length?`<div class="dp-pulse">${pulse}</div>${spot?`<div class="dp-spots">${spot}</div>`:''}`:''}
   <div class="pdir-tools"><div class="pchips" role="group" aria-label="Filter by team">${teamChips}</div></div>
-  <div class="pdir-tools"><div class="pchips" role="group" aria-label="Filter by role">${roleChips}</div><div class="pdir-ctl">${tabs(Object.entries(SORTS),sort,'psort')}${viewSw}</div></div>
+  <div class="pdir-tools"><div class="pdir-ctl">${tabs(Object.entries(SORTS),sort,'psort')}</div></div>
   ${filtered?`<div class="pdir-found" role="status">Showing <b>${shown.length}</b> of ${db.players.length} players <button type="button" class="linkbtn" data-act="pclear">Clear filters</button></div>`:''}
   ${body}</section>`;
 }

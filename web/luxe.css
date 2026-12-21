@@ -168,7 +168,6 @@ a.tcard.card,.tcard{display:grid;grid-template-columns:1fr auto;grid-template-ar
 @media(min-width:700px){.show-s{display:none!important}}
 
 /* ── sign-in: one Register entry (the card's), header copy hidden while the gate is open ── */
-body.is-gate .vtop a[href="#/v/register"]{display:none}
 .gate-sent-to .ic{flex:none}
 
 @media(prefers-reduced-motion:reduce){.acct-btn,.pw-meter i{transition:none}.pw-form.shake{animation:none}}

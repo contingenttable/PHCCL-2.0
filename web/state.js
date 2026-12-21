@@ -5,7 +5,7 @@ export const S={db:blank(),selected:'',ui:{matchTab:'summary',teamTab:'overview'
  pub:{rows:null,err:'',at:0,src:'cloud',tab:'bat',schedule:null,viewerTab:'live'}, // viewer arena data (published snapshots + schedule)
  sync:{state:'off',at:0,err:''},                   // scorer broadcast: off | live | syncing | error
  league:{state:'off',at:0,err:''},                 // private Supabase backup of the full league
- myTeamIds:[],myAdminTeamIds:null,myTeamRows:[],profile:null,playerPortal:null,pendingRegs:undefined,dirErr:'',dirState:''}; // account identity + published player stats
+ myTeamIds:[],myAdminTeamIds:null,myTeamRows:[],profile:null,playerPortal:null,dirErr:'',dirState:''}; // account identity + published player stats
 
 /* Strip removed fields from every player so old backups import cleanly.
    Expand this list whenever a field is deprecated. */

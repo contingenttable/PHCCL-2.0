@@ -18,7 +18,7 @@ test('friendlyErr hides provider names, addresses and internal codes',()=>{
 });
 
 test('user-facing source never names the database provider or its tooling',()=>{
-  for(const f of ['app.js','views.js','views2.js','viewer.js','gate.js','register.js','assign.js','qm-actions.js','release-ui.js','account-ui.js','sheets.js','ui.js']){
+  for(const f of ['app.js','views.js','views2.js','viewer.js','gate.js','assign.js','qm-actions.js','release-ui.js','account-ui.js','sheets.js','ui.js']){
     const code=stripComments(rd(f));
     assert.doesNotMatch(code,/supabase|SQL Editor|service_role|\.sql\b/i,f);
   }
