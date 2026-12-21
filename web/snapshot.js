@@ -1,6 +1,6 @@
 /* Public snapshot: the ONLY shape of data that leaves the scorer's device, plus the read-side helpers the
    viewer arena uses. Pure functions (no DOM, no network) so they can be unit-tested. */
-import {outcome,lastOver,overSeries} from './insights.js';
+import {outcome,lastOver,overSeries,playerOfMatch} from './insights.js';
 import {soWinner} from './engine.js';
 
 const num=(v,d=0)=>Number.isFinite(+v)?+v:d;
@@ -43,7 +43,7 @@ export function buildSnapshot(m,db,project){
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',so:soBlock(db,m,project,nm),venue:m.venue||'',scheduledAt:atOf(m.scheduledAt),startedAt:atOf(m.createdAt),
   toss:m.toss?{winner:nm(m.toss.winner),elected:m.toss.elected==='bowl'?'bowl':'bat'}:undefined,
-  squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,innings,updatedAt:new Date().toISOString()};
+  squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,led:m.ledView||undefined,pom:m.status==='completed'&&playerOfMatch(m)?nm(playerOfMatch(m).id):undefined,innings,updatedAt:new Date().toISOString()};
 }
 
 /* Public rows come from an open database: coerce every field to a safe type/length before it is rendered. */
@@ -52,6 +52,7 @@ export function normalizeRow(row){
  const ints=(a,f)=>(Array.isArray(a)?a:[]).slice(0,40).map(f);
  return {id:str(row?.id,40),updatedAt:str(row?.updated_at||x.updatedAt,40),snap:{
   teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),so:cleanSo(x.so),
+  led:['score','intro','break','potm'].includes(x.led)?x.led:'',pom:x.pom?str(x.pom,60):'',
   venue:str(x.venue),scheduledAt:str(x.scheduledAt,40),startedAt:str(x.startedAt,40),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   toss:x.toss?{winner:str(x.toss.winner),elected:x.toss.elected==='bowl'?'bowl':'bat'}:null,
   xi:cleanXi(x.xi),

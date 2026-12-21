@@ -1092,6 +1092,7 @@ const A={
  export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${localDay()}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  accent(el){setAccent(el.dataset.v);render()},
+ ledview:el=>{const m=S.db.matches.find(x=>x.id===el.dataset.id);if(!m)return;m.ledView=el.dataset.v||undefined;m.updatedAt=new Date().toISOString();save()},
  langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
   if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();

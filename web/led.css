@@ -90,3 +90,14 @@ body:has(.led-root) :is(.vtop,.vnav,.top,.nav,.aurora,.grain,.syncbar,.skip,foot
 @media (max-width:700px) and (orientation:portrait){.led-root[data-state=soon] .led-team{display:flex;flex-direction:row;justify-content:flex-start;gap:14px}.led-root[data-state=soon] .led-team .av{--s:17vw}.led-root[data-state=soon] .led-tn{font-size:6vw}}
 
 :root:not(#ds) .led-count small,:root:not(#ds) .led-root[data-state=soon] .led-stats small{font-size:clamp(12px,2.6vmin,30px)}
+
+/* ---------- Full-screen scenes ---------- */
+.led-scene{position:absolute;inset:0;z-index:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vmin;padding:9vmin 3vw 3vmin;background:radial-gradient(circle at 50% 0,#3a2c10,#08090c 65%);color:#fbf7ee;text-align:center;overflow:hidden}
+.led-scene :is(h1,h2,p,ol){margin:0}
+.led-scene h1{font-size:clamp(18px,5.4vmin,70px);color:#f1d692;text-transform:uppercase;letter-spacing:.06em}
+.led-scene h2{font-size:clamp(16px,4.6vmin,56px);text-transform:uppercase}
+.led-scene p{font-size:clamp(14px,3.6vmin,44px);color:#d8d2c4}
+.led-big{font-size:min(22vw,32vh);line-height:1;font-style:italic;color:#f1d692}.led-big.name{font-size:min(9vw,18vh);font-style:normal;text-transform:uppercase}
+.led-cols{display:grid;grid-template-columns:1fr 1fr;gap:3vw;width:100%}
+.led-xi ol{list-style:none;padding:0;margin-top:1.5vmin;font-size:min(4.2vmin,3.4vw);font-weight:700;line-height:1.35}
+.led-scene.late{animation:ledlate .4s 3.4s both}@keyframes ledlate{from{opacity:0}to{opacity:1}}

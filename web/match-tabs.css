@@ -297,3 +297,10 @@ html body #view .fx-xi .btn.sm{width:112px;min-height:38px;justify-content:cente
  :root:not(#ds) .tbl.pts.compact :is(th,td):is(:nth-child(5),:nth-child(6)){display:table-cell}
  :root:not(#ds) .tbl.pts.compact td:nth-child(2) a{max-width:36vw}
 }
+
+.led-dir{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;padding:12px}.led-dir b{margin-right:4px}
+/* phones: let long names wrap instead of cutting them, and keep tap targets usable */
+@media(max-width:560px){
+ :root:not(#ds) .vfx-row b,:root:not(#ds) .vpd b,:root:not(#ds) .vpd small,:root:not(#ds) .bp-stat small{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+ html body #view button:not(.icon-btn),html body #view .btn,html body #view select{min-height:36px}
+}
