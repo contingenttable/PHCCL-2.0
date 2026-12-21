@@ -5,7 +5,7 @@ import {esc,icon} from './util.js';
 import {openSheet} from './sheets.js';
 import {cloudReady} from './cloud.js';
 
-const NOUN={match:'Match',team:'Team',player:'Player'};
+const NOUN={match:'Match',fixture:'Match',team:'Team',player:'Player'};
 /* Same links the share sheet and the viewer router already use. */
 export const pubUrl=(kind,key)=>{
  const k=encodeURIComponent(key);

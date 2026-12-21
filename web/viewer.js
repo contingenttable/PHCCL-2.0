@@ -11,6 +11,7 @@ import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
 import {esc,icon,avatar,friendlyErr} from './util.js';
+import {qrSvg} from './qm-ui.js';
 import {S} from './state.js';
 import {project} from './engine.js';
 import {cloudReady,fetchPublicOne} from './cloud.js';
@@ -373,7 +374,7 @@ function matchHero(id,s,tab='summary'){
   <div class="mh-row">${side(s.teamA)}<span class="vs">VS</span>${side(s.teamB)}</div>
   <p class="mh-res" data-k="${esc(id)}:res" data-sig="${esc(res)}">${esc(res)}</p>${toss}${soLine(s)}
   ${liveNow&&cur?progHtml(id,s,cur)+meterHtml(id,s,cur)+nbHtml(id,cur):''}
-  <div class="row c mh-act"><button class="btn" data-act="vshare" data-id="${esc(id)}">${icon('share')}Share</button><button class="btn" data-act="vexport" data-id="${esc(id)}">${icon('next')}Export</button><a class="btn" href="#/v/led/${encodeURIComponent(id)}">${icon('led')}LED board</a></div>
+  <div class="row c mh-act"><button class="btn" data-act="vshare" data-id="${esc(id)}">${icon('share')}Share</button><button class="btn" data-act="vexport" data-id="${esc(id)}">${icon('next')}Export</button><a class="btn" href="#/v/led/${encodeURIComponent(id)}">${icon('led')}Scoreboard</a></div>
  </section>`;
 }
 const withBalls=s=>s.innings.filter(i=>i.balls>0||i.live);
@@ -444,29 +445,66 @@ function tabSquads(id,s){
  return `<div class="grid2">${card(s.teamA,'a')}${card(s.teamB,'b')}</div>`;
 }
 
-/* ---------- LED SCOREBOARD ----------
-   A full-screen, stadium-board style view of one match for a TV / projector / big phone.
-   Built from the same published snapshot as the match page, so it updates itself like every other viewer page. */
-function ledSoon(it,exit,fs,toss){
- const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
- const side=n=>`<div class="led-team"><span class="led-tn">${esc(n)}</span><b class="led-sc">–</b><small class="led-ov">Yet to bat</small></div>`;
- const stat=(k,v)=>v?`<div><small>${k}</small><b>${esc(v)}</b></div>`:'';
- const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
- return `<div class="led-root" data-state="soon">${exit}${fs}
-  <div class="led-top"><span>${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}</span></div>
-  <div class="led-teams">${side(it.home)}<span class="led-vs">VS</span>${side(it.away)}</div>
-  <div class="led-status">${pp?'MATCH POSTPONED':'MATCH NOT STARTED YET'}</div>
-  <div class="led-stats">${stat('When',when)}${stat('Overs',it.overs?`${it.overs}`:'')}${stat('Toss',tossTxt)}</div>
+/* ---------- FULL-SCREEN SCOREBOARD ----------
+   A clean full-screen board of one match for a TV / projector / big phone: open it on the display and leave it running.
+   Built from the same published snapshot as the match page, so it updates itself like every other viewer page.
+   Before the match goes live it still opens: both teams and "Match not started yet" (never an error). */
+const fixtureLink=id=>`${location.href.split('#')[0]}#/v/fixture/${encodeURIComponent(id)}`;
+function ledShell({state,top,live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
+ const exit=`<a class="led-x" href="#/v/${state==='soon'?'fixture':'match'}/${encodeURIComponent(id)}" aria-label="Back to match">${icon('back')}</a>`;
+ const fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('expand')}</button>`;
+ const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small></div>`:'';
+ return `<div class="led-root" data-state="${state}"${clutch?' data-clutch':''}>${exit}${fs}
+  <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?'<em class="led-live">LIVE</em>':''}</div>
+  <div class="led-teams">${teams}</div>
+  <div class="led-status">${esc(status)}</div>
+  ${stats?`<div class="led-stats">${stats}</div>`:''}
+  ${bot||qr?`<div class="led-foot">${bot||'<span></span>'}${qr}</div>`:''}${extra}
  </div>`;
 }
+/* Celebrations: only when the score moves forward between two renders. Each fires once, so refresh, reconnect and undo never replay it. */
+const ledMem=new Map();
+function ledMoment(id,s,cur,done){
+ const m=ledMem.get(id)||{seen:new Set()};ledMem.set(id,m);
+ const n=s.innings.length,ev=cur?.thisOver?.length?cur.thisOver:(cur?.recent||[]);
+ const now={n,balls:cur?.balls||0,runs:cur?.runs||0,w:cur?.wickets||0,done,bat:Object.fromEntries((cur?.batters||[]).map(b=>[b.name,b.runs]))};
+ const was=m.last;m.last=now;
+ if(was){
+  if(now.runs<was.runs||now.w<was.w||now.balls<was.balls||(was.done&&!done))m.show=null; /* correction or new innings */
+  let hit=null;
+  if(done&&!was.done)hit=['win',s.winner?'VICTORY':'FULL TIME',s.winner||s.result||''];
+  else if(n===was.n&&(now.runs>was.runs||now.w>was.w)&&now.balls-was.balls<=1){
+   const mile=Object.entries(now.bat).map(([name,r])=>[name,[100,50].find(x=>r>=x&&was.bat[name]<x)]).find(x=>x[1]);
+   const c=ev.length?ballFace(ev.at(-1)).c:'';
+   if(now.w>was.w)hit=['wkt','WICKET',cur.bowler||''];
+   else if(mile)hit=['mile',String(mile[1]),mile[0]];
+   else if(c==='six'&&now.runs-was.runs===6)hit=['six','SIX',cur.striker||''];
+   else if(c==='four'&&now.runs-was.runs===4)hit=['four','FOUR',cur.striker||''];
+  }
+  const key=hit&&`${n}:${now.balls}:${now.w}:${hit[0]}`;
+  if(hit&&!m.seen.has(key)){m.seen.add(key);m.show={hit,at:Date.now()}}
+ }
+ const age=m.show?Date.now()-m.show.at:1e9;if(age>=3500)return'';
+ const [k,big,sub]=m.show.hit; /* negative delay resumes the animation if the page re-renders mid-way */
+ return `<div class="led-moment ${k}" style="animation-delay:-${age}ms" role="status"><b>${big}</b><span>${esc(sub)}</span></div>`;
+}
+const ledStat=(k,v)=>v==null||v===''?'':`<div><small>${k}</small><b>${esc(v)}</b></div>`;
+function ledSoon(it,id,toss){
+ const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
+ const side=(n,logo)=>`<div class="led-team">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span><b class="led-sc dim">–</b><small class="led-ov">Yet to bat</small></div>`;
+ const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
+ return ledShell({id,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
+  teams:`${side(it.home,it.homeLogo)}<span class="led-vs">VS</span>${side(it.away,it.awayLogo)}`,
+  status:pp?'Match postponed':'Match not started yet',
+  stats:ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt),qrUrl:fixtureLink(id)});
+}
 export function led(id){
- const exit=`<a class="led-x" href="#/v/match/${encodeURIComponent(id)}" aria-label="Back to match">×</a>`,fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('led')}</button>`;
- if(loading())return `<div class="led-root">${exit}<p class="led-msg">LOADING…</p></div>`;
+ if(loading())return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Loading…</p></div>`;
  const row=snaps().find(x=>x.id===id);
  /* Not live yet (not published, or published with no ball bowled): show the board with both teams and say so, instead of an error. */
  const pre=!row?findUpcoming(id):started(row.snap)?null:itemOfRow(row);
- if(pre)return ledSoon(pre,exit,fs,row?.snap?.toss);
- if(!row)return `<div class="led-root">${exit}<p class="led-msg">MATCH NOT FOUND<small>It may not be published yet</small></p></div>`;
+ if(pre)return ledSoon(pre,id,row?.snap?.toss);
+ if(!row)return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Match not found<small>It may not be published yet</small></p></div>`;
  const s=row.snap,bp=bpOf(s),A=s.teamA,B=s.teamB,innOf=t=>s.innings.find(i=>i.batting===t),cur=curInn(s),done=isDone(s),live=isLive(s);
  const chasing=!done&&cur&&cur.target?cur:null;
  const need=chasing?chasing.target-chasing.runs:0,left=chasing?Math.max(0,s.overs*bp-chasing.balls):0;
@@ -474,20 +512,18 @@ export function led(id){
   :chasing?(need<=0?`${chasing.batting} won the chase`:`${chasing.batting} need ${need} from ${left} ball${left===1?'':'s'}`)
   :live&&cur?`${cur.batting} batting`
   :s.toss?.winner?`${s.toss.winner} won the toss${s.toss.elected?` · chose to ${s.toss.elected}`:''}`:'Match about to start';
- const side=t=>{const i=innOf(t),on=cur&&cur.batting===t&&live;
-  return `<div class="led-team${on?' on':''}"><span class="led-tn">${esc(t)}</span><b class="led-sc">${i&&(i.balls>0||i.live)?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${i&&(i.balls>0||i.live)?`${esc(i.overs)} / ${s.overs} ov`:'Yet to bat'}</small></div>`};
- const stat=(k,v)=>v==null||v===''?'':`<div><small>${k}</small><b>${esc(v)}</b></div>`;
+ const side=t=>{const i=innOf(t),on=cur&&cur.batting===t&&live,has=i&&(i.balls>0||i.live);
+  return `<div class="led-team${on?' on':''}${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'xl')}<span class="led-tn">${esc(t)}</span><b class="led-sc">${has?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${has?`${esc(i.overs)} / ${s.overs} ov`:'Yet to bat'}</small>${on?`<span class="led-bar"><i style="width:${Math.min(100,i.balls/(s.overs*bp||1)*100)}%"></i></span>`:''}</div>`};
  const rrr=chasing&&left>0&&need>0?(need*bp/left).toFixed(2):'';
  const bt=n=>cur?.batters?.find(x=>x.name===n),bw=cur?.bowlers?.find(x=>x.name===cur.bowler);
- const pl=(n,star)=>{const b=n&&bt(n);return n?`<div class="led-p"><span>${esc(n)}${star?'*':''}</span><b>${b?`${b.runs}<small>(${b.balls})</small>`:'–'}</b></div>`:''};
+ const pl=(n,star)=>{const b=n&&bt(n);return n?`<div class="led-p"><span>${esc(n)}${star?' *':''}</span><b>${b?`${b.runs}<small>(${b.balls})</small>`:'–'}</b></div>`:''};
  const over=(cur?.thisOver?.length?cur.thisOver:(cur?.recent||[]).slice(-6)),dots=live?over.map(e=>{const f=ballFace(e);return `<span class="led-b ${f.c}">${esc(f.t)}</span>`}).join(''):'';
- return `<div class="led-root" data-state="${done?'done':live?'live':'soon'}">${exit}${fs}
-  <div class="led-top"><span>${esc(s.tournament||'Friendly')}${s.venue?` · ${esc(s.venue)}`:''}</span>${live?'<em class="led-live">● LIVE</em>':''}</div>
-  <div class="led-teams">${side(A)}<span class="led-vs">VS</span>${side(B)}</div>
-  <div class="led-status">${esc(status)}</div>
-  ${chasing?`<div class="led-stats">${stat('Target',chasing.target)}${stat('CRR',chasing.runRate!=null?Number(chasing.runRate).toFixed(2):'')}${stat('RRR',rrr)}</div>`:cur&&live?`<div class="led-stats">${stat('CRR',cur.runRate!=null?Number(cur.runRate).toFixed(2):'')}${stat('Overs',cur.overs)}</div>`:''}
-  ${live&&cur?`<div class="led-bot"><div class="led-pl">${pl(cur.striker,1)}${pl(cur.nonStriker,0)}${cur.bowler?`<div class="led-p bowl"><span>${esc(cur.bowler)}</span><b>${bw?`${bw.wickets}/${bw.runs}`:'–'}</b></div>`:''}</div>${dots?`<div class="led-over" aria-label="This over">${dots}</div>`:''}</div>`:''}
- </div>`;
+ const f2=v=>v!=null&&v!==''?Number(v).toFixed(2):'';
+ const stats=chasing?ledStat('Target',chasing.target)+ledStat('CRR',f2(chasing.runRate))+ledStat('RRR',rrr):cur&&live?ledStat('CRR',f2(cur.runRate))+ledStat('Overs',cur.overs):'';
+ const bot=live&&cur?`<div class="led-bot"><div class="led-pl">${pl(cur.striker,1)}${pl(cur.nonStriker,0)}${cur.bowler?`<div class="led-p bowl"><span>${esc(cur.bowler)}</span><b>${bw?`${bw.wickets}/${bw.runs}`:'–'}</b></div>`:''}</div>${dots?`<div class="led-over" aria-label="This over">${dots}</div>`:''}</div>`:'';
+ return ledShell({id,state:done?'done':live?'live':'soon',live,top:`${esc(s.tournament||'Friendly')}${s.venue?` · ${esc(s.venue)}`:''}`,
+  clutch:!!chasing&&live&&need>0&&left>0&&left<=2*bp,extra:ledMoment(id,s,cur,done),
+  teams:(t=>`${side(t)}<span class="led-vs">VS</span>${side(t===A?B:A)}`)(live&&cur?cur.batting:A),status,stats,bot,qrUrl:shareUrl(id)});
 }
 
 /* ---------- MATCH NOT STARTED (pre-match centre) ----------
@@ -498,24 +534,29 @@ export function fixture(id){
  const row=snaps().find(x=>x.id===id);
  if(row&&started(row.snap))return match(id);                 // the match has begun: show the live match centre
  const it=row?itemOfRow(row):findUpcoming(id);
- if(!it)return vhead('Match','Match not found','',back)+banner()+`<div class="mt">${emptyCard('cal','Match not found','It may have been removed or not published yet.')}</div>`;
+ if(!it)return vhead('Match','Match not found','',back)+banner()+`<div class="mt">${emptyCard('cal','Match not found','It may have started, moved or been removed.')}<a class="btn primary" href="#/v/live">Live scores</a></div>`;
  const m=leagueModel(),T1=m.by.get(it.home),T2=m.by.get(it.away),pp=!!it.postponed,p=whenParts(it.startsAt),dd=!pp&&p?dayDistance(p):null;
  const tab=['info','squads','h2h'].includes(S.pub.fTab)?S.pub.fTab:'info',enc=encodeURIComponent;
  const when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date TBD');
- const tm=(n,logo,t)=>`<a class="fxh-t" href="#/v/team/${enc(n)}">${teamAvatar(n,'xl',t?.logo||logo||'')}<b>${esc(n)}</b>${t&&t.rec.played?`<small>${t.rec.won}W · ${t.rec.lost}L</small>`:'<small>&nbsp;</small>'}</a>`;
+ const tm=(n,logo,t)=>`<a class="mh-t" href="#/v/team/${enc(n)}">${teamAvatar(n,'xl',t?.logo||logo||'')}<b>${esc(n)}</b><strong class="dim">—</strong><small>${t&&t.rec.played?`${t.rec.won}W · ${t.rec.lost}L`:'Yet to bat'}</small></a>`;
  const idv=it.id||it.matchId||id,future=!pp&&p&&new Date(it.startsAt).getTime()>Date.now();
  const fxAttr=`data-id="${esc(idv)}" data-h="${esc(it.home)}" data-a="${esc(it.away)}" data-s="${esc(it.startsAt)}" data-v="${esc(it.venue||'')}" data-t="${esc(it.tournament||'')}"`;
  const remOn=future&&RM.has(RM.idOf({id:idv,home:it.home,away:it.away,startsAt:it.startsAt}));
- const bell=future?`<button type="button" class="btn sm vfx-bell${remOn?' on':''}" data-act="vremind" ${fxAttr} aria-pressed="${remOn}">${icon('bell')}${remOn?'Reminder on':'Remind me'}</button>`:'';
- const hero=`<section class="banner-p card fxh-card"><div class="bp-bg" style="--h:${hueOf(it.home)}"></div><div class="bp-in fxh"><span class="chip ${pp?'warn':'live'} fxh-st">${pp?'POSTPONED':'MATCH NOT STARTED'}</span>`
-  +`<div class="fxh-row">${tm(it.home,it.homeLogo,T1)}<span class="fxh-vs">VS</span>${tm(it.away,it.awayLogo,T2)}</div>`
-  +`<div class="fxh-when"><b>${esc(when)}</b>${dd?`<em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:''}</div>${it.venue?`<small class="muted">${esc(it.venue)}</small>`:''}${bell}<a class="btn sm" href="#/v/led/${enc(idv)}">${icon('led')}LED scoreboard</a></div></section>`;
+ const bell=future?`<button type="button" class="btn fx-remind${remOn?' on':''}" data-act="vremind" ${fxAttr} aria-pressed="${remOn}">${icon('bell')}${remOn?'Reminder on':'Remind me'}</button>`:'';
+ /* Same hero as the live match centre (chip + meta, date line, two team blocks, status, one row of actions) so a match looks the same before and after the first ball. */
+ const meta=[it.tournament||'Friendly',it.label,it.overs?`${it.overs} overs`:'',it.venue].filter(Boolean).join(' · ');
+ const hero=`<section class="mhero card" data-live="${esc(idv)}">${vqr('fixture',idv,`${it.home} vs ${it.away}`,1)}`
+  +`<div class="mh-top"><span class="chip ${pp?'warn':'live'}">${pp?'POSTPONED':'MATCH NOT STARTED'}</span><small>${esc(meta)}</small></div>`
+  +`<p class="mh-when">${icon('clock')}<span>${esc(when)}</span>${dd?` <em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:''}</p>`
+  +`<div class="mh-row">${tm(it.home,it.homeLogo,T1)}<span class="vs">VS</span>${tm(it.away,it.awayLogo,T2)}</div>`
+  +`<p class="mh-res">${pp?'Match postponed':'Match not started yet'}</p>`
+  +`<div class="row c mh-act">${bell}<a class="btn" href="#/v/led/${enc(idv)}">${icon('led')}Scoreboard</a></div></section>`;
  let body;
  if(tab==='info'){
   const kv=(k,v)=>v?`<div class="fxi"><small>${k}</small><b>${esc(v)}</b></div>`:'';
   const cmp=(l,a,b)=>`<div class="fxr"><b>${a}</b><small>${l}</small><b>${b}</b></div>`,rc=t=>t?t.rec:{played:0,won:0,lost:0};
   const r1=rc(T1),r2=rc(T2),hh=rivalryOf(h2hRows(),it.home,it.away),hhTxt=hh.played?`${it.home} ${hh.aWins} – ${hh.bWins} ${it.away}${hh.ties?` (${hh.ties} tied)`:''}`:'First meeting';
-  body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${kv('Head to head',hhTxt)}${kv('Toss',row?.snap?.toss?.winner?`${row.snap.toss.winner} won the toss`:'Not held yet')}${kv('Status',pp?'Postponed':'Match not started')}</div>`
+  body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${kv('Head to head',hhTxt)}${kv('Toss',row?.snap?.toss?.winner?`${row.snap.toss.winner} won the toss`:'Not held yet')}</div>`
    +`<h3 class="pl-h">Team comparison</h3><div class="vcard fxcmp"><div class="fxr fxr-h"><b>${esc(it.home)}</b><small></small><b>${esc(it.away)}</b></div>${cmp('Played',r1.played,r2.played)}${cmp('Won',r1.won,r2.won)}${cmp('Lost',r1.lost,r2.lost)}${cmp('Win %',winPct(r1)+'%',winPct(r2)+'%')}<div class="fxr"><span>${formChips(T1?formOf(T1):[])||'–'}</span><small>Form</small><span>${formChips(T2?formOf(T2):[])||'–'}</span></div></div>`;
  }else if(tab==='squads'){
   const col=(n,t)=>{const ps=t?[...t.players]:[];return `<div class="vcard fxsq"><div class="sq-h"><b>${esc(n)}</b><span class="chip chip-xs">${ps.length}</span></div>${ps.length?ps.map(x=>`<a class="vli" href="#/v/player/${enc(x)}">${avatar(x,'sm')}<span class="vli-m"><b>${esc(x)}</b></span>${icon('next','chev')}</a>`).join(''):'<p class="muted pad">Squad not announced yet.</p>'}</div>`};
@@ -831,7 +872,7 @@ export function tournament(name){
 }
 
 export const PAGES={fixture,led,live,recent,upcoming,stats,match,player,rivalry,teams,team,tournaments,tournament};
-export const TITLES={fixture:'Match',led:'LED scoreboard',live:'Live scores',recent:'Recent matches',upcoming:'Upcoming fixtures',stats:'Statistics',match:'Match',player:'Player',rivalry:'Rivalry',teams:'Teams & Players',team:'Team',tournaments:'Tournaments',tournament:'Tournament'};
+export const TITLES={fixture:'Match',led:'Scoreboard',live:'Live scores',recent:'Recent matches',upcoming:'Upcoming fixtures',stats:'Statistics',match:'Match',player:'Player',rivalry:'Rivalry',teams:'Teams & Players',team:'Team',tournaments:'Tournaments',tournament:'Tournament'};
 
 /* In-place update used by polling: rolls slide to the new value, changed blocks swap, and cards flash on gains / wickets. */
 export function patch(page,arg,prev){

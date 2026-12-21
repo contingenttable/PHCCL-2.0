@@ -174,8 +174,12 @@ export function player(id){
 
 /* ---------- TOURNAMENTS ---------- */
 function xiBar(f,m){if(m||!f.home||!f.away||['cancelled','played'].includes(f.status))return '';
-    return `<div class="fx-xi" role="group" aria-label="Playing XI">${['home','away'].map(k=>{const t=teamById(f[k]);if(!t)return '';const ok=!!xiOf(f,t.id),can=canDeclareXi(t,f);
-     return can?`<button class="btn sm ${ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(t.id)}">${ok?icon('check'):icon('users')}<span>${esc(t.name)} · Playing XI</span></button>`:`<span class="chip ${ok?'done':''}">${esc(t.name)} · XI ${ok?'ready':'pending'}</span>`}).join('')}${[f.home,f.away].some(id=>xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}<span>Print team sheet</span></button>`:''}</div>`}
+    const parts=['home','away'].map(k=>{const t=teamById(f[k]);return t?{t,ok:!!xiOf(f,t.id),can:canDeclareXi(t,f)}:null}).filter(Boolean);
+    const btn=x=>`<button class="btn sm ${x.ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(x.t.id)}">${x.ok?icon('check'):icon('users')}<span>${esc(x.t.name)} · Playing XI</span></button>`;
+    const rest=parts.filter(x=>!x.can),ready=rest.filter(x=>x.ok).length;
+    /* teams you cannot declare for collapse into one status chip ("Playing XI · 1/2 ready") instead of one chip per team */
+    const chip=rest.length?`<span class="chip fx-xichip ${ready===rest.length?'done':''}" title="${esc(rest.map(x=>`${x.t.name}: ${x.ok?'ready':'pending'}`).join(' · '))}">${rest.length===1?`${esc(rest[0].t.name)} · XI ${rest[0].ok?'ready':'pending'}`:`Playing XI · ${ready}/${rest.length} ready`}</span>`:'';
+    return `<div class="fx-xi" role="group" aria-label="Playing XI">${parts.filter(x=>x.can).map(btn).join('')}${chip}${[f.home,f.away].some(id=>xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}<span>Print team sheet</span></button>`:''}</div>`}
 
 /* Playing XI page: the Team Admin's own upcoming fixtures, with one button per team they may declare for. */
 export function lineup(){
@@ -201,42 +205,43 @@ export function tournaments(){
   /* Same two tabs as the public Cups page: Points table | Matches. */
   const hasTable=played>0||!!t.groups?.length,saved=(S.ui.tourTab||{})[t.id],tab=hasTable&&saved!=='matches'?'table':'matches';
   const ptsHtml=`   <div class="grid2">
-    <div><h3>Points table <button class="btn sm" data-act="standingscsv" data-id="${esc(t.id)}" aria-label="Download points table as CSV">CSV</button></h3>${t.groups?.length?t.groups.map(g=>`<h4 class="muted">${esc(g.name)}</h4>${pointsTable(t.id,false,g.id)}`).join(''):pointsTable(t.id)}</div>
+    <div><div class="sect-h"><h3>Points table</h3><button class="btn sm" data-act="standingscsv" data-id="${esc(t.id)}" aria-label="Download points table as CSV">${icon('download')}CSV</button></div>${t.groups?.length?t.groups.map(g=>`<h4 class="muted">${esc(g.name)}</h4>${pointsTable(t.id,false,g.id)}`).join(''):pointsTable(t.id)}</div>
     <div><h3>Leaders</h3><div class="stack">
      ${r?`<a class="perf card in" href="#/player/${esc(r.id)}"><span class="eyebrow">Orange cap</span><div class="pf-main">${av(r.id,'sm')}<div><b>${esc(name(r.id))}</b><small>${esc(r.sub)}</small></div><strong>${r.value}</strong></div></a>`:''}
      ${w?`<a class="perf card in" href="#/player/${esc(w.id)}"><span class="eyebrow">Purple cap</span><div class="pf-main">${av(w.id,'sm')}<div><b>${esc(name(w.id))}</b><small>${esc(w.sub)}</small></div><strong>${w.value}</strong></div></a>`:''}
      ${!r&&!w?'<p class="muted">Leaders appear after the first match.</p>':''}
     </div></div>
    </div>`;
-  const fxHtml=`   <div class="tour-fx-head">
-    <h3>Fixtures</h3>
-    <button class="btn sm" data-act="addfix" data-id="${esc(t.id)}">${icon('plus')}Add fixture</button>
-   </div>
-   <div class="stack">${fx_.map(f=>{
-    const m=f.matchId&&matchById(f.matchId);
-    const chipCls=f.status==='played'?'done':f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
+  const STAT={scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'};
+  const fxRow=f=>{
+    const m=f.matchId&&matchById(f.matchId),can=f.home&&f.away,res=m&&outcome(m)?resultText(m,name):'';
+    const when=f.startsAt?(whenStr(f.startsAt)||f.startsAt):'Date TBD',meta=[f.label,when,f.venue||'Venue TBD'].filter(Boolean).map(esc).join(' · ');
+    const chipCls=f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
+    const canStart=!m&&can&&['scheduled','postponed'].includes(f.status),editable=f.status!=='played'&&!m;
+    const more=[editable?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture">${icon('edit')}Edit</button>`:'',editable?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams">${icon('swap')}Swap teams</button>`:'',!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture">${icon('trash')}Delete</button>`:''].join('');
     return `<div class="fxrow fxp" data-status="${esc(f.status)}">${dateBlock(f.startsAt,'sm')}
-     <div class="fx-t">
-      <span>${side(f,'home')}</span>
-      <small>vs</small>
-      <span>${side(f,'away')}</span>
-     </div>
-     <div class="fx-m">
-      ${f.label?`<span class="chip">${esc(f.label)}</span>`:''}<span class="chip ${chipCls}">${esc(({scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'})[f.status]||f.status)}</span>
-      <small><span>${esc(f.startsAt?(whenStr(f.startsAt)||f.startsAt):'Date TBD')}</span> · <span>${esc(f.venue||'Venue TBD')}</span></small>${m&&outcome(m)?`<span class="fx-res">${icon('trophy')}${esc(resultText(m,name))}</span>`:''}
+     <div class="fx-main">
+      <div class="fx-t"><span>${side(f,'home')}</span><small>vs</small><span>${side(f,'away')}</span></div>
+      <p class="fx-meta">${meta}</p>
+      ${res?`<span class="fx-res">${icon('trophy')}${esc(res)}</span>`:''}
+      ${xiBar(f,m)}
      </div>
      <div class="fx-a">
-      ${xiBar(f,m)}
-      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:f.home&&f.away?`<a class="btn sm" href="#/v/fixture/${esc(f.id)}">Preview</a>`:''}
+      ${f.status==='scheduled'||f.status==='played'?'':`<span class="chip ${chipCls}">${esc(STAT[f.status]||f.status)}</span>`}
       ${m&&ties.has(f.id)?`<button class="btn sm primary" data-act="kowinner" data-id="${esc(f.id)}">${icon('trophy')}Set winner</button>`:''}
-       ${f.status==='scheduled'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
-      ${f.status==='postponed'&&!m&&f.home&&f.away?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
-      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture" title="Edit fixture">${icon('edit')}</button>`:''}
-      ${f.status!=='played'&&!m?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams" title="Swap teams">${icon('swap')}</button>`:''}
-      ${!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture" title="Delete fixture">${icon('trash')}</button>`:''}
+      ${canStart?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
+      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:can?`<a class="btn sm" href="#/v/fixture/${esc(f.id)}">Preview</a>`:''}
+      ${more?`<details class="fx-more"><summary class="btn sm" aria-label="More actions" title="More actions">${icon('more')}</summary><div class="fx-menu">${more}</div></details>`:''}
      </div>
-    </div>`;
-   }).join('')||'<p class="muted pad">No fixtures yet.</p>'}</div>`;
+    </div>`};
+  /* Live first, then what is coming up (soonest first), then results (latest first), then cancelled */
+  const at=f=>f.startsAt?Date.parse(String(f.startsAt).replace(' ','T'))||0:0;
+  const grp=[['Live',fx_.filter(f=>f.status==='live')],['Upcoming',fx_.filter(f=>['scheduled','postponed'].includes(f.status)).sort((a,b)=>(at(a)||9e15)-(at(b)||9e15))],['Results',fx_.filter(f=>f.status==='played').sort((a,b)=>at(b)-at(a))],['Cancelled',fx_.filter(f=>f.status==='cancelled')]].filter(([,l])=>l.length);
+  const fxHtml=`   <div class="tour-fx-head">
+    <h3>Matches</h3>
+    <button class="btn sm" data-act="addfix" data-id="${esc(t.id)}">${icon('plus')}Add fixture</button>
+   </div>
+   ${grp.map(([h,l])=>`<h4 class="fx-grp">${h}<span class="chip chip-xs">${l.length}</span></h4><div class="stack">${l.map(fxRow).join('')}</div>`).join('')||'<p class="muted pad">No fixtures yet.</p>'}`;
   return `<section class="card tour" id="tour-${esc(t.id)}">
    <div class="tour-h">
     <div>
@@ -249,10 +254,12 @@ export function tournaments(){
     </div>
     <div class="tour-actions">
      <button class="btn sm" data-act="autosched" data-id="${esc(t.id)}">${icon('clock')}Schedule</button>
+     <details class="tour-more"><summary class="btn sm" aria-label="More tournament actions">${icon('more')}More</summary><div class="fx-menu">
       <button class="btn sm${clashN?' warn':''}" data-act="clashes" data-id="${esc(t.id)}">${icon('flag')}Clashes${clashN?` (${clashN})`:''}</button>
       ${hasKo?`<button class="btn sm" data-act="updatebracket" data-id="${esc(t.id)}">${icon('trophy')}Update bracket</button>`:`<button class="btn sm" data-act="makeko" data-id="${esc(t.id)}">${icon('trophy')}Add knockouts</button>`}
       <button class="btn sm" data-act="edittour" data-id="${esc(t.id)}">${icon('edit')}Edit</button>
-     <button class="btn sm danger" data-act="deltour" data-id="${esc(t.id)}" aria-label="Delete tournament" title="Delete tournament">${icon('trash')}</button>
+      <button class="btn sm danger" data-act="deltour" data-id="${esc(t.id)}" aria-label="Delete tournament">${icon('trash')}Delete</button>
+     </div></details>
     </div>
    </div>
    ${hasTable?tabs([[t.id+'|table','Points table'],[t.id+'|matches','Matches']],t.id+'|'+tab,'tourtab','fit'):''}

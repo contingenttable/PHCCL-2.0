@@ -117,7 +117,7 @@ test('LED scoreboard: public full-screen page for a match, reachable from the vi
  const m=db.matches[0],h=VW.PAGES.led(m.id);
  assert.match(h,/class="led-root"/);assert.match(h,/class="led-teams"/);assert.match(h,/class="led-status"/);assert.match(h,/data-act="ledfs"/);
  assert.ok(h.includes(esc2(buildSnapshot(m,db,project).teamA)),'shows team names');
- assert.match(VW.PAGES.led('nope'),/MATCH NOT FOUND/);
+ assert.match(VW.PAGES.led('nope'),/Match not found/);
  assert.match(VW.match(m.id),new RegExp('href="#/v/led/'+m.id+'"'));
  const V=await import('../views.js');assert.match(V.match(m.id),new RegExp('href="#/v/led/'+m.id+'"'));
  assert.ok(VW.TITLES.led);

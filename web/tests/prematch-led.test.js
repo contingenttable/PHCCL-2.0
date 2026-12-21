@@ -5,6 +5,7 @@ const mem=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setIte
 globalThis.localStorage=mem();globalThis.sessionStorage=mem();globalThis.PHCCL_PUBLIC_CLOUD={url:'https://x.supabase.co',key:'k'};
 const dom=new JSDOM('<!doctype html><body></body>');
 for(const k of['window','document','navigator'])try{Object.defineProperty(globalThis,k,{value:dom.window[k]??dom.window,configurable:true})}catch{}
+globalThis.location=new URL('https://site.test/');
 const {S}=await import('../state.js');
 const VW=await import('../viewer.js');
 const {buildScheduleSnapshot,scheduleOf,SCHEDULE_ID,cloudReady}=await import('../cloud.js');
@@ -45,14 +46,14 @@ test("admin device: a fixture not yet in the published schedule still opens",()=
 test('LED for a match that is not live yet shows the board and says it has not started',()=>{
  S.db=db();publish(db());
  const h=VW.PAGES.led('fx9');
- assert.match(h,/MATCH NOT STARTED YET/);assert.match(h,/Alpha/);assert.match(h,/Bravo/);assert.doesNotMatch(h,/NOT FOUND/);assert.match(h,/data-state="soon"/);
- assert.match(VW.PAGES.led('nope'),/MATCH NOT FOUND/);
+ assert.match(h,/Match not started yet/);assert.match(h,/Alpha/);assert.match(h,/Bravo/);assert.doesNotMatch(h,/not found/i);assert.match(h,/data-state="soon"/);
+ assert.match(VW.PAGES.led('nope'),/Match not found/);
 });
 
 test('LED for a published match with no ball yet also says not started',()=>{
  S.db={...db(),fixtures:[]};publish({...db(),fixtures:[]});
  S.pub.rows=[{id:'m1',updated_at:new Date().toISOString(),score_snapshot:{v:1,teamA:'Alpha',teamB:'Bravo',overs:10,bp:6,status:'live',innings:[{batting:'Alpha',bowling:'Bravo',runs:0,wickets:0,balls:0,overs:'0.0',batters:[],bowlers:[],runRate:0}]}}];
- const h=VW.PAGES.led('m1');assert.match(h,/MATCH NOT STARTED YET/);
+ const h=VW.PAGES.led('m1');assert.match(h,/Match not started yet/);
 });
 
 test('head to head tab: finished meetings, form and edge line',()=>{
@@ -63,4 +64,12 @@ test('head to head tab: finished meetings, form and edge line',()=>{
  const h=VW.PAGES.fixture('fx9');
  assert.match(h,/Alpha lead 2–1 in 3/);assert.match(h,/Recent form/);assert.match(h,/Best in this rivalry/);assert.match(h,/Ace/);assert.match(h,/#\/v\/match\/m1/);
  S.pub.fTab='info';assert.match(VW.PAGES.fixture('fx9'),/Alpha 2 – 1 Bravo/);
+});
+
+test('pre-match hero matches the live hero and carries a QR for the match page',()=>{
+ S.db=db();publish(db());
+ const h=VW.PAGES.fixture('fx9');
+ assert.match(h,/class="mhero card"/);assert.match(h,/data-act="qrshow" data-k="fixture" data-v="fx9"/);
+ assert.match(h,/Scoreboard/);assert.doesNotMatch(h,/LED/);
+ const b=VW.PAGES.led('fx9');assert.match(b,/#\/v\/fixture\/fx9/);assert.match(b,/<svg viewBox/);   // QR drawn on the board
 });
