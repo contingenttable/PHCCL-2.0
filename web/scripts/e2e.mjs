@@ -67,7 +67,7 @@ async function cloudData(sim,db){
 const cloudScreens=db=>{const T=db.tournaments[0].name,P=db.players[0].name,Q=db.players[8].name;return[
  ['cloud-live','#/v/live'],['cloud-match',`#/v/match/${live(db).id}`],['cloud-result',`#/v/match/${done(db).id}`,'.report summary'],['cloud-teams','#/v/teams'],['cloud-team',`#/v/team/${enc(db.teams[0].name)}`],['cloud-player',`#/v/player/${enc(P)}`],
  ['cloud-compare',`#/v/compare/${enc(P+'|'+Q)}`],['cloud-tournaments','#/v/tournaments'],['cloud-tournament',`#/v/tournament/${enc(T)}`],['cloud-chances',`#/v/tournament/${enc(T)}`,'[data-act=vchances]'],['cloud-season','#/v/season/bbbbbbbb-0000-4000-8000-000000000001'],
- ['cloud-stats','#/v/stats'],['cloud-led',`#/v/broadcast/${live(db).id}`],['cloud-studio',`#/broadcast/${live(db).id}`],['cloud-me','#/me'],['cloud-settings','#/settings']]};
+ ['cloud-stats','#/v/stats'],['cloud-board',`#/v/led/${live(db).id}`],['cloud-led',`#/v/broadcast/${live(db).id}`],['cloud-studio',`#/broadcast/${live(db).id}`],['cloud-me','#/me'],['cloud-settings','#/settings']]};
 
 /* ── tiny static server for dist/ ── */
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.txt':'text/plain'};
@@ -114,7 +114,7 @@ await Promise.all(VIEWPORTS.flatMap(vp=>[[vp,db,`http://localhost:${port}/`,list
  for(const [name,hash,clickText] of list){
   const id=`${name}.${vp.id}`;errs.length=0;
   if(cloud)await page.goto('about:blank');await page.goto(base+hash);await page.waitForTimeout(cloud?1500:900);if(clickText){await(/^[.[]/.test(clickText)?page.locator(clickText):page.getByText(clickText,{exact:true})).first().click();await page.waitForTimeout(400)}
-  await page.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}'});
+  await page.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}.led-qrc svg{visibility:hidden}'});
   const a=await page.evaluate(audit),problems=[];let note='';
   if(errs.length)problems.push(...errs.slice(0,3));
   if(a.overflow>1)problems.push(`horizontal overflow by ${a.overflow}px (${a.overflowEl})`);

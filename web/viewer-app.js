@@ -4,6 +4,7 @@
    The spectator-only logic is copied in compact form from app.js (route / paint / swapTab / refreshPub); the TAP handlers are NOT copied, they come
    from viewer-actions.js, which app.js uses too. tests/lite-viewer.test.js guards the parts that must not drift. */
 import * as VW from './viewer.js';
+import {ledMotion} from './led-motion.js';
 import * as TOUCH from './touch.js';
 import {fx as FX} from './fx.js';
 import {S,load,rememberPlace} from './state.js';
@@ -91,7 +92,7 @@ function paint(r){
  document.title=`${VW.TITLES[page]} · PHCCL Live`;
  if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;fixHeadings();
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
- paintConn();VW.initRolls(view);badge();
+ paintConn();VW.initRolls(view);ledMotion(view);badge();
  if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
  if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  presenceRoute('viewer');paintAccount();
@@ -133,7 +134,7 @@ setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickC
 let lastPoll=0;
 setInterval(()=>{if(document.hidden||!navigator.onLine)return;
  const quiet=Date.now()-(S.pub.changedAt||0)>3*60*1000;
- const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000):30000;
+ const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000)/(route().page==='led'?2:1):30000;
  if(Date.now()-lastPoll<want-400)return;lastPoll=Date.now();refreshPub()},2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPub()});
 addEventListener('phccl:refresh',refreshPub);

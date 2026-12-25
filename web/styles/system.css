@@ -28,7 +28,6 @@
  .tbl.pts :is(th,td):is(:nth-child(5),:nth-child(6),:nth-child(9)){display:none}
  .tbl.pts :is(th,td){padding-inline:5px}.tbl.pts .av{--s:22px;width:22px;height:22px;font-size:10px}.tbl.pts :is(th,td):first-child{width:30px;min-width:30px}.tbl.pts :is(th,td):nth-child(2){left:30px}.tbl.pts td:nth-child(2) a{max-width:21vw;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
 }
-.led-count small,.led-root[data-state=soon] .led-stats small{font-size:clamp(12px,2.6vmin,30px)}
 :root{
  --ds-navy:#0B1120;--ds-charcoal:#172131;--ds-gold:#C5A572;--ds-ivory:#F7F6F2;--ds-white:#FFFFFF;
  --ds-emerald:#16A34A;--ds-crimson:#DC2626;--ds-blue:#2563EB;
@@ -421,19 +420,8 @@ select.sel{padding-right:36px;background-image:linear-gradient(45deg,transparent
 /* broadcast page: both scores must fit a 320px phone */
 .bc-score{display:block;font-size:clamp(32px,9vw,60px)}.bc-score small{display:block;margin:6px 0 0}
 @media(max-width:560px){.bc-teams{gap:8px}}
-/* LED board: solid navy, one gold accent, upright figures that read from the boundary */
-.led-root{--sb-acc:#D6BC8E;--sb-mut:#A9B4C6;--sb-line:rgba(255,255,255,.14);--sb-red:#DC2626;background:#0B1120;color:#F7F6F2}
-.led-team,.led-team:first-child{background:#141E30;border-top:.5vmin solid transparent}
-.led-team.on,.led-team.win{border-top-color:var(--sb-acc)}
-.led-team:not(.on):not(.win) .led-sc{color:#C9D1DE}
-.led-teams{gap:clamp(6px,1.2vmin,16px)}
-.led-sc{font-style:normal;letter-spacing:-.03em}
-.led-team.on .led-sc,.led-team.win .led-sc{color:#F7F6F2}
-.led-root[data-state] .led-status{background:var(--sb-acc);color:#17120A;border-radius:4px}
-.led-root[data-state][data-clutch] .led-status{background:#B91C1C;color:#fff}
-.led-stats div,.led-pl{background:#141E30;border-color:transparent;border-radius:4px}
-.led-b{background:#24324D;border-radius:4px}
-.led-live{animation:none;border-radius:4px}
+/* the LED board sizes its own small print (styles/led.css) */
+.led-root small{font-size:var(--sz,.8em)}.led-moment small{color:inherit}
 
 /* score context: takes over from the scoreboard when it has scrolled away (phones) */
 .ctx{position:fixed;left:0;right:0;top:var(--toph,61px);z-index:39;background:var(--surface);border-bottom:1px solid var(--line-2);transform:translateY(-110%);visibility:hidden;transition:transform var(--t-fast) var(--ds-ease),visibility 0s var(--t-fast)}

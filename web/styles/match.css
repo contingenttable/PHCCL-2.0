@@ -119,14 +119,6 @@
 @media(pointer:coarse){
  .keypad{gap:10px}
 }
-.fx-float{position:fixed;z-index:9999;pointer-events:none;font:900 30px Manrope,system-ui,sans-serif;transform:translate(-50%,0);text-shadow:none;animation:fxFloat .9s var(--out-expo) forwards}
-@keyframes fxFloat{0%{opacity:0;transform:translate(-50%,10px) scale(.6)}18%{opacity:1;transform:translate(-50%,-12px) scale(1.15)}100%{opacity:0;transform:translate(-50%,-96px) scale(.9)}}
-.fx-flash{position:fixed;inset:0;z-index:9998;pointer-events:none;opacity:0;animation:fxFlash .65s ease-out forwards}
-.fx-flash.six{background:none}
-.fx-flash.four{background:none}
-.fx-flash.wicket{background:none}
-@keyframes fxFlash{0%{opacity:0}16%{opacity:1}100%{opacity:0}}
-@keyframes fxShake{10%,90%{transform:translate3d(-1px,0,0)}20%,80%{transform:translate3d(3px,0,0)}30%,50%,70%{transform:translate3d(-5px,0,0)}40%,60%{transform:translate3d(5px,0,0)}}
 @keyframes fxSpin{to{transform:rotate(360deg)}}
 .board{padding:14px 16px;margin-bottom:12px}
 .board .bd-top{margin-bottom:8px}
@@ -286,7 +278,7 @@
 .mt-bar i{position:absolute;inset:0 auto 0 0;width:var(--w);border-radius:var(--r-sm);overflow:hidden;transform-origin:left;animation:pxGrow .9s var(--px-out) both;background:var(--danger)}
 .meter small,.lc-meter small{display:block;font:700 12px 'DM Sans',system-ui,sans-serif;color:var(--muted)}
 .meter.good .mt-h b,.lc-meter.good .mt-h b{color:var(--acc-text)}.meter.tough .mt-h b,.lc-meter.tough .mt-h b{color:var(--danger)}.meter.even .mt-h b,.lc-meter.even .mt-h b{color:var(--warn)}
-.thisover .balls .ball:last-child,.lc-over.upd .ball,.lc-over.big .ball:last-child{animation:pxBallIn .55s var(--px-spring) both}
+.lc-over.upd .ball,.lc-over.big .ball:last-child{animation:pxBallIn .55s var(--px-spring) both}
 .lc-over.upd .ball:nth-child(2){animation-delay:.05s}.lc-over.upd .ball:nth-child(3){animation-delay:.1s}.lc-over.upd .ball:nth-child(4){animation-delay:.15s}.lc-over.upd .ball:nth-child(n+5){animation-delay:.2s}
 .ball.six{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 55%,transparent),0 0 16px -2px color-mix(in srgb,var(--acc) 80%,transparent)}
 .ball.four{box-shadow:0 0 0 2px rgba(95,176,255,.4),0 0 14px -2px rgba(95,176,255,.7)}
