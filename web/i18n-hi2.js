@@ -94,7 +94,7 @@ export const HI2={
  '3-fers':'3 विकेट हॉल','3-wicket haul':'3 विकेट हॉल','50+ score':'50+ स्कोर','100+ score':'100+ स्कोर','5+ catches':'5+ कैच','25+ fours':'25+ चौके','10+ sixes':'10+ छक्के','10+ wickets':'10+ विकेट','10+ matches':'10+ मैच',
  /* match / scoring */
  'Scorecard':'स्कोरकार्ड','Fixtures':'मैच कार्यक्रम','Fixtures & results':'मैच कार्यक्रम और नतीजे','Schedule':'कार्यक्रम','Result card':'नतीजा कार्ड','Full match centre':'पूरा मैच सेंटर','Live scoring':'लाइव स्कोरिंग','Live broadcast':'लाइव प्रसारण',
- 'Live & Upcoming':'लाइव और आने वाले','Completed':'पूरे हुए','Continue scoring':'स्कोरिंग जारी रखें','End match':'मैच खत्म करें','New match':'नया मैच','Swap strike':'स्ट्राइक बदलें','Undo':'पूर्ववत',
+ 'Live & Upcoming':'लाइव और आने वाले','Completed':'पूरे हुए','Continue scoring':'स्कोरिंग जारी रखें','Wide added':'वाइड जोड़ी गई','Add runs':'रन जोड़ें','The next ball is already scored. Use Undo to change the wide':'अगली गेंद स्कोर हो चुकी है। वाइड बदलने के लिए Undo दबाएँ','End match':'मैच खत्म करें','New match':'नया मैच','Swap strike':'स्ट्राइक बदलें','Undo':'पूर्ववत',
  'Target':'लक्ष्य','Need':'ज़रूरत','Chase meter':'चेज़ मीटर','Partnership':'साझेदारी','Striker':'स्ट्राइकर','Non-striker':'नॉन-स्ट्राइकर','Four':'चौका','Six':'छक्का','four':'चौका','six':'छक्का','dot':'डॉट','single':'एक रन','out':'आउट',
  'Bye':'बाई','Leg bye':'लेग बाई','Caught':'कैच आउट','Lbw':'एलबीडब्ल्यू','Stumped':'स्टंप आउट','Running':'रन आउट','Studio home':'स्टूडियो होम','Overlay link':'ओवरले लिंक',
  /* tournaments */

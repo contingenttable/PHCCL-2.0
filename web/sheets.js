@@ -48,16 +48,22 @@ export function formSheet(title,fields,{submit='Save',danger=false,note=''}={}){
 }
 
 /* Choose an existing player or type a brand-new one. candidates: [{id,sub,disabled,note}] */
-export function pickPlayer(title,candidates,{allowNew=true,hint=''}={}){
+export const bowlersFirst=(cands,role)=>{
+ const rank=c=>{const t=role(c.id);return c.disabled?4:c.today?0:/bowl/i.test(t)?1:/all/i.test(t)?2:3};
+ return cands.map((c,i)=>({c,i,k:rank(c)})).sort((a,b)=>a.k-b.k||a.i-b.i).map(x=>x.c);
+};
+export function pickPlayer(title,candidates,{allowNew=true,hint='',bowling=false}={}){
  // Build career lookup for stats sub-line
  const by=Object.fromEntries(careerFor(S.db).map(r=>[r.id,r]));
+ // Choosing a bowler: whoever is bowling today first, then bowlers and all-rounders, then the rest; those who cannot bowl now go last
+ if(bowling)candidates=bowlersFirst(candidates,id=>{const p=S.db.players.find(x=>x.id===id);return p?roleOf(p,by[id]):''});
  const list=candidates.map(c=>{
   const p=S.db.players.find(x=>x.id===c.id);
   if(!p)return '';
   const h=hue(p.name);
   const r=by[p.id];
   const role=roleOf(p,r);
-  const m=r&&r.matches?(()=>{const avg=r.outs?fx(r.runs/r.outs,1):(r.runs?'n/o':'—');const sr=r.balls?fx(r.runs*100/r.balls,0):'—';return `${r.runs} runs · Avg ${avg} · SR ${sr}`})():null;
+  const m=bowling?(r?.bowlingBalls?`Career: ${r.wickets} wickets · Eco ${fx(r.bowlingRuns*6/r.bowlingBalls,1)}`:''):r&&r.matches?(()=>{const avg=r.outs?fx(r.runs/r.outs,1):(r.runs?'n/o':'—');const sr=r.balls?fx(r.runs*100/r.balls,0):'—';return `${r.runs} runs · Avg ${avg} · SR ${sr}`})():null;
   const sub=c.disabled?(c.note||'Unavailable'):c.sub||'';
   // Role badge colour via hue
   const roleIc=/keep/i.test(role)?'check':/all/i.test(role)?'zap':/bowl/i.test(role)?'ball':/bat/i.test(role)?'bat':'users';
