@@ -7,8 +7,8 @@
 .led-show [hidden]{display:none!important}
 .ls-box{--bar:15.5vh;position:absolute;inset:0;background:#070B14}
 .ls-gl{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--bar));max-width:none}
-/* the match opening has the whole screen; the bar comes up at its end */
-.ls-box.full>.ls-gl{height:100%}.ls-box.full>.ls-bar{transition:transform .7s var(--ease)}.ls-box.full:not(.told)>.ls-bar{transform:translateY(102%)}
+/* the match opening has the whole screen; the bar comes up at its end. Not quite solid: over a canvas some browsers cut the wrong strip out behind a solid moving layer */
+.ls-box.full>.ls-gl{height:100%}.ls-box.full>.ls-bar{opacity:.999;transition:transform .7s var(--ease)}.ls-box.full:not(.told)>.ls-bar{transform:translateY(102%)}
 /* the bar: who and what on the left, the score on the right */
 .ls-bar{position:absolute;inset:auto 0 0;height:var(--bar);display:flex;align-items:stretch;background:var(--sb-bg);color:var(--sb-ink);border-top:calc(.35*var(--u)) solid var(--sb-acc)}
 .ls-cap{flex:1;min-width:0;display:flex;align-items:center;gap:calc(3.4*var(--u));padding:0 calc(3*var(--u))}
