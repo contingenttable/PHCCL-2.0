@@ -37,5 +37,5 @@ export function players(rows){
  return [...m.values()].sort((p,q)=>(q.batting?.runs||0)-(p.batting?.runs||0)||(q.bowling?.wickets||0)-(p.bowling?.wickets||0)||p.ref.localeCompare(q.ref));
 }
 const t=(v,n=80)=>String(v??'').slice(0,n);
-export const fixture=x=>({id:t(x.id,64)||null,home:t(x.home),away:t(x.away),tournament:t(x.tournament,120)||null,starts_at:t(x.startsAt,40)||null,venue:t(x.venue)||null,label:t(x.label)||null,status:['scheduled','postponed'].includes(x.status)?x.status:'scheduled'});
+export const fixture=x=>({id:t(x.id,64)||null,home:t(x.home),away:t(x.away),tournament:t(x.tournament,120)||null,starts_at:t(x.startsAt,40)||null,venue:t(x.venue)||null,label:t(x.label)||null,status:x.postponed||x.status==='postponed'?'postponed':'scheduled'});
 export const report=r=>({match_id:t(r.match_id,40),title:t(r.title,140),body:t(r.body,8000),approved_at:r.approved_at||null});

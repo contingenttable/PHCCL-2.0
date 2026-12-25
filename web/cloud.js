@@ -131,6 +131,16 @@ export async function deletePublished(id){
 /* Broadcast settings of a match: overlay, public YouTube id, and when that video started (migration 018). */
 export const fetchBroadcast=id=>api(`/rest/v1/phccl_broadcasts?select=overlay,video_id,video_zero_at&match_id=eq.${encodeURIComponent(id)}`).then(a=>Array.isArray(a)?a[0]||null:null);
 export const setBroadcast=(id,{overlay=null,video=null,zero=null})=>api('/rest/v1/rpc/phccl_set_broadcast',{method:'POST',authenticated:true,body:{p_match_id:id,p_overlay:overlay,p_video_id:video,p_video_zero_at:zero}});
+/* Match reports and season archives (migration 018). Drafts come only through phccl_list_reports; the public reads approved rows. */
+const post=(fn,body)=>api('/rest/v1/rpc/'+fn,{method:'POST',authenticated:true,body});
+export const fetchReport=id=>api(`/rest/v1/phccl_match_reports?select=title,body,approved_at&status=eq.approved&match_id=eq.${encodeURIComponent(id)}`).then(a=>Array.isArray(a)?a[0]||null:null);
+export const listReports=()=>post('phccl_list_reports',{p_limit:200}).then(a=>Array.isArray(a)?a:[]);
+export const saveReport=(id,title,body)=>post('phccl_save_report',{p_match_id:id,p_title:title,p_body:body});
+export const approveReport=(id,yes,seen)=>post('phccl_approve_report',{p_match_id:id,p_approve:!!yes,p_seen:seen});
+export const listArchives=()=>api('/rest/v1/phccl_season_archives?select=id,name,created_at&order=created_at.desc&limit=100').then(a=>Array.isArray(a)?a:[]);
+export const fetchArchive=id=>api(`/rest/v1/phccl_season_archives?select=id,name,payload,created_at&id=eq.${encodeURIComponent(id)}`).then(a=>Array.isArray(a)?a[0]||null:null);
+export const archiveSeason=(name,payload)=>post('phccl_archive_season',{p_name:name,p_payload:payload});
+export const deleteArchive=id=>post('phccl_delete_archive',{p_id:id});
 export const SCHEDULE_ID='00000000-0000-0000-0000-000000000002';
 /* Read-only history for a linked player account; the schedule sentinel is not a match. */
 export const listPlayerPublic=()=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=neq.${SCHEDULE_ID}&order=updated_at.desc&limit=1000`);
@@ -159,7 +169,9 @@ export function buildScheduleSnapshot(db){
  /* Squads and groups ride along so spectators see every team with its players and a group-wise points table, even before a match is published. */
  const pname=id=>db.players.find(p=>p.id===id)?.name||'';
  const teams=db.teams.slice(0,40).map(t=>({name:t.name,players:[...new Set((t.roster||[]).map(pname).filter(Boolean))].slice(0,30)}));
- const tournaments=db.tournaments.filter(t=>(t.groups||[]).length).slice(0,10).map(t=>({name:t.name,groups:t.groups.map(g=>({name:g.name,teams:(g.teamIds||[]).map(nm).filter(Boolean)}))}));
+ /* left = league matches still to play: the public page needs all of them to work out who can still qualify (items above are capped at 20). */
+ const leftOf=t=>db.fixtures.filter(f=>f.tournamentId===t.id&&(!f.stage||f.stage==='group')&&f.home&&f.away&&['scheduled','postponed','live'].includes(f.status)).slice(0,200).map(f=>[nm(f.home),nm(f.away)]).filter(x=>x[0]&&x[1]);
+ const tournaments=db.tournaments.map(t=>({t,left:leftOf(t)})).filter(({t,left})=>(t.groups||[]).length||left.length).slice(0,10).map(({t,left})=>({name:t.name,left,points:t.points||undefined,order:t.tieBreakers||undefined,spots:t.knockout?.perGroup||t.knockout?.size||undefined,groups:(t.groups||[]).map(g=>({name:g.name,teams:(g.teamIds||[]).map(nm).filter(Boolean)}))}));
  return {type:'schedule',items:upcoming.slice(0,20),teams,tournaments,updatedAt:new Date().toISOString()};
 }
 
@@ -253,7 +265,7 @@ export async function syncPublic(prev=new Map(),{quick=false,onPart=null}={}){
 export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);if(!row)return null;const s=row.score_snapshot||{};if(s.type!=='schedule'||!Array.isArray(s.items))return null;const sn=(v,n=60)=>String(v==null?'':v).slice(0,n),arr=v=>Array.isArray(v)?v:[];
  return{items:s.items,updatedAt:row.updated_at||s.updatedAt,
   teams:arr(s.teams).slice(0,60).map(t=>({name:sn(t?.name),players:arr(t?.players).slice(0,40).map(p=>sn(p))})).filter(t=>t.name),
-  tournaments:arr(s.tournaments).slice(0,20).map(t=>({name:sn(t?.name,120),groups:arr(t?.groups).slice(0,12).map(g=>({name:sn(g?.name,40),teams:arr(g?.teams).slice(0,40).map(x=>sn(x))}))})).filter(t=>t.name)}};
+  tournaments:arr(s.tournaments).slice(0,20).map(t=>({name:sn(t?.name,120),groups:arr(t?.groups).slice(0,12).map(g=>({name:sn(g?.name,40),teams:arr(g?.teams).slice(0,40).map(x=>sn(x))})),left:arr(t?.left).slice(0,200).filter(Array.isArray).map(x=>[sn(x[0]),sn(x[1])]),spots:Math.min(16,Math.max(0,Math.floor(+t?.spots||0))),points:t?.points&&typeof t.points==='object'?Object.fromEntries(['win','tie','noResult'].filter(k=>Number.isFinite(+t.points[k])).map(k=>[k,+t.points[k]])):{},order:arr(t?.order).filter(k=>['wins','nrr','h2h','lessLosses','runsFor','runsAgainst'].includes(k))})).filter(t=>t.name)}};
 
 /* ═══════════════ TEAMS (server side) ═══════════════ */
 /* Server-side teams (visible to every admin / assigned scorer) */

@@ -156,7 +156,7 @@ export function normalizeTieBreakers(list){
 }
 const TB_VALUE={wins:z=>z.w,nrr:z=>z.nrr,lessLosses:z=>-z.l,runsFor:z=>z.for,runsAgainst:z=>-z.against};
 const same=(a,b)=>Math.abs(a-b)<1e-9;
-function rankRows(rows,h2h,order){
+export function rankRows(rows,h2h,order){
  const split=(group,keys)=>{
   if(group.length<2||!keys.length)return group;
   const [k,...rest]=keys;

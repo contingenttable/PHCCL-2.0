@@ -137,6 +137,7 @@ setInterval(()=>{if(document.hidden||!navigator.onLine)return;
  if(Date.now()-lastPoll<want-400)return;lastPoll=Date.now();refreshPub()},2500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPub()});
 addEventListener('phccl:refresh',refreshPub);
+addEventListener('phccl:repaint',()=>render());
 
 /* ---------- taps ---------- */
 const A={

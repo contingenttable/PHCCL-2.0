@@ -1,5 +1,7 @@
 /* Viewer arena — the public, read-only experience. It only ever reads published snapshots
    (or, when Supabase is not connected, a preview built from this device). No scoring controls live here. */
+import {compareRows} from './compare.js';
+import {seasonsBlock,seasonPage} from './season-view.js';
 import {pointsTable} from './public-table.js';
 import {watchSlot} from './video-dock.js';
 import {whenParts,dayDistance} from './fixture-card.js';
@@ -731,8 +733,18 @@ export function player(name){
  else if(tab==='batting')body=batT||emptyCard('bat','No batting yet','This player has not batted in a published match.');
  else if(tab==='bowling')body=bowlT||emptyCard('ball','No bowling yet','This player has not bowled in a published match.');
  else body=`<div class="sect"><h2>Matches <span class="chip chip-xs">${c.log.length}</span></h2></div>${logCard(c.log)}`;
- return vhead('Player',c.name,c.teams.join(' · '),back)+banner()+banner_+tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['matches','Matches']],tab,'vptab','fit stick')+`<div class="mt stack">${body}<p class="muted c">Based on the latest published matches.</p></div>`;
+ return vhead('Player',c.name,c.teams.join(' · '),back)+banner()+banner_+`<div class="row c"><a class="btn" href="#/v/compare/${encodeURIComponent(c.ref)}">${icon('swap')}Compare with another player</a></div>`+tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['matches','Matches']],tab,'vptab','fit stick')+`<div class="mt stack">${body}<p class="muted c">Based on the latest published matches.</p></div>`;
 }
+/* Two players side by side: #/v/compare/<player>|<player> */
+export function compare(arg){
+ if(loading())return vhead('Compare players','Compare players','','#/v/stats')+skelBoard();
+ const [x,y]=String(arg||'').split('|'),a=x&&careerOf(snaps(),x),b=y&&careerOf(snaps(),y),ag=aggregate(snaps());
+ const refs=[...new Map([...ag.allBat,...ag.allBowl].map(p=>[p.ref,p])).values()].sort((p,q)=>p.name.localeCompare(q.name)||p.team.localeCompare(q.team));
+ const pick=(k,cur,l)=>`<label class="cmp-p"><span>${l}</span><select data-change="vcmp" data-k="${k}"><option value="">Choose a player</option>${refs.map(p=>`<option value="${esc(p.ref)}"${cur&&cur.ref===p.ref?' selected':''}>${esc(p.name)} · ${esc(p.team)}</option>`).join('')}</select></label>`;
+ const table=a&&b?`<div class="vcard cmp"><table><thead><tr><th scope="col" data-no-i18n>${plink(a.ref,esc(a.name))}</th><th scope="col"><span class="sr">Measure</span></th><th scope="col" data-no-i18n>${plink(b.ref,esc(b.name))}</th></tr></thead><tbody>${compareRows(a,b).map(r=>`<tr><td class="${r.best==='a'?'win':''}">${esc(r.a)}</td><th scope="row">${r.label}</th><td class="${r.best==='b'?'win':''}">${esc(r.b)}</td></tr>`).join('')}</tbody></table></div><p class="muted c">The better figure is in gold. Based on published matches.</p>`:emptyCard('users','Choose two players','Their batting and bowling figures appear side by side.');
+ return vhead('Compare players','Compare players','','#/v/stats')+banner()+`<div class="vcard cmp-pick">${pick(0,a,'First player')}${pick(1,b,'Second player')}</div><div class="mt">${table}</div>`;
+}
+export const season=id=>loading()?vhead('Season','Season','','#/v/tournaments')+skelBoard():vhead('Season archive',seasonPage(id).title,'','#/v/tournaments')+`<div class="mt">${seasonPage(id).html}</div>`;
 export function sharePlayer(name){
  const c=careerOf(snaps(),name);if(!c)return;
  const parts=[];if(c.bat.inns)parts.push(`${c.bat.runs} runs`+(c.bat.avg!=null?` · avg ${c.bat.avg}`:'')+(c.bat.sr!=null?` · SR ${c.bat.sr}`:''));if(c.bowl.inns)parts.push(`${c.bowl.wkts} wickets`+(c.bowl.econ!=null?` · econ ${c.bowl.econ}`:''));
@@ -855,16 +867,26 @@ export function tournaments(){
  const {list}=tourModel();
  const row=g=>{const bits=[g.live?`${g.live} live`:'',g.done?`${g.done} played`:'',g.up.length?`${g.up.length} upcoming`:''].filter(Boolean).join(' · ');
   return `<a class="vli vtour" href="#/v/tournament/${encodeURIComponent(g.name)}"><span class="vtour-ic">${icon('trophy')}</span><span class="vli-m"><b>${esc(g.name)}</b><small>${g.teams.length} team${g.teams.length===1?'':'s'}${bits?' · '+esc(bits):''}</small></span>${g.live?'<span class="chip live">LIVE</span>':''}${icon('next','chev')}</a>`};
- return vbar(`<span class="vbar-t">Tournaments</span>`,'Tournaments')+banner()+`<div class="mt">${list.length?`<div class="vcard vflist">${list.map(row).join('')}</div>`:emptyCard('trophy','No tournaments yet','Tournaments appear here once matches or fixtures are published.')}</div>`;
+ return vbar(`<span class="vbar-t">Tournaments</span>`,'Tournaments')+banner()+`<div class="mt">${list.length?`<div class="vcard vflist">${list.map(row).join('')}</div>`:emptyCard('trophy','No tournaments yet','Tournaments appear here once matches or fixtures are published.')}${seasonsBlock()}</div>`;
 }
 
+const planOf=n=>(S.pub.schedule?.tournaments||[]).find(x=>x.name===n);
+const chancesBtn=g=>planOf(g.name)?.left?.length?`<div class="row c"><button class="btn" data-act="vchances" data-t="${esc(g.name)}">${icon('chart')}Qualification chances</button></div>`:'';
+/* what openChances() needs, from published matches and the published list of matches left */
+export function chancesOf(tname){
+ const g=tourModel().by.get(tname),pl=planOf(tname);if(!g||!pl)return null;
+ const P=pl.points||{},part=(rows,names,label)=>{const set=names.length?new Set(names):null,left=pl.left.filter(([a,b])=>!set||set.has(a)&&set.has(b)),all=set?names:[...new Set(left.flat())];
+  const t=pointsTable(rows,all).map(z=>({id:z.name,name:z.name,p:z.p,w:z.w,l:z.l,t:z.t,nr:z.nr,pts:z.w*(P.win??2)+z.t*(P.tie??1)+z.nr*(P.noResult??1),for:z.rf,against:z.ra,ballsFor:z.of*6,ballsAgainst:z.oa*6,bp:6,nrr:z.nrr}));
+  return{name:label,rows:t,left,spots:pl.spots||Math.max(1,Math.min(4,Math.floor(t.length/2)))}};
+ return{title:tname,points:P,order:pl.order,groups:pl.groups.length?pl.groups.map(x=>{const set=new Set(x.teams);return part(g.rows.filter(r=>set.has(r.snap.teamA)&&set.has(r.snap.teamB)),x.teams,x.name)}):[part(g.rows,[],'')]};
+}
 /* Points table(s) of one tournament: one table per group when groups are published, else a single table. */
 function pointsBody(g,sg){
   const heads=['Team','P','W','L','Pts','NRR'],line=(r,k)=>[`<span class="vt-n"><em>${k+1}</em><a class="plink" href="#/v/team/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b></a></span>`,r.p,r.w,r.l,`<b>${r.pts}</b>`,(r.nrr>=0?'+':'')+r.nrr.toFixed(2)],
    one=(rows,names)=>`<div class="vcard vtable">${tbl(heads,pointsTable(rows,names).map(line),'vtbl')}</div>`;
   /* Group-wise: one table per group (a match counts for a group only when both teams belong to it, so knockout games never leak in). */
   return (sg.length?sg.map(gr=>{const set=new Set(gr.teams);return `<h3 class="pl-h">${esc(gr.name)}</h3>${one(g.rows.filter(x=>set.has(x.snap.teamA)&&set.has(x.snap.teamB)),gr.teams)}`}).join(''):one(g.rows,[]))
-   +`<p class="muted c">Win 2 · tie or no result 1 · ties broken by wins, then net run rate · from published matches.</p>`;
+   +chancesBtn(g)+`<p class="muted c">Win 2 · tie or no result 1 · ties broken by wins, then net run rate · from published matches.</p>`;
 }
 export function tournament(name){
  const back='#/v/tournaments';
@@ -884,8 +906,8 @@ export function tournament(name){
   +`<div class="mt">${hasTable?tabs([['table','Points table'],['matches','Matches']],tab,'vttab','fit'):''}${body}</div>`;
 }
 
-export const PAGES={fixture,led,live,recent,upcoming,stats,match,player,rivalry,teams,team,tournaments,tournament};
-export const TITLES={fixture:'Match',led:'Scoreboard',live:'Live scores',recent:'Recent matches',upcoming:'Upcoming fixtures',stats:'Statistics',match:'Match',player:'Player',rivalry:'Rivalry',teams:'Teams & Players',team:'Team',tournaments:'Tournaments',tournament:'Tournament'};
+export const PAGES={compare,season,fixture,led,live,recent,upcoming,stats,match,player,rivalry,teams,team,tournaments,tournament};
+export const TITLES={compare:'Compare players',season:'Season archive',fixture:'Match',led:'Scoreboard',live:'Live scores',recent:'Recent matches',upcoming:'Upcoming fixtures',stats:'Statistics',match:'Match',player:'Player',rivalry:'Rivalry',teams:'Teams & Players',team:'Team',tournaments:'Tournaments',tournament:'Tournament'};
 
 /* In-place update used by polling: rolls slide to the new value, changed blocks swap, and cards flash on gains / wickets. */
 export function patch(page,arg,prev){

@@ -32,7 +32,7 @@ import * as VW from './viewer.js';
 import {momentsBetween,showMoments} from './moments.js';
 import * as BC from './broadcast.js';
 import * as TOUCH from './touch.js';
-import {startSO,needsSO,soWinner} from './engine.js';
+import {startSO,needsSO,soWinner,standings} from './engine.js';
 import {xiSheet} from './xi-ui.js';
 import {setXi,clearXi,xiOf,xiLocked,sizeFor,copyXiToMatch,squadFor} from './xi.js';
 import {canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
@@ -844,6 +844,16 @@ const A={
  },
  async standingscsv(el){const {standingsCsv,downloadText}=await EX();const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;downloadText(`${t.name.replace(/[^\w\u0900-\u097F]+/g,'-')}-points-table.csv`,standingsCsv(S.db,t.id))},
  async playerscsv(el){const {playersCsv,downloadText}=await EX();const tid=el.dataset.id||'';downloadText(`phccl-players${tid?'-'+tid.slice(0,6):''}.csv`,playersCsv(S.db,tid))},
+ async matchreport(el){if(!cloudReady()||!loggedIn())return notice('Sign in first. Reports are saved in the cloud','bad');await (await import('./report-ui.js')).openReport(el.dataset.id,{notice})},
+ async reportqueue(){await (await import('./report-ui.js')).openReportQueue({notice})},
+ async archives(){await (await import('./report-ui.js')).openArchives({notice})},
+ async chances(el){
+  const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;const {openChances}=await import('./chances-ui.js');
+  const open=S.db.fixtures.filter(f=>f.tournamentId===t.id&&(!f.stage||f.stage==='group')&&f.home&&f.away&&['scheduled','postponed','live'].includes(f.status)).map(f=>[f.home,f.away]);
+  const h2h={};for(const m of S.db.matches)if(m.tournamentId===t.id&&(!m.stage||m.stage==='group')&&m.status==='completed'){const w=outcome(m)?.winner;if(w)(h2h[w]??={})[w===m.teamA?m.teamB:m.teamA]=(h2h[w]?.[w===m.teamA?m.teamB:m.teamA]||0)+1}
+  const part=(g,ids)=>{const rows=standings(S.db,t.id,g?.id||null).map(z=>({...z,name:name(z.id)})),set=new Set(ids);return{name:g?.name||'',rows,left:open.filter(([a,b])=>set.has(a)&&set.has(b)),h2h,spots:(g?t.knockout?.perGroup:t.knockout?.size)||Math.max(1,Math.min(4,Math.floor(rows.length/2)))}};
+  openChances({title:t.name,points:t.points,order:t.tieBreakers,groups:t.groups?.length?t.groups.map(g=>part(g,g.teamIds)):[part(null,t.teamIds)]});
+ },
  async noresult(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
   if(isFinal(m))return notice('This match is already finished','bad');
@@ -1497,6 +1507,7 @@ document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
 initI18n();startReminders({notice});FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 {const b=document.getElementById('langBtn');if(b)b.textContent=getLang()==='hi'?'EN':'हिं'}
+addEventListener('phccl:repaint',()=>{if(route().mode==='viewer')render()});
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{})}
 /* overflow menus on the tournament page (fixture "more", tournament "More"): close on outside tap or after choosing an item */
