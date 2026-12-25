@@ -2,6 +2,7 @@
 import {sideLabel} from './side-label.js';
 import {buildSnapshot} from './snapshot.js';
 import {cleanMode} from './live-pace.js';
+import {playerPid,cleanPid} from './pubid.js';
 import {passwordIssue,canEmailReset,NO_MAILBOX_MSG} from './account.js';
 
 /* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/001_complete.sql (section 5).
@@ -210,10 +211,10 @@ export function buildScheduleSnapshot(db){
  // Sort: dated first (soonest), undated last
  upcoming.sort((a,b)=>{if(!a.startsAt&&!b.startsAt)return 0;if(!a.startsAt)return 1;if(!b.startsAt)return -1;return new Date(a.startsAt)-new Date(b.startsAt)});
  /* Squads and groups ride along so spectators see every team with its players and a group-wise points table, even before a match is published. */
- /* roles and tags follow the order of players. Only the choices the player form offers are ever sent: anything else a player record holds stays private. */
+ /* roles, tags and codes (the one-way public player code, pubid.js) follow the order of players. Only the choices the player form offers are ever sent: anything else a player record holds stays private. */
  const byId=new Map(db.players.map(p=>[p.id,p]));
  const teams=db.teams.slice(0,40).map(t=>{const squad=[...new Map((t.roster||[]).map(id=>byId.get(id)).filter(p=>p?.name).map(p=>[p.name,p])).values()].slice(0,30);
-  return{name:t.name,players:squad.map(p=>p.name),roles:squad.map(p=>okRole(p.role)),tags:squad.map(p=>okTag(p.designation))}});
+  return{name:t.name,players:squad.map(p=>p.name),roles:squad.map(p=>okRole(p.role)),tags:squad.map(p=>okTag(p.designation)),codes:squad.map(p=>playerPid(p)||'')}});
  /* left = league matches still to play: the public page needs all of them to work out who can still qualify (knockout places without teams are left out). */
  const leftOf=t=>db.fixtures.filter(f=>f.tournamentId===t.id&&(!f.stage||f.stage==='group')&&f.home&&f.away&&['scheduled','postponed','live'].includes(f.status)).slice(0,200).map(f=>[nm(f.home),nm(f.away)]).filter(x=>x[0]&&x[1]);
  const woOf=t=>db.fixtures.filter(f=>f.tournamentId===t.id&&f.walkover&&f.winner&&(!f.stage||f.stage==='group')).slice(0,60).map(f=>[nm(f.winner),nm(f.winner===f.home?f.away:f.home)]).filter(x=>x[0]&&x[1]);
@@ -345,7 +346,7 @@ export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);
  const logos=new Map(arr(s.teams).slice(0,60).map(t=>[sn(t?.name),okLogo(t?.logo)]));
  return{items:s.items.map(i=>i&&typeof i==='object'?{...i,homeLogo:i.homeLogo||logos.get(i.home)||'',awayLogo:i.awayLogo||logos.get(i.away)||''}:i),updatedAt:row.updated_at||s.updatedAt,
   moved:Object.fromEntries(Object.entries(s.moved&&typeof s.moved==='object'?s.moved:{}).slice(0,400).map(([k,v])=>[k,sn(v,40)])),
-  teams:arr(s.teams).slice(0,60).map(t=>({name:sn(t?.name),logo:logos.get(sn(t?.name))||'',players:arr(t?.players).slice(0,40).map(p=>sn(p)),roles:arr(t?.roles).slice(0,40).map(okRole),tags:arr(t?.tags).slice(0,40).map(okTag)})).filter(t=>t.name),
+  teams:arr(s.teams).slice(0,60).map(t=>({name:sn(t?.name),logo:logos.get(sn(t?.name))||'',players:arr(t?.players).slice(0,40).map(p=>sn(p)),roles:arr(t?.roles).slice(0,40).map(okRole),tags:arr(t?.tags).slice(0,40).map(okTag),codes:arr(t?.codes).slice(0,40).map(c=>cleanPid(c)||'')})).filter(t=>t.name),
   tournaments:arr(s.tournaments).slice(0,20).map(t=>({name:sn(t?.name,120),groups:arr(t?.groups).slice(0,12).map(g=>({name:sn(g?.name,40),teams:arr(g?.teams).slice(0,40).map(x=>sn(x))})),left:arr(t?.left).slice(0,200).filter(Array.isArray).map(x=>[sn(x[0]),sn(x[1])]),wo:arr(t?.wo).slice(0,60).filter(Array.isArray).map(x=>[sn(x[0]),sn(x[1])]),spots:Math.min(16,Math.max(0,Math.floor(+t?.spots||0))),points:t?.points&&typeof t.points==='object'?Object.fromEntries(['win','tie','noResult'].filter(k=>Number.isFinite(+t.points[k])).map(k=>[k,+t.points[k]])):{},order:arr(t?.order).filter(k=>['wins','nrr','h2h','lessLosses','runsFor','runsAgainst'].includes(k))})).filter(t=>t.name)}};
 
 /* ═══════════════ TEAMS (server side) ═══════════════ */

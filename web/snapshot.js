@@ -107,17 +107,17 @@ export function ballFace(e){
 }
 
 /* Tournament statistics computed from every published snapshot. Players are keyed by their public code; matches published before codes existed fall back to the name (pubid.js). */
-export function aggregate(snaps){
- const who=peopleIndex(snaps),bat=new Map(),bowl=new Map(),team=new Map();let runs=0,wkts=0,fours=0,sixes=0,matches=0;
+export function aggregate(snaps,roster){
+ const who=peopleIndex(snaps,roster),bat=new Map(),bowl=new Map(),team=new Map();let runs=0,wkts=0,fours=0,sixes=0,matches=0;
  const T=n=>{if(!team.has(n))team.set(n,{name:n,played:0,won:0,lost:0,tied:0,runs:0,balls:0,conceded:0,wkts:0});return team.get(n)};
  for(const {snap:s} of snaps){
   if(!started(s))continue;matches++;
   for(const i of s.innings){
    runs+=i.runs;wkts+=i.wickets;
    const tb=T(i.batting),tw=T(i.bowling);tb.runs+=i.runs;tb.balls+=i.balls;tw.conceded+=i.runs;tw.wkts+=i.wickets;
-   for(const b of i.batters){fours+=b.fours;sixes+=b.sixes;const k=who.key(b.name,i.batting,b.pid),z=bat.get(k)||{name:b.name,ref:who.ref(b.name,k),team:i.batting,runs:0,balls:0,fours:0,sixes:0,inns:0,best:0};
+   for(const b of i.batters){fours+=b.fours;sixes+=b.sixes;const k=who.key(b.name,i.batting,b.pid),z=bat.get(k)||{key:k,name:b.name,ref:who.ref(b.name,k),team:i.batting,runs:0,balls:0,fours:0,sixes:0,inns:0,best:0};
     z.runs+=b.runs;z.balls+=b.balls;z.fours+=b.fours;z.sixes+=b.sixes;z.inns++;z.best=Math.max(z.best,b.runs);bat.set(k,z)}
-   for(const b of i.bowlers){const k=who.key(b.name,i.bowling,b.pid),z=bowl.get(k)||{name:b.name,ref:who.ref(b.name,k),team:i.bowling,balls:0,runs:0,wickets:0};z.balls+=b.balls;z.runs+=b.runs;z.wickets+=b.wickets;bowl.set(k,z)}
+   for(const b of i.bowlers){const k=who.key(b.name,i.bowling,b.pid),z=bowl.get(k)||{key:k,name:b.name,ref:who.ref(b.name,k),team:i.bowling,balls:0,runs:0,wickets:0};z.balls+=b.balls;z.runs+=b.runs;z.wickets+=b.wickets;bowl.set(k,z)}
   }
   if(isDone(s)){const a=T(s.teamA),b=T(s.teamB);a.played++;b.played++;
    if(s.winner){const w=T(s.winner),l=s.winner===s.teamA?b:a;w.won++;l.lost++}else if(s.tie){a.tied++;b.tied++}}
