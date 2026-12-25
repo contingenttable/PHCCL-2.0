@@ -4,6 +4,7 @@
    right dashboard automatically.
    Device PIN fallback when Supabase is not configured.                       */
 import {esc,icon} from './util.js';
+import {LAST_PAGE} from './route-mode.js';
 import {pwField} from './account-ui.js';
 import {checkNewPassword,canEmailReset} from './account.js';
 import {cloudReady,loggedIn,loginUser,login,sendCode,verifyCode,requestPasswordReset,verifyRecovery,changeMyPassword,userDomain,logout as cloudLogout,
@@ -35,7 +36,7 @@ export const who=()=>{
   const rs=myRoles().filter(r=>labels[r]);
   return rs.length?`${loginUser()} · ${rs.map(r=>labels[r]).join(' + ')}`:loginUser();
 };
-export function lock(){ss()?.removeItem(OPEN);cloudLogout();G._cachedRole='';G._roles=[];}
+export function lock(){ss()?.removeItem(OPEN);try{localStorage.removeItem(LAST_PAGE)}catch{}cloudLogout();G._cachedRole='';G._roles=[];}
 
 /* Keep portalFromHash so app.js router still works — now just a no-op alias */
 export const portalFromHash=()=>'admin';
@@ -139,7 +140,7 @@ export function gateView(){
      ${pwField({id:'g-rn1',name:'n1',label:'New password',meter:true})}
      ${pwField({id:'g-rn2',name:'n2',label:'Repeat new password'})}
      <p class="mini pw-match" data-pw-match hidden></p>
-     <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
+     <label class="chk"><input type="checkbox" name="remember" checked> Keep me signed in on this device</label>
      <button class="btn primary lg gate-signin-btn" type="submit">${icon('key')} Save &amp; sign in</button>
      <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="forgot">Use a different email</button></form>`});
   }
@@ -162,7 +163,7 @@ export function gateView(){
       <div class="gate-sent-to">${icon('mail','gate-method-ic')}<span>Code sent to <b>${esc(G.sentTo)}</b></span></div>
       <p class="muted" style="font-size:13px;margin:0 0 16px">Check your inbox (and spam folder). The code expires in 10 minutes.</p>
       ${field('g-code','Enter 6-digit code','name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required placeholder="123456" autofocus')}
-      <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
+      <label class="chk"><input type="checkbox" name="remember" checked> Keep me signed in on this device</label>
       <button class="btn primary lg gate-signin-btn" type="submit">${icon('check')} Verify &amp; sign in</button>
       <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="code-reset">Use a different email</button>
     </form>`;
@@ -174,7 +175,7 @@ export function gateView(){
     ${field('g-em','Email or username','name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="you@example.com"')}
     <div class="pw-field"><div class="pw-label-row"><label for="g-pw">Password</label><button type="button" class="pw-forgot" data-act="gatetab" data-v="forgot">Forgot password?</button></div>
      <div class="pw-wrap"><input id="g-pw" name="password" type="password" autocomplete="current-password" required spellcheck="false" autocapitalize="none"><button type="button" class="pw-eye" data-pw-toggle aria-label="Show password" aria-pressed="false">${icon('eye')}</button></div></div>
-    <label class="chk"><input type="checkbox" name="remember"> Keep me signed in on this device</label>
+    <label class="chk"><input type="checkbox" name="remember" checked> Keep me signed in on this device</label>
     <button class="btn primary lg gate-signin-btn" type="submit">${icon('lock')} Sign in</button>
     <div class="gate-divider"><span>or use email code</span></div>
     <button class="btn gate-alt-btn" type="button" data-act="gatetab" data-v="code">Send me a code instead</button>

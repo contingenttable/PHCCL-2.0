@@ -1,6 +1,6 @@
 # Broadcast Studio
 
-Open a match, then **Broadcast**. Scorers of the match and Admins can use it. Database update 018 must be in place.
+Open **Broadcast** in the menu (the bottom bar on a phone), or the Broadcast Studio tile on Home. A match page has a **Broadcast** button too. Scorers of the match and Admins can use it. Database update 018 must be in place.
 
 ## Graphics in OBS
 

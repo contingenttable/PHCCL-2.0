@@ -14,7 +14,16 @@ export function migrateDb(db){
  if(Array.isArray(db?.players))db.players.forEach(p=>{delete p.jersey});
  return db;
 }
+/* What was open before a refresh: the match being scored and the open tabs. sessionStorage first, so two tabs can score two matches. */
+const PICK='phccl-selected',UI='phccl-ui';
+const read=k=>{try{return sessionStorage.getItem(k)??localStorage.getItem(k)}catch{return null}};
+const wanted=read(PICK);
+const pick=()=>wanted&&matchById(wanted)?wanted:S.db.matches.at(-1)?.id||'';
+export function rememberPlace(){
+ try{if(S.selected){sessionStorage.setItem(PICK,S.selected);localStorage.setItem(PICK,S.selected)}const{playerQ,...ui}=S.ui;sessionStorage.setItem(UI,JSON.stringify(ui))}catch{}
+}
 export function load(){
+ try{const u=JSON.parse(sessionStorage.getItem(UI)||'null');if(u&&typeof u==='object')Object.assign(S.ui,u)}catch{}
  let raw=null;
  try{raw=localStorage.getItem(KEY);S.db=migrateDb(JSON.parse(raw||'null')||blank())}
  catch{
@@ -22,7 +31,7 @@ export function load(){
   S.db=blank();
   if(raw){try{localStorage.setItem(KEY+'-corrupt-'+Date.now(),raw)}catch{}S.loadError='Saved league data on this device could not be read. A copy was kept aside - restore a backup file if the league looks empty.'}
  }
- S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=S.db.matches.at(-1)?.id||'';track(S.db,tracker)}
+ S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=pick();track(S.db,tracker)}
 /* Overflow store: when localStorage is full the league is saved to IndexedDB instead. On start-up the newer of the two copies wins. */
 export async function hydrateOverflow(){
  const raw=await idbGet(KEY);if(!raw)return false;
@@ -30,7 +39,7 @@ export async function hydrateOverflow(){
  if(!db||typeof db!=='object'||!Array.isArray(db.matches))return false;
  if(String(db.updatedAt||'')<=String(S.db.updatedAt||''))return false;
  db.audit??=[];db.releases??=[];db.fixtures??=[];db.tournaments??=[];db.updatedAt??='';
- S.db=db;track(db,tracker);S.selected=db.matches.at(-1)?.id||'';S.storage='idb';return true}
+ S.db=db;track(db,tracker);S.selected=pick();S.storage='idb';return true}
 export const hooks={persist:[],fallback:null}; // listeners run after every successful save (used for live broadcasting)
 export const leagueEmpty=db=>!(db?.teams?.length||db?.matches?.length||db?.players?.length||db?.tournaments?.length);
 const tracker={};

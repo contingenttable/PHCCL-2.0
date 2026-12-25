@@ -1,5 +1,6 @@
 /* Page renderers, part 1: home, scorer, matches, match centre. */
-import {canWipeData,canBroadcast} from './perms.js';
+import {actionTile} from './settings-ui.js';
+import {canWipeData,canBroadcast,canSeeApi} from './perms.js';
 import {whenLabel} from './fixture-card.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
 import {matchAt,matchWhenStr} from './dt.js';
@@ -31,6 +32,7 @@ export function home(){
  ${onboarding?`<div class="card onb"><h3>Welcome to PHCCL</h3><p class="muted">Start a Quick Match, or load a ready-made demo league (4 teams, 7 matches) to explore every screen.</p><div class="row"><button class="btn primary" data-act="quick">${icon('zap')}Quick match</button>${canWipeData()?`<button class="btn" data-act="demo">${icon('star')}Load demo league</button>`:''}</div></div>`:''}
  ${assignedCard()}
  ${live.filter(x=>x!==liveM).length?`<div class="sect"><h2>${liveM?'Also in play':'Live now'}</h2></div><div class="hscroll">${live.filter(x=>x!==liveM).map(matchCard).join('')}</div>`:''}
+ ${canBroadcast()?`<div class="sect"><h2>Broadcast and data</h2></div><div class="act-grid"><a class="act-tile" href="#/broadcast"><span class="act-ic" aria-hidden="true">${icon('radio')}</span><span class="act-t"><b>Broadcast Studio</b><small>Graphics for OBS and YouTube Live</small></span>${icon('next','act-chev')}</a>${canSeeApi()?actionTile({act:'scoreapi',ic:'link',label:'Score API',desc:'Live scores for other websites and apps'}):''}</div>`:''}
  <div class="grid2 home-flow"><div>${up.length?`<div class="sect"><h2>Upcoming fixtures</h2></div><div class="card flush">${up.map(f=>`<div class="fx"><span>${av(f.home,'sm')}${esc(name(f.home))}</span><small>vs</small><span>${av(f.away,'sm')}${esc(name(f.away))}</span>${(w=>`<em class="fx-when" data-tone="${w.tone}">${esc(w.text)}</em>`)(whenLabel(f.startsAt))}</div>`).join('')}</div>`:''}
  ${t0?`<div class="sect"><h2>${esc(t0.name)}</h2><a class="more" href="#/tournaments">Open ${icon('next')}</a></div><div class="card flush">${pointsTable(t0.id,true)}</div>`:''}</div>
  <div><div class="sect"><h2>Recent results</h2><a class="more" href="#/matches">All matches ${icon('next')}</a></div><div class="stack">${done.slice(0,4).map(matchCard).join('')||'<div class="card muted pad">No completed matches yet.</div>'}</div></div></div>
