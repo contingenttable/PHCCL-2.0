@@ -4,6 +4,7 @@
 import {esc,icon} from './util.js';
 import {openSheet} from './sheets.js';
 import {cloudReady} from './cloud.js';
+import {waLink} from './reminder.js';
 
 const NOUN={match:'Match',fixture:'Match',team:'Team',player:'Player'};
 /* Same links the share sheet and the viewer router already use. */
@@ -57,7 +58,7 @@ export async function openQr(kind,key,label='',{notice=()=>{}}={}){
  const url=pubUrl(kind,key),noun=NOUN[kind]||'Page',title=label||key,sub=`Scan to open this ${noun.toLowerCase()}`;
  const s=openSheet(`${noun} QR code`,`<div class="qrs"><p class="qrs-t"><b>${esc(title)}</b><small>${esc(sub)}</small></p><div data-qbox></div><p class="mini muted c">Tap the QR code to share it</p>
   <div class="qm-link"><input readonly value="${esc(url)}" aria-label="Link"><button class="btn" type="button" data-qcopy>Copy</button></div>
-  <div class="sheet-actions"><button class="btn primary" type="button" data-qpng>${icon('download')}Download QR</button>${navigator.share?`<button class="btn" type="button" data-qshare>${icon('share')}Share</button>`:''}</div>
+  <div class="sheet-actions"><button class="btn primary" type="button" data-qpng>${icon('download')}Download QR</button>${navigator.share?`<button class="btn" type="button" data-qshare>${icon('share')}Share</button>`:''}<a class="btn" href="${esc(waLink(`${title}\n${url}`))}" target="_blank" rel="noopener">${icon('share')}WhatsApp</a></div>
   ${kind==='match'?'<p class="mini muted c">The match page opens once the match is published to the live scoreboard.</p>':''}
   ${looksLocal()?'<p class="mini muted c">This app is open on a local address, so only devices on the same network can follow this link. Open the live site to print a QR that works for everyone.</p>':''}</div>`);
  const $=q=>s.body.querySelector(q),qr=await mountQr($('[data-qbox]'),url,{kind,title,sub,notice});

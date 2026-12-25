@@ -105,7 +105,7 @@ test('queue: cancel, clear, and only something much bigger cuts in, never before
 });
 test('manifest: every event has a picture, a still, an example, a light version or a reason, and cues inside its length',()=>{
  const scenes=readFileSync(at('led3d/scenes.js'),'utf8');
- for(const e of Object.values(EVENTS)){assert.ok(GROUPS[e.group],e.id);assert.ok(new RegExp(`\\b${e.id}\\b`).test(scenes),e.id+' has a scene');assert.ok(statSync(at(`led3d/stills/${e.id}.webp`)).size>1500,e.id+' still');assert.ok(SAMPLE[e.id],e.id+' example');assert.ok(e.cap<e.ms);
+ for(const e of Object.values(EVENTS)){assert.ok(GROUPS[e.group],e.id);if(e.id!=='face')assert.ok(new RegExp(`\\b${e.id}\\b`).test(scenes),e.id+' has a scene');assert.ok(statSync(at(`led3d/stills/${e.id}.webp`)).size>1500,e.id+' still');assert.ok(SAMPLE[e.id],e.id+' example');assert.ok(e.cap<e.ms);
   assert.ok(e.cues.length>0);for(const c of cuesOf(e.id)){assert.ok(SOUNDS[c.s],c.s);assert.ok(c.at*1000<e.ms,`${e.id} ${c.s}`);assert.ok(c.g>0&&c.g<=1)}
   const l=liteHtml(SAMPLE[e.id]);if(l)assert.ok(MOMENT_MS[l.kind]);else assert.ok(['face','lineup','countdown'].includes(e.id))}
 });

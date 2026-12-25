@@ -8,12 +8,12 @@ import {UnrealBloomPass} from 'three/addons/postprocessing/UnrealBloomPass.js';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {arenaLight,makeMaterials,disposeAll} from './kit.js';
 import {Ball} from './ball.js';
-import {stadium,field} from './world.js';
+import {surround,field} from './world.js';
 import * as P from './props.js';
 import {SCENES} from './scenes.js';
 
 /* width: the most pixels drawn across; a 4K wall shows the same picture enlarged, which nobody can see from the stands */
-export const QUALITY={high:{width:2560,fuzz:22,blades:14000,crowd:12000,shadow:2048,bloom:true,samples:4},medium:{width:1600,fuzz:12,blades:6000,crowd:6000,shadow:1024,bloom:false,samples:0},low:{width:1120,fuzz:6,blades:0,crowd:2500,shadow:0,bloom:false,samples:0}};
+export const QUALITY={high:{width:2560,fuzz:22,blades:14000,shadow:2048,bloom:true,samples:4},medium:{width:1600,fuzz:12,blades:6000,shadow:1024,bloom:false,samples:0},low:{width:1120,fuzz:6,blades:0,shadow:0,bloom:false,samples:0}};
 const WIDE=16/9;
 
 export class Stage{
@@ -21,11 +21,11 @@ export class Stage{
   this.q=QUALITY[quality]||QUALITY.high;this.scale=1;this.canvas=canvas;const q=this.q;
   const R=this.R=new THREE.WebGLRenderer({canvas,antialias:!q.bloom,powerPreference:'high-performance',stencil:false});
   R.setPixelRatio(1);R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.12;R.shadowMap.enabled=!!q.shadow;R.shadowMap.type=THREE.PCFShadowMap;R.info.autoReset=true;
-  const S=this.S=new THREE.Scene();S.environment=arenaLight(R);S.fog=new THREE.Fog(0x060B18,30,190);
+  const S=this.S=new THREE.Scene();S.environment=arenaLight(R);S.fog=new THREE.Fog(0x9FB9A0,60,420);
   this.M=makeMaterials();this.cam=new THREE.PerspectiveCamera(34,WIDE,.03,620);S.add(this.cam);
   const key=this.key=new THREE.DirectionalLight(0xfff1dc,3);key.castShadow=!!q.shadow;if(q.shadow){key.shadow.mapSize.set(q.shadow,q.shadow);key.shadow.bias=-.0004;key.shadow.normalBias=.004;key.shadow.radius=3}
   this.rimA=new THREE.DirectionalLight(0xb7ccff,3);this.rimB=new THREE.DirectionalLight(0xffd39a,2.2);S.add(key,key.target,this.rimA,this.rimA.target,this.rimB,this.rimB.target);
-  this.arena=stadium(this.M,q);this.field=field(this.M,q);S.add(this.arena,this.field);
+  this.arena=surround();this.field=field(this.M,q);S.add(this.arena,this.field);
   this.ball=new Ball({r:.034,fuzz:q.fuzz});this.ball.visible=false;S.add(this.ball);
   if(q.bloom){const rt=new THREE.WebGLRenderTarget(4,4,{type:THREE.HalfFloatType,samples:q.samples});this.post=new EffectComposer(R,rt);this.post.addPass(new RenderPass(S,this.cam));this.post.addPass(this.glow=new UnrealBloomPass(new THREE.Vector2(4,4),.13,.5,1.05));this.post.addPass(new OutputPass())}
   this.C={x:0,y:1,z:5,tx:0,ty:.5,tz:0,fov:34,roll:0};this.V={env:0,envK:.8,sweep:0,exp:1.12};this.scene=null;this.resize(1280,720);
@@ -39,7 +39,7 @@ export class Stage{
  }
  /* put a scene on. data: names, crests and figures from the event */
  load(id,data={}){
-  this.clear();const make=SCENES[id];if(!make)return false;this.jolt=[0,0];this.arena.power();this.arena.shade(1);this.rimA.color.set(0xb7ccff);this.rimB.color.set(0xffd39a);
+  this.clear();const make=SCENES[id];if(!make)return false;this.jolt=[0,0];this.rimA.color.set(0xb7ccff);this.rimB.color.set(0xffd39a);
   const g=this.G=new THREE.Group();this.S.add(g);Object.assign(this.V,{env:0,envK:.8,exp:1.12});this.C.roll=0;this.ball.press.scale.setScalar(1);this.ball._inv=null;this.ball.blur(new THREE.Vector3());this.ball.visible=true;this.ball.scale.setScalar(1);this.arena.visible=true;this.field.visible=true;this.light();
   const tl=this.tl=gsap.timeline({paused:true,defaults:{ease:'power2.out'}});
   const s=make({st:this,g,tl,C:this.C,V:this.V,M:this.M,P,ball:this.ball,data,T:THREE,cut:(t,o)=>tl.set(this.C,o,t),move:(t,d,o,ease='power2.inOut')=>tl.to(this.C,{...o,duration:d,ease},t)});

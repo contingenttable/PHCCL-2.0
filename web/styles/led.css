@@ -68,6 +68,9 @@ html:has(.led-root){overflow:hidden;scrollbar-gutter:auto}
 .led-b{display:grid;place-items:center;min-width:max(28px,3.4*var(--u));height:max(28px,3.4*var(--u));padding:0 .3em;background:var(--sb-chip);border-radius:4px;font-weight:800;font-size:max(13px,1.7*var(--u))}
 .led-b:is(.x,.w,.four){color:#fff}.led-b.x{background:#7A6122}.led-b.dot{color:var(--sb-mut)}.led-b.w{background:#B91C33}.led-b.four{background:#2A6F9E}.led-b.six{background:var(--sb-acc);color:var(--sb-on)}
 .led-qr{flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(.3*var(--u));margin-left:auto}
+/* nothing on the code says so, but a press on it opens the ways to share the match */
+.led-qr{position:relative}.led-qrb{position:absolute;inset:0;width:100%;height:100%;min-width:0;min-height:0;margin:0;padding:0;border:0;border-radius:4px;background:none;box-shadow:none;cursor:pointer}.led-qrb:focus-visible{outline:3px solid var(--sb-acc);outline-offset:2px}
+body:has(.led-root) .sheet-wrap{z-index:2004}body:has(.led-root) .toast{z-index:2005}
 .led-qrc{width:max(76px,8.6*var(--u));padding:max(4px,.45*var(--u));border-radius:4px;background:#fff;line-height:0}
 .led-qrc .qm-qr{margin:0;padding:0;border:0;background:none;box-shadow:none;width:100%}.led-qrc svg{width:100%;height:auto;display:block}
 .led-qr small{--sz:max(12px,calc(1.05*var(--u)));color:var(--sb-mut);font-weight:700}

@@ -59,7 +59,7 @@ export const SAMPLE={
  fifty:{count:50,name:'Imran Khan',note:'52 off 28 balls',pips:['4','4','4','4','6','6','6']},hundred:{count:100,name:'Aarav Singh',note:'101 off 58 balls',pips:['4','4','4','4','4','4','4','4','6','6','6','6','6']},partnership:{count:50,name:'Aarav Singh & Imran Khan',note:'53 run partnership'},
  maiden:{word:'Maiden',name:'Omkar Nath',note:'1/4',pips:Array(6).fill('•')},lastover:{word:'Last over',name:'11 to win',note:'from 6 balls'},superover:{word:'Super over',name:`${A} v ${B}`,note:'Scores level'},tie:{word:'Match tied',note:'Match tied'},
  innings:{word:'Innings break',count:129,name:`${A} 128/6`,note:'Target 129'},victory:{name:A,note:`${A} won by 24 runs`,side:A},champion:{name:A,note:`${A} won the final by 24 runs`,side:A},potm:{word:'Player of the match',name:'Imran Khan',note:'78 (41) and 2/19'},
- toss:{word:'Toss',name:A,note:'won the toss, chose to bat',side:A},lineup:{word:'Playing XI',name:A,side:A,xi:{names:NAMES.a,captain:NAMES.a[2],keeper:NAMES.a[0]}},countdown:{count:10,name:`${A} v ${B}`,note:'Match starts now'},face:{name:`${A} v ${B}`,note:`${A} 3, ${B} 2`},
+ toss:{word:'Toss',name:A,note:'won the toss, chose to bat',side:A},lineup:{word:'Playing XI',name:A,side:A,xi:{names:NAMES.a,captain:NAMES.a[2],keeper:NAMES.a[0]}},countdown:{count:10,name:`${A} v ${B}`,note:'Match starts now'},face:{name:`${A} 3, ${B} 2`},
  wide:{word:'Wide',name:'+1',note:'4 wides so far'},nb:{word:'No ball',name:'+5',note:'4 off the bat'},fh:{word:'Free hit',name:'Imran Khan',note:'on strike'},
 };
 for(const [k,v] of Object.entries(SAMPLE)){v.id=k;v.facts??=[];v.word??='';if(!['superover','toss','lineup','countdown','face','innings','victory','champion','tie','potm'].includes(k)&&!['wide','nb','fh'].includes(k))v.total=T}
