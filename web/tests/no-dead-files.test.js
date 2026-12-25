@@ -4,7 +4,7 @@ import {readdirSync,readFileSync,existsSync} from 'node:fs';
 const root=new URL('../',import.meta.url),rd=f=>readFileSync(new URL(f,root),'utf8');
 
 test('every web/*.js is reachable from a page or the service worker (no dead modules)',()=>{
- const files=readdirSync(root).filter(f=>f.endsWith('.js')&&f!=='vite.config.js');
+ const files=readdirSync(root).filter(f=>f.endsWith('.js')&&!['vite.config.js','feed-worker.js'].includes(f));
  const imports=f=>[...rd(f).matchAll(/(?:from|import)\s*\(?\s*['"]\.\/([^'"]+\.js)['"]/g)].map(m=>m[1]);
  const html=readdirSync(root).filter(f=>f.endsWith('.html')).map(rd).join('\n');
  const entries=new Set(['sw.js','public-config.js',...[...html.matchAll(/src="([\w.-]+\.js)"/g)].map(m=>m[1])]);

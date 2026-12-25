@@ -6,7 +6,7 @@ export const cleanMode=v=>MODES.includes(v)?v:'auto';
 /* The LED board shows the ball while the ground is still cheering, so it asks every two seconds: always on a screen signed in for scoring (the ground's own), and for
    everybody while only a few people watch. */
 export const BOARD_MS=2000,BOARD_FEW=5,BOARD_IDLE=10000;
-export const IDLE_MS=30000,SLOW_MS=30000,OFF_MS=60000,REST_MS=10000,QUIET_AFTER=180000,QUIET_MS=20000;
+export const IDLE_MS=30000,SLOW_MS=30000,OFF_MS=60000,REST_MS=10000,QUIET_AFTER=180000,QUIET_MS=20000,ASLEEP_AFTER=30*60000;
 /* [people online up to, milliseconds between two requests] */
 export const STEPS=[[30,5000],[100,10000],[300,20000],[Infinity,30000]];
 export const stepFor=online=>STEPS.find(([n])=>(online??0)<=n)[1];
@@ -14,11 +14,12 @@ export const stepFor=online=>STEPS.find(([n])=>(online??0)<=n)[1];
 export function paceMs({loaded=true,mode='auto',hot=false,led=false,ground=false,online=null,since=60000}={}){
  if(!loaded)return 3000;
  if(mode==='off')return OFF_MS;
+ if(since>ASLEEP_AFTER)return IDLE_MS;                                // no ball for half an hour: a page or a board that was left open
  const board=led&&(ground||mode!=='slow'&&online!=null&&online<=BOARD_FEW);
  if(board)return !hot?BOARD_IDLE:since>QUIET_AFTER?BOARD_MS*2:BOARD_MS;
  if(!hot)return IDLE_MS;
  if(mode==='slow')return SLOW_MS;
- const step=led?Math.max(5000,stepFor(online)/2):stepFor(online);
+ const step=stepFor(online);
  if(since>QUIET_AFTER)return Math.max(step,QUIET_MS);               // drinks, innings break, rain
  return since<REST_MS?Math.max(step,REST_MS-since):step;            // the next ball is never bowled within seconds of the last one
 }

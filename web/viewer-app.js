@@ -17,7 +17,7 @@ import {momentsBetween,showMoments} from './moments.js';
 import {presenceRoute} from './presence-ui.js';
 import {P} from './presence.js';
 import {paceMs} from './live-pace.js';
-import {cloudReady,loggedIn,isScorerRole,hasFeed,syncPublic,scheduleOf,restoreSession,SCHEDULE_ID} from './cloud.js';
+import {cloudReady,loggedIn,isScorerRole,hasFeed,feedBackup,syncPublic,scheduleOf,restoreSession,SCHEDULE_ID} from './cloud.js';
 import {isSignedIn,who} from './gate.js';
 import {makeViewerActions,startReminders} from './viewer-actions.js';
 import {isViewerHash} from './route-mode.js';
@@ -139,7 +139,7 @@ setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickC
 let lastPoll=0;
 const hot=r=>r.page==='live'||r.page==='led'||r.page==='match'&&VW.isLiveId(r.arg);
 setInterval(()=>{if(document.hidden||!navigator.onLine)return;const r=route();
- const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',ground:loggedIn()&&isScorerRole(),online:P.online,since:Date.now()-(S.pub.changedAt||0)});
+ const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:feedBackup()?'slow':'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',ground:loggedIn()&&isScorerRole(),online:P.online,since:Date.now()-(S.pub.changedAt||0)});
  if(Date.now()-lastPoll<want-400)return;refreshPub()},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPub()});
 addEventListener('phccl:refresh',refreshPub);

@@ -30,3 +30,11 @@ test('a good connection still gets the newest page',async()=>{
 test('answers from the API are never intercepted or kept',async()=>{
  const w=boot(async()=>ok('x'));for(const p of ['_c/rest/v1/phccl_public_scores','api/v1/matches','m/abc'])assert.equal(await w.go('https://a.test/'+p),undefined);assert.deepEqual(w.puts,[]);
 });
+test('a spectator fetches the short list; a device that scores keeps everything, also after an update',async()=>{
+ const run=async old=>{const got=[],own=new Map(),on={},cache={match:async u=>own.get(u),add:async u=>{got.push(u);own.set(u,1)},put:async(u,r)=>{own.set(u,r)}};
+  vm.runInNewContext(src,{self:{addEventListener:(n,f)=>on[n]=f,location:{origin:'https://a.test'},skipWaiting(){},clients:{claim(){}}},caches:{open:async()=>cache,match:async u=>old&&/studio-kept/.test(u)?1:undefined,keys:async()=>[]},fetch:async()=>ok('x'),Response,URL,Promise,setTimeout,clearTimeout});
+  const fire=async(n,e={})=>{let p;on[n]({...e,waitUntil:x=>{p=x}});await p};await fire('install');return{got,fire}};
+ const v=await run(false);assert.ok(v.got.includes('./')&&!v.got.includes('./icon-512.png'));const n=v.got.length;
+ await v.fire('message',{data:'studio'});assert.ok(v.got.includes('./icon-512.png'));const m=v.got.length;assert.ok(m>n);await v.fire('message',{data:'studio'});assert.equal(v.got.length,m,'asked once');
+ assert.ok((await run(true)).got.includes('./icon-512.png'),'an update on a scoring device is complete before it takes over');
+});
