@@ -10,6 +10,7 @@ signal, and needs no paid service.
 | `supabase/tests/` | Row-level-security and function tests, run on a scratch Postgres |
 | `docs/API.md` | The public read-only score API |
 | `docs/BROADCAST.md` | Broadcast Studio, OBS and YouTube Live |
+| `docs/LED-SHOW.md` | LED board animations and sound: match day use, rules, licences |
 
 ## Set up
 

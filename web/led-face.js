@@ -1,10 +1,10 @@
 /* Face-off on the LED board before a match: the two crests charge at each other, clash twice, and stand off either side of VS with their record.
-   The board carries it as a <template>; led-motion.js plays it when the board opens and again every REPLAY ms until the match begins.
+   led-show.js plays it when the 3D version cannot run.
    A side without a logo fights with its initials, in the same gold ring. */
 import {esc} from './util.js';
 import {burst} from './led-art.js';
 
-export const FACE_MS=9200,REPLAY=60000,CLASH=[1700,3000];
+export const FACE_MS=9200,CLASH=[1700,3000];
 /* a, b: {name, crest (html), wins}; played: how often they have met */
 export function faceHtml({a,b,played=0,ties=0}){
  const side=(x,c)=>`<div class="lf-half ${c}"></div>`,crest=(x,c)=>`<div class="lf-crest ${c}">${x.crest}</div>`;

@@ -16,7 +16,7 @@ html:has(.led-root){overflow:hidden;scrollbar-gutter:auto}
 .led-x{left:calc(1.6*var(--u))}.led-fs{right:calc(1.6*var(--u))}.led-x .ic,.led-fs .ic{width:55%;height:55%}
 :fullscreen .led-x,:fullscreen .led-fs{opacity:0}:fullscreen :is(.led-x,.led-fs):is(:hover,:focus-visible){opacity:1}
 
-.led-top{position:relative;display:flex;justify-content:center;align-items:center;gap:calc(1.2*var(--u));padding:0 max(92px,9*var(--u)) calc(.9*var(--u));min-height:max(36px,3.4*var(--u));font-size:max(13px,1.5*var(--u));font-weight:700;color:var(--sb-mut);text-align:center}
+.led-top{position:relative;display:flex;justify-content:center;align-items:center;gap:calc(1.2*var(--u));padding:0 max(136px,11*var(--u)) calc(.9*var(--u));min-height:max(36px,3.4*var(--u));font-size:max(13px,1.5*var(--u));font-weight:700;color:var(--sb-mut);text-align:center}
 .led-brand{color:var(--sb-acc);letter-spacing:.2em;font-weight:800}
 .led-live{display:inline-flex;align-items:center;gap:.5em;font-style:normal;font-weight:800;font-size:.86em;letter-spacing:.06em;color:#fff;background:var(--sb-red);padding:.22em .7em;border-radius:4px}
 .led-live:before{content:"";width:.5em;height:.5em;border-radius:50%;background:#fff;animation:ledpulse 1.8s ease-in-out infinite}
