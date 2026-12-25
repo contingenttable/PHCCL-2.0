@@ -19,18 +19,20 @@ $DB -c "insert into public.phccl_roles(user_id,role) values('$SA','super_admin')
 $DB -c "insert into public.phccl_team_scorers(user_id,team_id,team_role) values('$TA','team-alpha','team_admin')" >/dev/null
 M1=11111111-1111-1111-1111-111111111111; M2=22222222-2222-2222-2222-222222222222; M3=33333333-3333-3333-3333-333333333333
 SNAP='{"teamA":"Alpha","teamB":"Beta","overs":10,"status":"live"}'; DONE='{"teamA":"Alpha","teamB":"Beta","overs":10,"status":"completed"}'
-reg(){ asc authenticated $1 "select public.phccl_register_match('$2','$3','{\"teamIds\":[\"team-alpha\",\"team-beta\"]}'::jsonb,'Final','Alpha','Beta',10)"; }
+# 011 refuses a setup without both squads, so the fixtures carry them
+SETUP='{"teamIds":["team-alpha","team-beta"],"overs":10,"battingFirst":{"id":"team-alpha","name":"Alpha","players":["A1","A2"]},"bowlingFirst":{"id":"team-beta","name":"Beta","players":["B1","B2"]}}'
+reg(){ asc authenticated $1 "select public.phccl_register_match('$2','$3','$SETUP'::jsonb,'Final','Alpha','Beta',10)"; }
 
 echo "=== A. registering ==="
 expect "Admin assigns s1 to match 1" "s1@ma.example" "$(reg $ADM $M1 s1@ma.example)"
 expect "Team Admin of Alpha assigns s2 to match 2" "s2@ma.example" "$(reg $TA $M2 s2@ma.example)"
-expect "plain scorer cannot assign ANOTHER scorer" "Only an Admin or the Team Admin" "$(reg $S1 $M3 s2@ma.example)"
+expect "plain scorer cannot assign ANOTHER scorer" "can assign another scorer" "$(reg $S1 $M3 s2@ma.example)"
 expect "player-only account cannot register" "Scorer role required" "$(reg $PLY $M3 plyr@ma.example)"
 expect "cannot assign someone who is not a scorer" "not a Scorer" "$(reg $ADM $M3 plyr@ma.example)"
 expect "cannot assign an unconfirmed account" "not confirmed" "$(reg $ADM $M3 late@ma.example)"
 expect "cannot assign a non-existent account" "No account" "$(reg $ADM $M3 ghost@ma.example)"
 expect "same match cannot be registered twice" "already registered" "$(reg $ADM $M1 s2@ma.example)"
-expect "scorer may register a match for THEMSELVES (default setting)" "s1@ma.example" "$(asc authenticated $S1 "select public.phccl_register_match('$M3','s1@ma.example','{}','Quick','A','B',5)")"
+expect "scorer may register a match for THEMSELVES (default setting)" "s1@ma.example" "$(asc authenticated $S1 "select public.phccl_register_match('$M3','s1@ma.example','$SETUP','Quick','A','B',5)")"
 expect "anon cannot register" "permission denied" "$(as anon '' "select public.phccl_register_match('$M3','s1@ma.example')")"
 
 echo "=== B. only the assigned scorer can publish THAT match ==="

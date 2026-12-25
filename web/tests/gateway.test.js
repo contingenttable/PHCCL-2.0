@@ -16,9 +16,15 @@ test('gateway strips leaked path keys and keeps real filters',async()=>{
     assert.doesNotMatch(seen,/rest%2Fv1/);
   }finally{globalThis.fetch=real}
 });
-test('gateway rejects paths outside rest/auth/storage/functions',async()=>{
-  const res=await handler(new Request('https://x.test/api/c?p=admin/secret'));
-  assert.equal(res.status,404);
+test('gateway forwards only what the app uses',async()=>{
+  const real=globalThis.fetch;let calls=0;globalThis.fetch=async()=>{calls++;return new Response('[]')};
+  try{
+    for(const p of ['admin/secret','rest/v1/','rest/v1/other_table','rest/v1/rpc/version','storage/v1/object/x','functions/v1/x','auth/v1/admin/users','auth/v1/settings','rest/v1/phccl_x/../y','rest/v1/phccl_x%2f..'])
+      assert.equal((await handler(new Request('https://x.test/api/c?p='+encodeURIComponent(p)))).status,404,p);
+    assert.equal(calls,0);
+    for(const p of ['rest/v1/phccl_public_scores','rest/v1/rpc/phccl_my_role','auth/v1/token','auth/v1/user','auth/v1/otp','auth/v1/verify','auth/v1/recover'])
+      assert.equal((await handler(new Request('https://x.test/api/c?p='+p))).status,200,p);
+  }finally{globalThis.fetch=real}
 });
 test('parse-filter fault shows a plain message',()=>{
   assert.match(friendlyErr('"failed to parse filter (rest/v1/x)" (line 1, column 1)'),/not responding/);

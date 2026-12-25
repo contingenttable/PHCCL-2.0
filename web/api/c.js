@@ -5,7 +5,9 @@
 import {upstream} from './_upstream.js';
 export const config={runtime:'edge'};
 
-const ALLOWED_PATH=/^(rest|auth|storage|functions)\/v1\/[A-Za-z0-9_\-./~%]*$/;
+/* Only what the app itself calls: PHCCL tables and functions, and the sign-in endpoints. Anything else in the database project (storage, edge functions,
+   other schemas, the auth admin API, the REST root that lists every table) is not reachable through this site. */
+const ALLOWED_PATH=/^(rest\/v1\/(rpc\/)?phccl_[a-z0-9_]+|auth\/v1\/(token|user|otp|verify|recover|logout))$/;
 const PASS_REQ=['accept','content-type','prefer','range','range-unit','accept-profile','content-profile','x-upsert','if-match','if-none-match'];
 const PASS_RES=['content-type','content-range','range-unit','etag','retry-after','preference-applied','content-location'];
 
@@ -36,7 +38,7 @@ export default async function handler(req){
   // Public, read-only scoreboard reads are identical for every viewer, so let the CDN answer most of them:
   // many viewers -> one upstream call every few seconds (keeps free-plan quotas safe).
   const anon=!auth||auth==='Bearer proxy';
-  const shared=req.method==='GET'&&anon&&res.ok&&/^rest\/v1\/phccl_public_scores$/.test(p);
+  const shared=req.method==='GET'&&anon&&res.ok&&/^rest\/v1\/phccl_(public_scores|broadcasts|match_reports|season_archives)$/.test(p);
   const out=new Headers({'cache-control':shared?'public, max-age=0, s-maxage=4, stale-while-revalidate=15':'no-store'});
   for(const n of PASS_RES){const v=res.headers.get(n);if(v)out.set(n,v)}
   return new Response(req.method==='HEAD'?null:res.body,{status:res.status,headers:out});

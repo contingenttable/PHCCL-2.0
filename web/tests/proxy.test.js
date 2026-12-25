@@ -34,11 +34,11 @@ test('signed-in call keeps the user token; body is forwarded',async()=>{
 test('only the API paths are reachable; traversal and odd methods are refused',async()=>{
   seen=null;
   for(const p of ['p=','p=admin/v1/x','p=rest/v1/../../etc','p=http://evil.example/','p=rest/v1/a%00']){assert.equal((await call(p)).status,404,p)}
-  assert.equal((await call('p=rest/v1/x',{method:'TRACE'}).catch(()=>({status:405}))).status,405);
+  assert.equal((await call('p=rest/v1/phccl_x',{method:'TRACE'}).catch(()=>({status:405}))).status,405);
   assert.equal(seen,null);
 });
 test('an unreachable upstream gives a neutral error',async()=>{
   const old=process.env.SUPABASE_URL;process.env.SUPABASE_URL='http://127.0.0.1:1';
-  const r=await call('p=rest/v1/x');process.env.SUPABASE_URL=old;
+  const r=await call('p=rest/v1/phccl_x');process.env.SUPABASE_URL=old;
   assert.equal(r.status,502);assert.doesNotMatch(await r.text(),/supabase|127\.0\.0\.1/i);
 });

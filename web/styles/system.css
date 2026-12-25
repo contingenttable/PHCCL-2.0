@@ -391,6 +391,14 @@ select.sel{padding-right:36px;background-image:linear-gradient(45deg,transparent
 .banner-p :is(h1,h2,b,small,p,.eyebrow){text-shadow:none}
 .banner-p :is(h1,h2){color:var(--text)}
 .bc-hero{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r-lg);box-shadow:none}
+/* phone dock: the five control buttons share one row (icon over label) so every one of them stays on screen, and the run keys get the space back */
+@media(max-width:899px){
+ .scoregrid .pad3{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px}
+ .scoregrid .pad3 .btn{flex-direction:column;justify-content:center;gap:3px;min-height:54px;padding:4px 2px;font-size:11.5px;line-height:1.12;white-space:normal;text-align:center}
+}
+@media(max-width:899px){.scoregrid .keypad .padb{min-height:48px}}
+@media(max-width:899px) and (min-height:701px){.scoregrid .keypad .padb{min-height:58px}}
+@media(max-width:360px){.scoregrid .pad2 .btn{font-size:11.5px;padding:0 1px;letter-spacing:-.01em}}
 /* scorer dock is opaque: nothing may show through the keypad */
 :is(.padcard,.dock,.scoregrid .pad,.sc-dock){background:var(--surface);opacity:1}
 /* statistics: figures first, no icon tiles */
@@ -426,7 +434,7 @@ select.sel{padding-right:36px;background-image:linear-gradient(45deg,transparent
 .led-live{animation:none;border-radius:4px}
 
 /* score context: takes over from the scoreboard when it has scrolled away (phones) */
-.ctx{position:fixed;left:0;right:0;top:calc(var(--navtop,0px) + 56px + env(safe-area-inset-top,0px));z-index:39;background:var(--surface);border-bottom:1px solid var(--line-2);transform:translateY(-110%);visibility:hidden;transition:transform var(--t-fast) var(--ds-ease),visibility 0s var(--t-fast)}
+.ctx{position:fixed;left:0;right:0;top:var(--toph,61px);z-index:39;background:var(--surface);border-bottom:1px solid var(--line-2);transform:translateY(-110%);visibility:hidden;transition:transform var(--t-fast) var(--ds-ease),visibility 0s var(--t-fast)}
 .ctx.on{transform:none;visibility:visible;transition:transform var(--t-fast) var(--ds-ease)}
 .ctx-in{max-width:var(--page-max);margin:0 auto;padding:6px 14px 8px;display:grid;gap:4px;font-variant-numeric:tabular-nums}
 .ctx-a{display:flex;align-items:baseline;gap:8px;min-width:0}
@@ -447,3 +455,5 @@ select.sel{padding-right:36px;background-image:linear-gradient(45deg,transparent
 .conflict-pick{display:block;width:100%;text-align:left;margin-top:var(--sp-2);min-height:64px}
 .conflict-pick small{display:block}
 }
+/* the smallest phones: the account button must stay on screen */
+@media(max-width:350px){.golive-chip span{display:none}.top-in{gap:6px;padding-inline:8px}}

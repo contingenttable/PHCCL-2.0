@@ -135,7 +135,7 @@ const route=()=>{
 };
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* --navh = real height of the fixed bottom bar (0 when the nav is a rail / tray), so the scoring dock can pin right above it. */
-{const nav=document.getElementById('nav'),set=()=>{const bar=nav&&getComputedStyle(nav).position==='fixed'&&nav.offsetWidth>=innerWidth-1;document.documentElement.style.setProperty('--navh',(bar?nav.offsetHeight:0)+'px')};
+{const nav=document.getElementById('nav'),set=()=>{const bar=nav&&getComputedStyle(nav).position==='fixed'&&nav.offsetWidth>=document.documentElement.clientWidth-1;document.documentElement.style.setProperty('--navh',(bar?nav.offsetHeight:0)+'px')};
  const toph=()=>{const h=document.querySelector(document.body.dataset.mode==='viewer'?'.vtop':'.top');document.documentElement.style.setProperty('--toph',(h?h.offsetHeight:0)+'px')};toph();addEventListener('resize',toph,{passive:true});new MutationObserver(toph).observe(document.body,{attributes:true,attributeFilter:['data-mode']});set();addEventListener('resize',set,{passive:true});addEventListener('orientationchange',set);if(window.ResizeObserver&&nav)new ResizeObserver(set).observe(nav);document.fonts?.ready?.then(set)}
 let origin={x:innerWidth/2,y:innerHeight};
 addEventListener('pointerdown',e=>{origin={x:e.clientX,y:e.clientY}},{capture:true,passive:true});
