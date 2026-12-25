@@ -8,7 +8,7 @@ export const HIT={strike:750,four:950,six:2900,bowled:1450,caught:1750,lbw:1150,
 export const FILMS={
  face:{len:14.6,word:0},four:{len:3.88,word:2.7},six:{len:4.0,word:2.85},
  bowled:{len:4.2,word:3.2},caught:{len:4.2,word:3.5},lbw:{len:3.6,word:3.4},run_out:{len:4.0,word:3.2},stumped:{len:3.95,word:3.1},hit_wicket:{len:3.85,word:3.05},other:{len:1.4,word:1.45},
- hattrick:{len:3.35,word:2.3},fifty:{len:3.8,word:.95},hundred:{len:3.8,word:.95,file:'fifty'},wide:{len:1.7,word:.95},nb:{len:1.6,word:.95},fh:{len:3.2,word:.75,hit:2100}};
+ hattrick:{len:3.35,word:2.3},fifty:{len:3.8,word:.95},hundred:{len:3.8,word:.95,file:'fifty'},wide:{len:1.7,word:1.25,up:.7},nb:{len:1.6,word:1.25,up:.05},fh:{len:3.2,word:1.35,up:.6,hit:2100}};
 export const LITE_HIT={six:1550,four:1600,bowled:1350,run_out:1350,stumped:1250,hit_wicket:1150,lbw:1050,caught:1850,other:800};
 
 export const GROUPS={boundary:'Fours and sixes',wicket:'Wickets',milestone:'Milestones',extra:'Extras',match:'Match and ceremony'};

@@ -77,7 +77,7 @@ that order. The times sit on a beat of 0.6 s (`HIT.open` in `manifest.js`) that 
 
 Automatic picks from the graphics chip and memory: high (up to 2560 across, bloom, 4x smoothing), medium (1600), low (1120, no shadows) or the light version.
 It steps down by itself when frames take too long, and uses the light version with reduced motion, without WebGL 2, on software rendering, or if the graphics
-chip drops the picture. The films do not depend on this setting. The 3D part (about 260 KB compressed), the sounds (1.2 MB) and the films (SIZE) load only on a board, never on phones that follow a score.
+chip drops the picture. The films do not depend on this setting. The 3D part (about 260 KB compressed), the sounds (1.5 MB) and the films (5.9 MB) load only on a board, never on phones that follow a score.
 
 ## Adding an event
 
@@ -96,6 +96,6 @@ from `led-events.js`. `tests/led-events.test.js` fails until all of them are the
 | Players in the films: body, hair, clothes shapes, skin | Made with the MakeHuman data (Ubuntu package `makehuman-data` 1.1.1; its licence puts what it makes under CC0) and MPFB. Only finished pictures are shipped, none of the data | https://github.com/makehumancommunity/mpfb2 |
 | Players in the films: movement | CMU Graphics Lab Motion Capture Database, free to use, also commercially. "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." | http://mocap.cs.cmu.edu |
 | Films, ground picture | Made for this project with Blender (GPL; what it renders is ours) | `web/scripts/led-film/`, https://www.blender.org/about/license/ |
-| All SOUNDS sounds | Made for this project in code, no recordings or samples | `web/scripts/make-led-sounds.py` |
+| All 26 sounds | Made for this project in code, no recordings or samples | `web/scripts/make-led-sounds.py` |
 
 No broadcast audio, music, footage, brand logos, real players or remote files are used. No paid service or key is needed.
