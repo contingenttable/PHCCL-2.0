@@ -135,8 +135,9 @@ main{padding-block:var(--sp-4) var(--sp-6)}
  .ni span,.vn span{font-size:12px;font-weight:600;letter-spacing:0;text-transform:none}
  .ni .ic,.vn .ic{width:24px;height:24px;stroke-width:1.75}
  .ni.on,.vn.on{color:var(--acc-text);background:none}
+ .nav{padding-left:2px;padding-right:2px}.nav .ni{padding-left:0;padding-right:0}.nav .ni span{letter-spacing:-.02em}   /* six names fit on a 360px phone */
  .ni.on:before,.vn.on:before{content:"";position:absolute;top:0;left:50%;width:28px;height:3px;margin-left:-14px;border-radius:0 0 3px 3px;background:var(--acc);box-shadow:none}
- .ni.fab{margin-top:0;flex:1;padding-top:8px}
+ .ni.fab{margin-top:0;flex:1;padding-top:10px}
  body[data-page] .ni.fab .ic,.ni.fab .ic{position:static;margin:0;width:24px;height:24px;top:auto;left:auto;padding:0;border-radius:0;background:none;box-shadow:none;color:inherit}
  .ni.fab:before{display:none}
  body[data-page=score] .ni.fab:before{display:none}

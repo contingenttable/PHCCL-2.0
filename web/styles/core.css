@@ -559,7 +559,6 @@ body.fx-shake #view{animation:fxShake .42s cubic-bezier(.36,.07,.19,.97)}
  .stat-strip>*:nth-child(n+4){grid-column:span 3}
 }
 @media(max-width:699px){
- .nav .ni:not(.on):not(.fab) span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
  .nav .ni{padding:10px 2px 8px}
  .grid3,.tgrid{grid-template-columns:1fr!important;gap:10px}
  .stat-strip{grid-template-columns:repeat(2,1fr)}

@@ -103,13 +103,16 @@ const TESTS={
   assert.deepEqual([...a.errs,...v.errs],[]);await a.ctx.close();await v.ctx.close();sim.close();
  },
  async 'find: Broadcast Studio and the score API are reachable by tapping, for the right roles'(){
-  await Promise.all(['admin','scorer','player'].map(async role=>{
+  await Promise.all(['super_admin','admin','team_admin','scorer','player'].map(async role=>{
    const sim=await startSim({roles:[role]}),t=await tab(sim,{role,roles:[role]}),tap=async s=>{const l=t.page.locator(s).filter({visible:true}).first();await l.scrollIntoViewIfNeeded();await l.click()},n=s=>t.page.locator(s).filter({visible:true}).count();
    await t.page.goto(sim.url+'#/home');await t.studio('home');await t.page.waitForTimeout(400);
-   const may=role!=='player',api=role==='admin';
+   const may=role!=='player',api=/admin$/.test(role)&&role!=='team_admin';
+   for(const w of[390,360]){await t.page.setViewportSize({width:w,height:844});assert.equal(await n('#nav [data-nav=broadcast]'),+may,'bottom bar, '+role);if(api)await shot(t.page,'nav'+w)}
+   for(const p of['score','matches','teams','stats','me']){await t.page.goto(sim.url+'#/'+p);if(p==='score'&&!may)continue;await t.studio(p);assert.equal(await n('#nav [data-nav=broadcast]'),+may,'bottom bar on '+p)}
+   await t.page.goto(sim.url+'#/home');await t.studio('home');
    assert.equal(await n('#view a[href="#/broadcast"]'),+may);assert.equal(await n('#view [data-act=scoreapi]'),+api);
    await t.page.setViewportSize({width:1280,height:800});assert.equal(await n('#nav [data-nav=broadcast]'),+may,'desktop menu');await t.page.setViewportSize({width:390,height:844});
-   await tap('[data-act=navmore]');await t.page.waitForTimeout(400);assert.equal(await n('#sheetRoot a[href="#/broadcast"]'),+may);assert.equal(await n('#sheetRoot [data-act=scoreapi]'),+api);
+   await tap('[data-act=navmore]');await t.page.waitForTimeout(400);assert.equal(await n('#sheetRoot [data-act=scoreapi]'),+api);
    if(api){await tap('#sheetRoot [data-act=scoreapi]');await t.page.locator('#apiBase').waitFor();assert.equal(await t.page.inputValue('#apiBase'),sim.url+'api/v1');await shot(t.page,'api');await t.page.goto(sim.url+'#/home');await t.page.reload();await t.studio('home')}
    else if(may){await t.page.goto(sim.url+'#/home');await t.page.reload();await t.studio('home')}
    if(may){await t.page.locator('#view a[href="#/broadcast"]').scrollIntoViewIfNeeded();if(api)await shot(t.page,'home');await tap('#view a[href="#/broadcast"]');await t.studio('broadcast');await t.page.locator('#bsRoot').waitFor()}
