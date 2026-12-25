@@ -112,14 +112,14 @@ function finish(){const c=cur;if(c)done(c);pump()}
 function note(id,how){log.unshift({id,how,at:Date.now()});log.length=Math.min(log.length,30);dispatchEvent(new CustomEvent('phccl:ledlog'))}
 
 /* ---------- before the match: the face-off, the toss and both teams take turns, and the last ten seconds are counted ---------- */
-const TURN=60000;
+const TURN=60000;let counted=0;
 function rest(){
  clearTimeout(idle);if(!layer||ctx?.state!=='soon')return;
  const s=ctx.snap||{},turns=[...(ctx.face?['face']:[]),...(s.toss?['toss']:[]),...(s.xi?['xi']:[])],left=(ctx.startsAt||0)-Date.now();
- const wait=ambient?Math.max(0,ambient+TURN-Date.now()):1200;
- if(left>500&&left<wait+16000){idle=setTimeout(()=>{const n=Math.min(10,Math.round((ctx.startsAt-Date.now()-COVER)/1000));if(n>1)q.push([{key:`count:${ctx.startsAt}`,id:'countdown',count:n,word:'',name:`${ctx.teams[0].name} v ${ctx.teams[1].name}`,note:'Match starts now',facts:[]}],Date.now());ambient=Date.now();pump()},Math.max(0,left-10400));return}
+ const wait=ambient?Math.max(400,ambient+TURN-Date.now()):1200;
+ if(stage&&counted!==ctx.startsAt&&left>500&&left<wait+16000){idle=setTimeout(()=>{if(!layer||!ctx.startsAt)return;counted=ctx.startsAt;const n=Math.min(10,Math.round((ctx.startsAt-Date.now()-COVER)/1000));if(n>1)q.push([{key:`count:${ctx.startsAt}`,id:'countdown',count:n,word:'',name:`${ctx.teams[0].name} v ${ctx.teams[1].name}`,note:'Match starts now',facts:[]}],Date.now());ambient=Date.now();pump()},Math.max(0,left-10400));return}
  if(!turns.length)return;
- idle=setTimeout(()=>{if(!layer||cur||!led().anim)return rest();ambient=Date.now();const t=turns[step++%turns.length],n=Date.now();
+ idle=setTimeout(()=>{if(!layer||cur||loading||!led().anim)return rest();ambient=Date.now();const t=turns[step++%turns.length],n=Date.now();
   q.push(t==='face'?[{key:`face:${n}`,id:'face',word:'',name:ctx.teams.map(x=>x.name).join(' v '),note:ctx.record||'',facts:[]}]:t==='toss'?[{...tossEvent(s),key:`toss:${n}`}]:xiEvents(s).map(e=>({...e,key:`${e.key}:${n}`})),n);
   if(t==='face'&&(!stage||level()==='lite')){q.clear();liteFace();return}pump()},wait);
 }
