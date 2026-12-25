@@ -6,7 +6,7 @@ import * as C from './cloud.js';
 import {classify} from './assign.js';
 import {coinHtml,qrSvg,queueCard,skeletonCards,emptyState,tierBadge,tossTimeline} from './qm-ui.js';
 import {tossView,tossFromServer,applyToss,mayCall,tossLinkUrl,inviteLinkUrl,sidesOf} from './qm-toss.js';
-import {normalizeRules,normalizePerms,checkPermissions,clampPerms,PERM_LEVELS,PERM_LABELS,toEngineRules,DEFAULT_RULES} from './qm-config.js';
+import {normalizeRules,normalizePerms,checkPermissions,clampPerms,PERMS_SHOWN,PERM_LABELS,toEngineRules,DEFAULT_RULES} from './qm-config.js';
 import {claimCta,sortQueue,nextTier} from './qm-claim.js';
 import {clock} from './qm-time.js';
 
@@ -105,10 +105,9 @@ export function makeActions(ctx){
     <div class="row2"><span><label>Wide penalty</label><input name="wideRuns" type="number" min="1" max="5" value="${rules.wideRuns}"></span><span><label>No-ball penalty</label><input name="noBallRuns" type="number" min="1" max="5" value="${rules.noBallRuns}"></span></div>
     <label>Max overs per bowler</label><input name="maxb" type="number" min="1" max="50" value="${rules.maxOversPerBowler||''}" placeholder="No limit">
     <label class="chk"><input type="checkbox" name="freeHit"${rules.freeHit?' checked':''}><span>Free hit after a no-ball</span></label>
-    <label>Powerplay (from–to overs, one per line)</label><textarea name="pp" rows="2" placeholder="1-3">${esc(rules.powerplay.map(p=>`${p.from}-${p.to}`).join('\n'))}</textarea>
-    <label class="chk"><input type="checkbox" name="so"${rules.superOver.enabled?' checked':''}><span>Super over if the scores are tied</span></label>
+    <p class="mini">If the scores are tied, the app asks whether to play a super over.</p>
     </fieldset><p class="mini warn" id="er" hidden></p><button class="btn primary" type="submit"${started?' disabled':''}>Save rules</button></form>`;
-   if(tab==='perms')inner=`<form class="form" id="fp">${Object.keys(PERM_LEVELS).map(k=>`<div class="qs-row"><label>${esc(PERM_LABELS[k].label)}</label>${sel(k,PERM_LEVELS[k].map(x=>[x,PERM_LABELS[k][x]]),perms[k])}</div>`).join('')}
+   if(tab==='perms')inner=`<form class="form" id="fp">${PERMS_SHOWN.map(k=>`<div class="qs-row"><label>${esc(PERM_LABELS[k].label)}</label>${sel(k,PERM_LEVELS[k].map(x=>[x,PERM_LABELS[k][x]]),perms[k])}</div>`).join('')}
     ${['retireHurt','retireOut'].map(k=>`<div class="qs-row"><label for="p_${k}">${esc(PERM_LABELS[k].label)}</label><input id="p_${k}" type="checkbox" name="${k}"${perms[k]?' checked':''}></div>`).join('')}
     <p class="mini">The league may cap some of these. Every use of an override is written to the audit log.</p><p class="mini warn" id="er" hidden></p><button class="btn primary" type="submit">Save permissions</button></form>`;
    if(tab==='scorers')inner=`<div class="stack">
@@ -121,13 +120,12 @@ export function makeActions(ctx){
    b.querySelectorAll('[data-tab]').forEach(x=>x.onclick=()=>{tab=x.dataset.tab;draw()});
    const fail=e=>{const er=b.querySelector('#er');if(er){er.textContent=friendlyErr(e);er.hidden=false}else notice(e,'bad')};
    const fr=b.querySelector('#fr');if(fr)fr.onsubmit=async e=>{e.preventDefault();const f=new FormData(fr);
-    try{const pp=String(f.get('pp')||'').split('\n').map(x=>x.trim()).filter(Boolean).map(x=>{const [a,c]=x.split(/[-–]/).map(Number);return {from:a,to:c||a}});
-     const next=normalizeRules({overs:+f.get('overs'),maxWickets:+f.get('maxWickets'),wideRuns:+f.get('wideRuns'),noBallRuns:+f.get('noBallRuns'),freeHit:!!f.get('freeHit'),maxOversPerBowler:f.get('maxb')||null,powerplay:pp,superOver:{...rules.superOver,enabled:!!f.get('so')}});
+    try{const next=normalizeRules({overs:+f.get('overs'),maxWickets:+f.get('maxWickets'),wideRuns:+f.get('wideRuns'),noBallRuns:+f.get('noBallRuns'),freeHit:!!f.get('freeHit'),maxOversPerBowler:f.get('maxb')||null,powerplay:rules.powerplay.filter(x=>x.to<=+f.get('overs')),superOver:rules.superOver});
      await C.setMatchConfig(id,next,null);rules=next;
      if(m&&!started){m.overs=next.overs;m.rules={...m.rules,...toEngineRules(next)};save()}
      notice('Rules saved','ok');await refresh()}catch(x){fail(msg(x))}};
-   const fp=b.querySelector('#fp');if(fp)fp.onsubmit=async e=>{e.preventDefault();const f=new FormData(fp),n={};
-    for(const k of Object.keys(PERM_LEVELS))n[k]=f.get(k);for(const k of ['retireHurt','retireOut'])n[k]=!!f.get(k);
+   const fp=b.querySelector('#fp');if(fp)fp.onsubmit=async e=>{e.preventDefault();const f=new FormData(fp),n={...perms};
+    for(const k of PERMS_SHOWN)n[k]=f.get(k);for(const k of ['retireHurt','retireOut'])n[k]=!!f.get(k);
     try{checkPermissions(n,ceiling);await C.setMatchConfig(id,null,n);perms=n;if(m){m.permissions=n;save()}notice('Permissions saved','ok');await refresh()}catch(x){fail(msg(x))}};
    const fb=b.querySelector('#fb');if(fb)fb.onsubmit=async e=>{e.preventDefault();try{await C.setBackupScorer(id,new FormData(fb).get('email').trim());notice('Backup scorer saved','ok');await refresh()}catch(x){notice(msg(x),'bad')}};
    const hook=(sel2,fn,ok)=>{const n=b.querySelector(sel2);if(n)n.onclick=async()=>{try{await fn();notice(ok,'ok');await refresh()}catch(x){notice(msg(x),'bad')}}};

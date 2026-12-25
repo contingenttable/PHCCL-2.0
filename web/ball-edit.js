@@ -230,7 +230,7 @@ export function planEdit(m,req){
 export function applyPlan(db,m,plan,{reason='',by=''}={}){
  if(!String(reason).trim())throw Error('Correction reason required');
  if(sigOfEvents(m)!==plan.sig)throw Error('The score changed while you were correcting it. Please try again');
- plan.match.innings.forEach((n,i)=>{const x=m.innings[i];x.events=n.events;x.status=n.status;if(n.target!==undefined)x.target=n.target});
+ plan.match.innings.forEach((n,i)=>{const x=m.innings[i];x.events=n.events;x.status=n.status;if(n.status==='live')delete x.allOut;if(n.target!==undefined)x.target=n.target});
  m.status=plan.match.status;m.result=plan.match.result;
  const now=new Date().toISOString(),s=z=>`${z.runs}/${z.wickets} (${z.overs})`;
  m.editedAt=now;delete m.qmSynced;clearRedo(m);

@@ -543,8 +543,8 @@ body[data-mode=viewer] .vday .lgrid{gap:10px}
  .rs-actions .btn.lg{padding-inline:var(--sp-2);font-size:14px}
  .vhead:has(>.icon-btn) .sync-pill{margin-left:56px}
  .fx-a:has(>.btn.primary)>.chip{margin-right:100%}
- html body .fxrow.fxp[data-status=played]:has(.fx-more){grid-template-columns:auto 1fr}
- html body .fxrow.fxp[data-status=played]:has(.fx-more) .fx-a{grid-column:1/-1;padding-top:10px;border-top:1px solid var(--line)}
+ html body .fxrow.fxp[data-status=played]:has(.fx-more,[data-act=kowinner]){grid-template-columns:auto 1fr}
+ html body .fxrow.fxp[data-status=played]:has(.fx-more,[data-act=kowinner]) .fx-a{grid-column:1/-1;padding-top:10px;border-top:1px solid var(--line)}
 }
 .pactions:empty{display:none}
 .home-flow .sect{min-height:44px}

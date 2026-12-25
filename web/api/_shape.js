@@ -23,11 +23,11 @@ export function tournaments(rows,schedule){
  return [...m.values()].map(g=>({name:g.name,teams:[...g.teams].filter(Boolean).sort(),matches:{completed:g.played,live:g.live,upcoming:g.upcoming}})).sort((a,b)=>a.name.localeCompare(b.name));
 }
 export function standings(rows,name,schedule){
- const own=rows.filter(r=>(r.snap.tournament||FRIENDLY)===name),groups=(schedule?.tournaments||[]).find(t=>t.name===name)?.groups||[];
+ const own=rows.filter(r=>(r.snap.tournament||FRIENDLY)===name),plan=(schedule?.tournaments||[]).find(t=>t.name===name),groups=plan?.groups||[],opt={points:plan?.points,walkovers:plan?.wo};
  if(!own.length&&!groups.length)return null;
  const line=(r,k)=>({position:k+1,team:r.name,played:r.p,won:r.w,lost:r.l,tied:r.t,no_result:r.nr,points:r.pts,net_run_rate:+r.nrr.toFixed(3)});
- const tab=(rs,names)=>pointsTable(rs,names).map(line);
- return {tournament:name,rule:'Win 2, tie or no result 1. Ties broken by wins, then net run rate.',
+ const tab=(rs,names)=>pointsTable(rs,names,opt).map(line);
+ return {tournament:name,rule:`Win ${plan?.points?.win??2}, tie ${plan?.points?.tie??1}, no result ${plan?.points?.noResult??1}. Ties broken by wins, then net run rate.`,
   groups:groups.length?groups.map(g=>{const set=new Set(g.teams);return{name:g.name,table:tab(own.filter(x=>set.has(x.snap.teamA)&&set.has(x.snap.teamB)),g.teams)}}):[{name:null,table:tab(own,[])}]};
 }
 export function players(rows){

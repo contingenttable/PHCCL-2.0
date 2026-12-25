@@ -40,7 +40,7 @@ function dropDeleted(db){
  const gone=m=>isDeleted(db,'removed',m.id)||isDeleted(db,'matches',m.id)&&ts(m.mt)<=ts(db.deleted.matches[m.id]);
  const out=new Set(db.matches.filter(gone).map(m=>m.id));if(!out.size)return false;
  db.matches=db.matches.filter(m=>!out.has(m.id));
- for(const f of db.fixtures||[])if(out.has(f.matchId)){f.matchId=null;f.status='scheduled'}
+ for(const f of db.fixtures||[])if(out.has(f.matchId)){f.matchId=null;f.status='scheduled';delete f.winner}
  return true;
 }
 /* Two tabs share one saved copy. Before this tab writes over what another tab saved, it takes over the deletions made there, and

@@ -216,11 +216,11 @@ export function tournaments(){
    </div>`;
   const STAT={scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'};
   const fxRow=f=>{
-    const m=f.matchId&&matchById(f.matchId),can=f.home&&f.away,res=m&&outcome(m)?resultText(m,name):'';
+    const m=f.matchId&&matchById(f.matchId),can=f.home&&f.away,wo=f.walkover&&f.winner,res=wo?`Walkover: ${name(f.winner)} won`:m&&outcome(m)?resultText(m,name):f.winner&&f.status==='played'?`${name(f.winner)} went through`:'';
     const when=f.startsAt?(whenStr(f.startsAt)||f.startsAt):'Date TBD',meta=[f.label,when,f.venue||'Venue TBD'].filter(Boolean).map(esc).join(' · ');
     const chipCls=f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
     const canStart=!m&&can&&['scheduled','postponed'].includes(f.status),editable=f.status!=='played'&&!m;
-    const more=[editable?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture">${icon('edit')}Edit</button>`:'',editable?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams">${icon('swap')}Swap teams</button>`:'',!m?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture">${icon('trash')}Delete</button>`:''].join('');
+    const more=[canStart?`<button class="btn sm" data-act="walkover" data-id="${esc(f.id)}">${icon('flag')}Walkover</button>`:'',wo?`<button class="btn sm" data-act="walkoverundo" data-id="${esc(f.id)}">${icon('undo')}Remove walkover</button>`:'',editable?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture">${icon('edit')}Edit</button>`:'',editable?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams">${icon('swap')}Swap teams</button>`:'',!m&&!wo?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture">${icon('trash')}Delete</button>`:''].join('');
     return `<div class="fxrow fxp" data-status="${esc(f.status)}">${dateBlock(f.startsAt,'sm')}
      <div class="fx-main">
       <div class="fx-t"><span>${side(f,'home')}</span><small>vs</small><span>${side(f,'away')}</span></div>
@@ -232,7 +232,7 @@ export function tournaments(){
       ${f.status==='scheduled'||f.status==='played'?'':`<span class="chip ${chipCls}">${esc(STAT[f.status]||f.status)}</span>`}
       ${m&&ties.has(f.id)?`<button class="btn sm primary" data-act="kowinner" data-id="${esc(f.id)}">${icon('trophy')}Set winner</button>`:''}
       ${canStart?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
-      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:can?`<a class="btn sm" href="#/v/fixture/${esc(f.id)}">Preview</a>`:''}
+      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:can&&!wo?`<a class="btn sm" href="#/v/fixture/${esc(f.id)}">Preview</a>`:''}
       ${more?`<details class="fx-more"><summary class="btn sm" aria-label="More actions" title="More actions">${icon('more')}</summary><div class="fx-menu">${more}</div></details>`:''}
      </div>
     </div>`};
