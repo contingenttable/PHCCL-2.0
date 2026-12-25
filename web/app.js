@@ -807,7 +807,7 @@ const A={
  async pick(el){const c=current();if(!c)return;const role=el.dataset.role;if(c.inn.status==='live'&&await changePlayer(c.m,role,fixCtx))return;return pickRole(role)},
  /* Correct an earlier ball: from a line of commentary, or from More (no ball given: choose one) */
  fixball(el){const m=matchById(el.dataset.id)||current()?.m;if(!m)return;return el.dataset.ev?correctBall(m,+el.dataset.inn,el.dataset.ev,fixCtx):chooseBall(m,fixCtx)},
- /* The scorer's screen stays calm: no celebration on a four, six, wicket or win. Those play on the LED scoreboard (led-moments.js). */
+ /* The scorer's screen stays calm: no celebration on a four, six, wicket or win. Those play on the LED scoreboard (led-gfx.js). */
  run(el){return addBall({bat:+el.dataset.v})},
  /* A plain wide is the commonest extra, so it is scored on the tap. Runs taken on it are added from the message, while it is still the last ball. */
  async extra(el){

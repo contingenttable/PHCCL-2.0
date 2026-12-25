@@ -1,5 +1,5 @@
 /* LED scoreboard: midnight navy, champagne gold, one very large score. Sizes hang on --u, one hundredth of a 16:9 picture, so a TV, a projector
-   and a wide LED wall all get the same board. styles/led-moments.css holds the full-screen moments. */
+   and a wide LED wall all get the same board. styles/led-gfx.css holds the full-screen moments. */
 @layer base{
 .led-dir{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;padding:12px}.led-dir b{margin-right:4px}
 html:has(.led-root){overflow:hidden;scrollbar-gutter:auto}
@@ -137,4 +137,7 @@ body:has(.led-root) .sheet-wrap{z-index:2004}body:has(.led-root) .toast{z-index:
 .led-root.enter .led-stats div{--n:3}.led-root.enter :is(.led-pl,.led-count div){--n:5}.led-root.enter .led-bw{--n:6}.led-root.enter .led-qr{--n:7}
 .led-root:is(.enter,.enter-scene) .led-scene>*{animation:ledup .9s calc(var(--wait,0ms) + 200ms + var(--n,0)*130ms) var(--ease) backwards}
 .led-scene>:nth-child(2){--n:1}.led-scene>:nth-child(3){--n:2}.led-scene>:nth-child(n+4){--n:4}
+/* stays beside the batter on strike until the free hit has been bowled */
+@keyframes ledpip{from{opacity:0;transform:scale(0)}}
+.led-fh{align-self:center;margin-right:auto;padding:.1em .5em;border-radius:4px;background:var(--sb-acc);color:var(--sb-on);font-style:normal;font-weight:800;font-size:.72em;line-height:1.35;white-space:nowrap;animation:ledpip .5s var(--ease) backwards}
 }

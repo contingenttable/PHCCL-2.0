@@ -6,10 +6,9 @@ const mem=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setIte
 globalThis.localStorage=mem();globalThis.sessionStorage=mem();
 const {ledEvents,forgetLed,putFeed,takeFeed}=await import('../led-events.js');
 const {LedQueue}=await import('../led-queue.js');
-const {EVENTS,GROUPS,SOUNDS,cuesOf,HIT}=await import('../led3d/manifest.js');
+const {EVENTS,GROUPS,SOUNDS,cuesOf,HIT}=await import('../ledfx/manifest.js');
 const {Sim,SCRIPT,SAMPLE}=await import('../led-sim.js');
 const {led,setLed,volumeOf,clean}=await import('../led-settings.js');
-const {liteHtml,MOMENT_MS}=await import('../led-moments.js');
 const {normalizeRow,buildSnapshot}=await import('../snapshot.js');
 const {demoDb}=await import('../demo.js');
 const {project,createMatch}=await import('../engine.js');
@@ -103,19 +102,17 @@ test('queue: cancel, clear, and only something much bigger cuts in, never before
  const q=new LedQueue();q.push([ev('four','a')],0);q.next(0);q.push([ev('six','b'),ev('victory','c')],100);assert.equal(q.cut(500),false);assert.equal(q.cut(HIT.four+1300),true);
  assert.equal(q.cancel(['b']),false);assert.deepEqual(q.list.map(e=>e.key),['c']);assert.equal(q.cancel(['a']),true);q.clear();assert.equal(q.size,0);
 });
-test('manifest: every event has a picture, a still, an example, a light version or a reason, and cues inside its length',()=>{
- const scenes=readFileSync(at('led3d/scenes.js'),'utf8');
- for(const e of Object.values(EVENTS)){assert.ok(GROUPS[e.group],e.id);if(e.id!=='face')assert.ok(new RegExp(`\\b${e.id}\\b`).test(scenes),e.id+' has a scene');assert.ok(statSync(at(`led3d/stills/${e.id}.webp`)).size>1500,e.id+' still');assert.ok(SAMPLE[e.id],e.id+' example');assert.ok(e.cap<e.ms);
-  assert.ok(e.cues.length>0);for(const c of cuesOf(e.id)){assert.ok(SOUNDS[c.s],c.s);assert.ok(c.at*1000<e.ms,`${e.id} ${c.s}`);assert.ok(c.g>0&&c.g<=1)}
-  const l=liteHtml(SAMPLE[e.id]);if(l)assert.ok(MOMENT_MS[l.kind]);else assert.ok(['face','lineup','countdown'].includes(e.id))}
+test('manifest: every event has a still, an example, and cues inside its length',()=>{
+ for(const e of Object.values(EVENTS)){assert.ok(GROUPS[e.group],e.id);assert.ok(statSync(at(`ledfx/stills/${e.id}.webp`)).size>1500,e.id+' still');assert.ok(SAMPLE[e.id],e.id+' example');assert.ok(e.cap<e.ms);
+  assert.ok(e.cues.length>0);for(const c of cuesOf(e.id)){assert.ok(SOUNDS[c.s],c.s);assert.ok(c.at*1000<e.ms,`${e.id} ${c.s}`);assert.ok(c.g>0&&c.g<=1)}}
 });
-test('sound files: every name has a file and no file is unused; cues follow the hit in both pictures',()=>{
- const src=readFileSync(at('led-sound.js'),'utf8');for(const k of Object.keys(SOUNDS)){assert.ok(existsSync(at(`led3d/audio/${k}.mp3`)),k);assert.ok(src.includes(`${k}:new URL('./led3d/audio/${k}.mp3'`),k)}
- assert.deepEqual(readdirSync(at('led3d/audio')).map(f=>f.replace('.mp3','')).sort(),Object.keys(SOUNDS).sort());
- const t=(id,s,lite)=>cuesOf(id,lite).find(c=>c.s===s).at;assert.equal(t('bowled','stumps'),1.45);assert.equal(t('bowled','stumps',true),1.35);
+test('sound files: every name has a file and no file is unused; cues follow the hit',()=>{
+ const src=readFileSync(at('led-sound.js'),'utf8');for(const k of Object.keys(SOUNDS)){assert.ok(existsSync(at(`ledfx/audio/${k}.mp3`)),k);assert.ok(src.includes(`${k}:new URL('./ledfx/audio/${k}.mp3'`),k)}
+ assert.deepEqual(readdirSync(at('ledfx/audio')).map(f=>f.replace('.mp3','')).sort(),Object.keys(SOUNDS).sort());
+ assert.equal(cuesOf('bowled').find(c=>c.s==='stumps').at,HIT.bowled/1000);
 });
 test('settings: safe values only, loudness multiplies, mute and off are silent',()=>{
- assert.equal(clean({quality:'x',master:9}).quality,'auto');assert.equal(clean({master:9}).master,1);assert.equal(clean(null).sound,false);
+ assert.ok(!('quality' in clean({quality:'high'})),'the old picture quality is gone');assert.equal(clean({master:9}).master,1);assert.equal(clean(null).sound,false);
  setLed({sound:true,mute:false,master:1,group:{},event:{}});assert.equal(volumeOf('six'),1);setLed({group:{boundary:.5}});assert.equal(volumeOf('six'),.25);assert.equal(volumeOf('bowled'),1);setLed({event:{six:0}});assert.equal(volumeOf('six'),0);
  setLed({mute:true});assert.equal(volumeOf('bowled'),0);setLed({mute:false,sound:false});assert.equal(volumeOf('bowled'),0);assert.equal(led().master,1);
 });

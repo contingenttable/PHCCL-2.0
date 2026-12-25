@@ -1,14 +1,13 @@
-/* The 3D show over the LED board (led-show.js), the board controls (led-panel.js) and the gallery (led-lab.js). The picture takes the screen down to a bar
+/* The show over the LED board (led-show.js), the board controls (led-panel.js) and the gallery (led-lab.js). The picture takes the screen down to a bar
    that always carries the score, so nothing in the picture is ever drawn over and the score never goes away. */
 @layer base{
 .led-show{--u:min(1vw,1.7778vh);--sb-acc:#D6BC8E;--sb-lite:#F1E2C2;--sb-deep:#A5854D;--sb-mut:#A9B4C6;--sb-line:rgba(255,255,255,.14);--sb-red:#DC2626;--sb-panel:#141E30;--ease:cubic-bezier(.16,1,.3,1);
  position:fixed;inset:0;z-index:2001;pointer-events:none;overflow:hidden;color:#F7F6F2;font-family:Manrope,"Noto Sans Devanagari",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-.led-show.test{pointer-events:auto}.led-show.test:not(:has(.ls-box:not([hidden]),.ls-lite>*)){pointer-events:none}
+.led-show.test{pointer-events:auto}.led-show.test:not(:has(.ls-box:not([hidden]))){pointer-events:none}
 .led-show [hidden]{display:none!important}
 .ls-box{--bar:15.5vh;position:absolute;inset:0;background:#070B14}
-.ls-gl{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--bar));max-width:none}
-/* the match opening has the whole screen; the bar comes up at its end. Not quite solid: over a canvas some browsers cut the wrong strip out behind a solid moving layer */
-.ls-box.full>.ls-gl{height:100%}.ls-box.full>.ls-bar{opacity:.999;transition:transform .7s var(--ease)}.ls-box.full:not(.told)>.ls-bar{transform:translateY(102%)}
+/* the match opening has the whole screen; the bar comes up at its end. */
+.ls-box.full>.ls-bar{transition:transform .7s var(--ease)}.ls-box.full:not(.told)>.ls-bar{transform:translateY(102%)}
 /* the bar: who and what on the left, the score on the right */
 .ls-bar{position:absolute;inset:auto 0 0;height:var(--bar);display:flex;align-items:stretch;background:var(--sb-bg);color:var(--sb-ink);border-top:calc(.35*var(--u)) solid var(--sb-acc)}
 .ls-cap{flex:1;min-width:0;display:flex;align-items:center;gap:calc(3.4*var(--u));padding:0 calc(3*var(--u))}
@@ -22,7 +21,7 @@
 .ls-bug b{font-size:calc(5.4*var(--u));line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.ls-bug .ls-s{font-size:calc(2.3*var(--u));white-space:nowrap}
 /* wide, no ball, free hit: a strip at the foot; the big score above stays in sight */
 .ls-box.band{top:auto;height:36vh;border-top:calc(.35*var(--u)) solid var(--sb-acc)}
-.band>.ls-gl{width:70%;height:100%}.band>.ls-bar{inset:0 0 0 70%;height:auto;border:0;background:var(--sb-bg)}.band .ls-bug{display:none}
+.band>.ls-bar{inset:0 0 0 70%;height:auto;border:0;background:var(--sb-bg)}.band .ls-bug{display:none}
 .band .ls-cap{padding:0 calc(2.6*var(--u))}.band .ls-who strong{font-size:calc(5*var(--u));white-space:normal;overflow-wrap:anywhere}.band .ls-who .ls-s{font-size:calc(2.1*var(--u));white-space:normal}
 /* the playing eleven beside the crest */
 .ls-xi{position:absolute;top:0;right:0;width:56%;height:calc(100% - var(--bar));display:grid;align-items:center;padding:calc(2*var(--u)) calc(5*var(--u)) calc(2*var(--u)) 0}
@@ -35,7 +34,6 @@
 .ls-wipe{--sl:21vh;position:absolute;top:0;bottom:0;left:calc(-1.1*var(--sl));width:calc(100% + 2.2*var(--sl));background:var(--sb-bg);clip-path:polygon(var(--sl) 0,100% 0,calc(100% - var(--sl)) 100%,0 100%);will-change:transform}
 .ls-wipe:before,.ls-wipe:after{content:"";position:absolute;top:0;bottom:0;width:calc(var(--sl) + 2.4*var(--u));background:var(--sb-acc);clip-path:polygon(var(--sl) 0,100% 0,calc(100% - var(--sl)) 100%,0 100%)}.ls-wipe:before{left:0}.ls-wipe:after{right:0}
 .led-show.band .ls-wipe{--sl:8vh}
-.ls-lite{--sb-acc:#D6BC8E;--sb-lite:#F1E2C2;--sb-deep:#A5854D;--sb-mut:#A9B4C6;--sb-panel:#141E30;position:absolute;inset:0;pointer-events:none}
 
 /* ---------- board controls ---------- */
 .led-set{position:absolute;top:calc(1.2*var(--u));right:calc(1.6*var(--u) + 2*max(36px,2.8*var(--u)) + 16px);z-index:4;display:grid;place-items:center;width:max(36px,2.8*var(--u));height:max(36px,2.8*var(--u));border-radius:var(--r-sm);border:1px solid var(--sb-line);background:var(--sb-bg);color:var(--sb-ink);cursor:pointer;opacity:.6;transition:opacity .2s}
@@ -57,7 +55,7 @@
 @media (max-aspect-ratio:1/1){
  .led-show{--u:min(1.9vw,1.1vh)}.ls-box:not(.band){--bar:25vh}.ls-box:not(.band) .ls-bar{flex-direction:column}.ls-box:not(.band) .ls-bug{max-width:none;justify-content:flex-end;padding-block:calc(1*var(--u))}
  .ls-xi{width:100%;padding:0 calc(6*var(--u));background:rgba(11,17,32,.84)}.ls-xi li{font-size:calc(2.1*var(--u))}
- .band>.ls-gl{width:100%;height:68%}.band>.ls-bar{inset:68% 0 0}.band .ls-who strong{font-size:calc(3.6*var(--u))}
+ .band>.ls-bar{inset:68% 0 0}.band .ls-who strong{font-size:calc(3.6*var(--u))}
 }
 @media (prefers-reduced-motion:reduce){.ll-p img{transition:none}.ll-p:hover img{transform:none}}
 }
