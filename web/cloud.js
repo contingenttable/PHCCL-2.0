@@ -307,11 +307,23 @@ export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_sn
    null = this site has no such endpoint (direct connection, local development): the caller lists the rows itself. */
 let noFeed=false;
 export const hasFeed=()=>viaGateway()&&!noFeed;
+/* The feed can live on a free Cloudflare address (feed-worker.js), so that watching does not use up this site's hosting limit. If that address does not
+   answer, or its daily limit is used up, this site's own /api/live takes over for five minutes and the pages ask less often (feedBackup). */
+let feedDown=0;
+const outside=()=>{const f=getCloud().feed;return f&&Date.now()>feedDown?f:''};
+export const feedBackup=()=>!!getCloud().feed&&!outside();
+async function fromOutside(path,opts,{must=false}={}){
+ const f=outside();if(!f)return null;
+ try{const r=await fetch(f+path,{...opts,signal:AbortSignal.timeout?.(6000)});if(r.ok)return await r.json()}catch{}
+ if(must&&globalThis.navigator?.onLine!==false)feedDown=Date.now()+300000;return null;
+}
 async function liveFeed(){
  if(!hasFeed())return null;
- const res=await fetch('/api/live'),f=await res.json().catch(()=>null);
- if(res.status===404||res.ok&&!Array.isArray(f?.rows)){noFeed=true;return null}
- if(!res.ok)throw Object.assign(Error(f?.message||`Server HTTP ${res.status}`),{status:res.status});
+ let f=await fromOutside('/live',{},{must:true});
+ if(!Array.isArray(f?.rows)){
+  const res=await fetch('/api/live');f=await res.json().catch(()=>null);
+  if(res.status===404||res.ok&&!Array.isArray(f?.rows)){noFeed=true;return null}
+  if(!res.ok)throw Object.assign(Error(f?.message||`Server HTTP ${res.status}`),{status:res.status})}
  return{mode:cleanMode(f.mode),rows:f.rows,live:Array.isArray(f.live)?f.live:[]};
 }
 const older=(a,b)=>Date.parse(a.updated_at)<Date.parse(b.updated_at);
@@ -473,7 +485,8 @@ export const listAdminLog=(limit=60,action='')=>rpc('phccl_list_admin_log',{p_li
    Smart Toss, open-scorer queue, invites, per-match rules, backup scorer, event log. Thin wrappers: the database decides. */
 const pub=(fn,body={})=>api('/rest/v1/rpc/'+fn,{method:'POST',body});          // anon: only the two public toss-link functions
 /* Live audience (migration 013) — anonymous: a heartbeat that also returns the counts, and a read-only snapshot for staff. */
-export const presencePing=(sid,page)=>pub('phccl_presence_ping',{p_session:sid,p_page:page});
+/* sent as plain text: a JSON type would make the browser ask permission first, which is a second request */
+export const presencePing=async(sid,page)=>await fromOutside('/ping',{method:'POST',body:JSON.stringify({sid,page})})||pub('phccl_presence_ping',{p_session:sid,p_page:page});
 export const onlineStats=()=>pub('phccl_online_stats');
 export const registerMatchV2=(matchId,scorerEmail,setup,o={})=>rpc('phccl_register_match',{p_match_id:matchId,p_scorer_email:scorerEmail?toEmail(scorerEmail):'',p_setup:setup||{},p_title:o.title||'',p_team_a:o.teamA||'',p_team_b:o.teamB||'',p_overs:o.overs??null,p_scheduled_at:o.scheduledAt||null,p_tournament_id:o.tournamentId||'',p_tournament_name:o.tournamentName||'',p_open:!!o.open});
 export const repairMatchSetup=(matchId,setup)=>rpc('phccl_repair_match_setup',{p_match_id:matchId,p_setup:setup});

@@ -11,6 +11,7 @@
     "e2e": "vite build && node scripts/e2e.mjs",
     "e2e:live": "vite build && node scripts/live.mjs",
     "load": "node scripts/load.mjs",
+    "worker": "esbuild feed-worker.js --bundle --format=esm --target=es2022 --outfile=dist-worker/phccl-feed.js",
     "e2e:update": "vite build && node scripts/e2e.mjs --update"
   },
   "devDependencies": {

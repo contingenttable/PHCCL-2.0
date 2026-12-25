@@ -30,7 +30,7 @@ import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,over
 const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
 const demoDb=lazy(()=>import('./demo.js'),'demoDb'),openUltimateCard=lazy(()=>import('./ultimate-card.js'),'openUltimateCard'),shareResultCard=lazy(()=>import('./resultcard.js'),'shareResultCard');
 const EX=()=>import('./exporter.js');
-import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,hasFeed,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,onSessionChange,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,hasFeed,feedBackup,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,onSessionChange,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {ledMotion} from './led-motion.js';
@@ -324,7 +324,7 @@ setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickC
 let lastPoll=0;
 const hot=r=>r.page==='live'||r.page==='led'||r.page==='match'&&VW.isLiveId(r.arg);
 setInterval(()=>{if(document.hidden||!navigator.onLine||route().mode!=='viewer')return;const r=route();
- const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',ground:loggedIn()&&isScorerRole(),online:P.online,since:Date.now()-(S.pub.changedAt||0)});
+ const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:feedBackup()?'slow':'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',ground:loggedIn()&&isScorerRole(),online:P.online,since:Date.now()-(S.pub.changedAt||0)});
  if(Date.now()-lastPoll<want-400)return;refreshPub()},1000);
 setInterval(()=>{if(document.hidden||route().mode!=='scorer'||document.querySelector('#sheetRoot .sheet-wrap'))return;if(['home','score'].includes(route().page)&&cloudReady()&&loggedIn()&&isScorerRole())refreshAssigned().catch(()=>{})},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
@@ -1631,6 +1631,8 @@ load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is fu
 addEventListener('pagehide',rememberPlace);document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberPlace()});   // tabs switched since the last full render
 addEventListener('phccl:repaint',()=>{if(route().mode==='viewer')render()});
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
-if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{})}
+if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{});
+ /* this device scores: keep the whole app on it, also after an update (sw.js) */
+ const keep=()=>navigator.serviceWorker.ready.then(r=>r.active?.postMessage('studio')).catch(()=>{});keep();navigator.serviceWorker.addEventListener('controllerchange',keep)}
 /* overflow menus on the tournament page (fixture "more", tournament "More"): close on outside tap or after choosing an item */
 document.addEventListener('click',e=>{for(const d of document.querySelectorAll('details.fx-more[open],details.tour-more[open]'))if(!d.contains(e.target)||e.target.closest('.fx-menu .btn'))d.open=false});
