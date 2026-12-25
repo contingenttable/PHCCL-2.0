@@ -59,7 +59,7 @@
  /* Gold plaque: the innings is cut into a sheet of champagne gold, and stands on the right */
  .led-root[data-design=plaque][data-state=live]{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
  .led-root[data-design=plaque][data-state=live] .led-team.on{--sb-ink:#1C1408;--sb-mut:#4A3A18;--sb-deep:#7D6434;--sb-acc:#1C1408;--sb-on:#F1E2C2;--sb-track:#B79B63;grid-column:2;background:#D9C08D;color:#1C1408;border-top-color:#F3E5C6;justify-items:center;grid-template:auto minmax(0,1fr) auto auto/1fr auto auto 1fr;padding-inline:calc(2.4*var(--u))}
- .led-root[data-design=plaque][data-state=live] .led-team.on .led-sc{grid-area:2/1/3/5;--fs:min(24*var(--u),50*var(--u)/var(--w,2.4));justify-self:center}
+ .led-root[data-design=plaque][data-state=live] .led-team.on .led-sc{grid-area:2/1/3/5;--fs:min(22*var(--u),48*var(--u)/var(--w,2.4));justify-self:center}
  .led-root[data-design=plaque][data-state=live] .led-team.on .led-ov{grid-column:1/-1;grid-row:3;padding-bottom:calc(1.2*var(--u))}
  .led-root[data-design=plaque][data-state=live] .led-team.on .led-bar{grid-row:4;justify-self:stretch}
  .led-root[data-design=plaque][data-state=live] .led-team.on .av{grid-area:1/2}.led-root[data-design=plaque][data-state=live] .led-team.on .led-tn{grid-area:1/3}
