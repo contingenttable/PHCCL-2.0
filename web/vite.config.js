@@ -1,8 +1,9 @@
 import {copyFileSync,mkdirSync,existsSync,writeFileSync,readdirSync,readFileSync} from 'node:fs';
 import {upstream} from './api/_upstream.js';
 /* Gateway mode (default): the browser is given url '/_c' and the server adds the real address + key (api/c.js). Set PHCCL_PROXY=0 only to ship the direct address instead. */
-/* The live score feed on Cloudflare (web/feed-worker.js, docs/LIVE-FEED.md). Empty: spectators use this site's own /api/live. */
-const FEED=(process.env.PHCCL_FEED_URL||'').trim().replace(/\/+$/,'');
+/* The live score feed on Cloudflare (web/feed-worker.js, docs/LIVE-FEED.md). Builds on Vercel use the live Worker; PHCCL_FEED_URL gives another address, or
+   'off'. Local and test builds have none, so they never ask the live one. Without a feed, spectators use this site's own /api/live. */
+const FEED=(process.env.PHCCL_FEED_URL||(process.env.VERCEL?'https://phccl-feed.phccl.workers.dev':'')).replace(/^\s*off\s*$/i,'').trim().replace(/\/+$/,'');
 if(FEED&&!/^https:\/\/[a-z0-9.-]+$/.test(FEED))throw Error('PHCCL_FEED_URL must look like https://name.account.workers.dev');
 let viewer=new Set();
 const PROXY=process.env.PHCCL_PROXY!=='0';
