@@ -7,7 +7,7 @@ globalThis.localStorage=mem();globalThis.sessionStorage=mem();
 const {DESIGNS}=await import('../led-looks.js');
 const {led,setLed,resetLed,clean}=await import('../led-settings.js');
 const {cutOut}=await import('../led-logo.js');
-const {cuesOf,EVENTS,HIT}=await import('../led3d/manifest.js');
+const {cuesOf,EVENTS,HIT}=await import('../ledfx/manifest.js');
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8'),css=read('styles/led-designs.css');
 
 test('every look is offered by name and has its own colours; anything else falls back to Midnight',()=>{
@@ -37,7 +37,6 @@ test('a logo on a plain background is cut free; a full picture is left alone; a 
  assert.equal(cutOut(pic((x,y)=>[x*6,y*6,120,255]),W,W),null);
  assert.ok(cutOut(pic((x,y)=>disc(x,y)?[20,90,200,255]:[0,0,0,0]),W,W).box[0]>=9);
 });
-test('the match opening: the bat is heard as it hits, the cuts and names keep their beat',()=>{
- const o=HIT.open,at=cuesOf('face',false,true);for(const k of['bat'])assert.ok(at.some(c=>Math.abs(c.at-o[k]/1000)<.03),k);
- for(const t of[...o.cuts,o.run,o.ball,o.bat,o.a,o.b,o.clash])assert.equal(t%300,0);assert.ok(EVENTS.face.cap>o.clash&&EVENTS.face.ms>EVENTS.face.cap);
+test('the match opening: every beat comes in turn and the crowd is under all of it',()=>{
+ const o=HIT.open,b=[o.day,o.ball,o.a,o.b,o.clash,EVENTS.face.cap,EVENTS.face.ms];assert.deepEqual([...b].sort((x,y)=>x-y),b);assert.ok(cuesOf('face').some(c=>c.s==='opening'&&c.at<.1));
 });

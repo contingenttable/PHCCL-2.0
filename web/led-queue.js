@@ -1,6 +1,6 @@
 /* Which moment of the LED board plays next. Pure: no DOM, no clock of its own, so every rule here is tested (tests/led-events.test.js).
    Moments play in the order they happened. When play runs ahead of the show, the small ones give way: a wide from two balls ago is not news, a wicket is. */
-import {EVENTS} from './led3d/manifest.js';
+import {EVENTS} from './ledfx/manifest.js';
 export const pr=e=>EVENTS[e.id]?.pr||1;
 const TTL=[0,9000,14000,22000,26000,35000,60000,120000,180000,300000];   // how long a moment of each priority may wait, in ms
 const MAX=6,BUSY=19000;

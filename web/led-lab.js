@@ -1,12 +1,12 @@
 /* The gallery of the LED show (#/v/ledlab): every animation and every sound with a button to try it. It plays examples made up here and never reads or writes a match. */
-import {EVENTS,GROUPS,SOUNDS} from './led3d/manifest.js';
+import {EVENTS,GROUPS,SOUNDS} from './ledfx/manifest.js';
 import {SAMPLE,TEAMS} from './led-sim.js';
 import {director} from './led-show.js';
 import {led} from './led-settings.js';
 import {setSound,play,playOne,hush} from './led-sound.js';
 import {openPanel,applyVolume,slider} from './led-panel.js';
 import {teamCrest} from './viewer.js';
-const still=id=>new URL(`./led3d/stills/${id}.webp`,import.meta.url).href;
+const still=id=>new URL(`./ledfx/stills/${id}.webp`,import.meta.url).href;
 const card=e=>`<article class="ll-c"><button type="button" class="ll-p${e.band?' strip':''}" data-play="${e.id}" aria-label="Play ${e.label}"><img src="${still(e.id)}" alt="" loading="lazy" width="480" height="270"></button><div class="ll-h"><h3>${e.label}</h3><span>${(e.ms/1000).toFixed(1)} s</span></div>${slider('e:'+e.id,'Volume',led().event[e.id]??1)}<div class="lp-bt"><button type="button" data-play="${e.id}">Play</button><button type="button" data-hear="${e.id}">Sound only</button></div></article>`;
 export async function mountLab(view){
  const root=view.querySelector('[data-ledlab]');if(!root||root.dataset.on)return;root.dataset.on='1';

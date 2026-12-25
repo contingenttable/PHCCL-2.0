@@ -1,11 +1,11 @@
 """Makes the knocks, chimes and drums of the LED board from nothing: no recordings, no samples. The crowd is real and comes from make-led-crowd.py;
 the synthetic crowd and themes below are not written any more.
 Wood, felt and metal are sums of ringing modes; the crowd is some hundreds of separate synthetic voices with vowels; the applause is separate pairs of hands.
-Run: python3 scripts/make-led-sounds.py   (needs numpy, scipy and ffmpeg). Writes led3d/audio/*.mp3. The result is the same every time."""
+Run: python3 scripts/make-led-sounds.py   (needs numpy, scipy and ffmpeg). Writes ledfx/audio/*.mp3. The result is the same every time."""
 import numpy as np, subprocess, os, sys
 from scipy.signal import lfilter, butter, sosfilt, fftconvolve
 SR=44100
-OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','led3d','audio')
+OUT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','ledfx','audio')
 R=np.random.default_rng(1983)
 n_=lambda s:int(s*SR)
 t_=lambda s:np.arange(n_(s))/SR
@@ -39,6 +39,7 @@ def hall(x,wet=.25,rt=1.9,pre=.028,dark=4200):
     for c in (0,1): y[p:p+len(x)+n-1,c]+=wet*fftconvolve(x[:,c],ir[:,c])
     return y
 def save(name,x,peak=.89,rate='112k',trim=None,fade=.12):
+    if name in('grass','rise','boom','metal','clash','gleam','tension','roll'):return   # not used any more
     if name in('roar','cheer','applause','ooh','achieve','triumph','opening'):return   # real recordings: make-led-crowd.py
     if x.ndim==1:x=np.stack([x,x],1)
     if trim:x=x[:n_(trim)]

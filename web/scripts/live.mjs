@@ -66,18 +66,18 @@ const TESTS={
    assert.deepEqual(errs,[]);await ctx.close()}
   sim.close();
  },
- /* two boards that have nothing in common, and a second turn on each: one film, in the colours of the two teams */
+ /* two boards that have nothing in common, and a second turn on each: one opening, in the colours of the two teams */
  async 'LED board: every screen plays the same opening every time, with the names and crests of the match'(){
   const sim=await startSim(),db=league(),{buildScheduleSnapshot,SCHEDULE_ID}=await import('../cloud.js'),[h,x]=db.teams;
   db.fixtures=[{id:'open-1',tournamentId:db.tournaments[0].id,home:h.id,away:x.id,status:'scheduled',startsAt:'2099-01-01 10:00',venue:'',label:'',matchId:null,history:[]}];
   sim.db.scores.set(SCHEDULE_ID,{id:SCHEDULE_ID,published:true,updated_at:new Date().toISOString(),score_snapshot:buildScheduleSnapshot(db)});
-  const board=async(viewport,quality)=>{const ctx=await browser.newContext({viewport,serviceWorkers:'block'}),page=await ctx.newPage(),errs=[];page.on('pageerror',e=>errs.push(e.message));
-   await page.addInitScript(q=>{globalThis.PHCCL_LED_DEBUG=1;localStorage.setItem('phccl.led',JSON.stringify({quality:q}))},quality);await page.goto(sim.url+'#/v/led/open-1');
-   const turn=async n=>{await until(()=>page.evaluate(n=>{const s=phcclLed.state();return s.now==='face'&&s.log.length===n&&phcclLed.clock()>0},n),`turn ${n} of the opening on ${quality}`,20000);
-    return page.evaluate(async()=>{phcclLed.hold(true);const o=document.querySelector('.fm-over'),v=[];for(const t of[6.6,9,11])v.push(await phcclLed.draw(t).then(()=>document.querySelector('.ls-film').width>300));phcclLed.hold(false);return{how:phcclLed.state().log[0].how,text:o.textContent,html:o.innerHTML,v}})};
+  const board=async viewport=>{const ctx=await browser.newContext({viewport,serviceWorkers:'block'}),page=await ctx.newPage(),errs=[];page.on('pageerror',e=>errs.push(e.message));
+   await page.addInitScript(()=>{globalThis.PHCCL_LED_DEBUG=1});await page.goto(sim.url+'#/v/led/open-1');
+   const turn=async n=>{await until(()=>page.evaluate(n=>{const s=phcclLed.state();return s.now==='face'&&s.log.length===n&&phcclLed.clock()>0},n),`turn ${n} of the opening at ${viewport.width}`,20000);
+    return page.evaluate(()=>{const o=document.querySelector('.ls-gfx .x-face');return{text:o.textContent,html:o.innerHTML,heavy:document.querySelectorAll('.ls video,.ls canvas').length}})};
    const one=await turn(1);await page.evaluate(()=>{const n=Date.now;Date.now=()=>n()+80000;phcclLed.skip()});const two=await turn(2);assert.deepEqual(errs,[]);await ctx.close();return[one,two]};
-  const [a,b]=await Promise.all([board({width:1280,height:720},'lite'),board({width:640,height:360},'auto')]),all=[...a,...b];
-  for(const t of all){assert.equal(t.how,'film');assert.ok(t.text.includes(h.name)&&t.text.includes(x.name)&&t.text.includes('VS'),t.text);assert.equal(t.html,all[0].html)}
+  const [a,b]=await Promise.all([board({width:1280,height:720}),board({width:640,height:360})]),all=[...a,...b];
+  for(const t of all){assert.equal(t.heavy,0);assert.ok(t.text.includes(h.name)&&t.text.includes(x.name)&&t.text.includes('VS'),t.text);assert.equal(t.html,all[0].html)}
  },
  async 'LED board: a viewer picks a design for this screen only, and it stays after a refresh'(){
   const sim=await startSim(),a=await tab(sim,null),b=await tab(sim,null),look=t=>t.page.evaluate(()=>document.querySelector('.led-root')?.dataset.design);

@@ -1,5 +1,5 @@
 """The crowd of the LED board: mixes real stadium recordings into the files the board plays.
-   python3 scripts/make-led-crowd.py SOURCES led3d/audio
+   python3 scripts/make-led-crowd.py SOURCES ledfx/audio
    SOURCES holds free effects of mixkit.co, named by their number there (462.mp3 ...). The recordings themselves are not in the repository:
    their licence allows them inside a finished work, not to be passed on as they are.
    462 huge crowd cheering victory, 3022 stadium joy shouting crowd, 504 rhythmic applause and cheering, 610 cheering crowd loud whistle,
@@ -14,8 +14,8 @@ MIX={
  'ooh':(4,.1,2,.7,[(2110,.3,4.3,1.1,0)]),
  'achieve':(8,.15,5,.8,[(363,0,8,1,0),(462,.35,8,.55,0)]),
  'triumph':(11,.2,8,.8,[(363,0,11,1.1,0),(462,.35,9,.7,3.3),(438,0,11,.5,0)]),
- # the opening: drums and chants, lower while the bowler runs in, a roar at the hit (6.6 s) and at the face-off (12.6 s)
- 'opening':(17.6,.12,15.6,.8,[(363,0,3,1.15,0),(363,2.4,6.9,.5,2.4),(363,6.2,17.3,.8,6.2),(2111,0,5,.8,0),(438,0,10.6,.38,7),(462,.35,6,.62,6.62),(3022,2.4,7.5,1.3,12.5)]),
+ # the opening: drums and chants, a roar as the ball arrives (2.7 s) and at the face-off (8.5 s)
+ 'opening':(13.6,.12,11.6,.8,[(363,0,13.6,.85,0),(2111,0,5,.8,0),(438,0,9,.38,4.3),(462,.35,6,.62,2.72),(3022,2.4,7.5,1.3,8.4)]),
 }
 for name,(dur,fi,fo,top,parts) in MIX.items():
     a=['ffmpeg','-loglevel','error','-y'];f=[]
