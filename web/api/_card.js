@@ -58,25 +58,4 @@ export function describe(m){
   return{title:`${m.state==='LIVE'?'🔴 LIVE · ':''}${m.title} · ${SITE}`,description:[...sc,m.state==='UPCOMING'&&m.at?'':m.line,whenIST(m.at),m.state==='UPCOMING'?m.meta:''].filter(Boolean).join(' · ')};
 }
 
-const h=(type,style,children,extra={})=>({type,props:{style:{display:'flex',...style},children,...extra}});
-const crest=(s,size)=>s.logo
-  ?{type:'img',props:{src:s.logo,width:size,height:size,style:{width:size,height:size,borderRadius:size,objectFit:'cover',border:'3px solid rgba(255,255,255,.35)'}}}
-  :h('div',{width:size,height:size,borderRadius:size,alignItems:'center',justifyContent:'center',background:'linear-gradient(135deg,#4ade80,#16a34a)',color:'#fff',fontSize:size*.5,fontWeight:800},S(s.name,1).toUpperCase());
-
-/* Satori element tree, 1200x630 (the size WhatsApp / Telegram / X / Facebook all accept) */
-export function cardTree(m){
-  const when=whenIST(m.at);
-  const chipBg=m.state==='LIVE'?'#dc2626':m.state==='UPCOMING'?'#be123c':'#16a34a';
-  const row=s=>h('div',{alignItems:'center',justifyContent:'space-between',width:'100%',padding:'22px 30px',borderRadius:28,background:s.win?'rgba(74,222,128,.16)':'rgba(255,255,255,.07)',border:s.win?'2px solid rgba(74,222,128,.55)':'2px solid rgba(255,255,255,.08)'},[
-    h('div',{alignItems:'center',gap:24,maxWidth:700},[crest(s,84),h('div',{fontSize:s.name.length>18?40:48,fontWeight:800,color:'#fff',lineHeight:1.1,maxWidth:560,overflow:'hidden'},S(s.name,34))]),
-    h('div',{alignItems:'baseline',gap:14},[...(s.score==='—'?[]:[h('div',{fontSize:76,fontWeight:800,color:'#ffc440'},s.score)]),h('div',{fontSize:30,color:'rgba(255,255,255,.65)',fontWeight:600},s.overs)])]);
-  return h('div',{width:1200,height:630,flexDirection:'column',padding:'44px 56px',background:'linear-gradient(135deg,#0b1d3a 0%,#12315f 100%)',color:'#fff',fontFamily:'Noto Sans'},[
-    h('div',{alignItems:'center',justifyContent:'space-between',width:'100%'},[
-      h('div',{alignItems:'center',gap:18},[h('div',{width:10,height:48,background:'#ffc440',borderRadius:4},''),h('div',{fontSize:40,fontWeight:800,letterSpacing:1},'PHCCL')]),
-      h('div',{alignItems:'center',gap:14},[h('div',{padding:'8px 22px',borderRadius:999,background:chipBg,fontSize:26,fontWeight:800,letterSpacing:2},m.state),h('div',{flexDirection:'column',alignItems:'flex-end',gap:4,maxWidth:520},[h('div',{fontSize:26,color:'rgba(255,255,255,.7)',overflow:'hidden'},S(m.meta,48)),...(when?[h('div',{fontSize:24,fontWeight:700,color:'#ffc440'},when)]:[])])])]),
-    h('div',{flexDirection:'column',gap:18,width:'100%',marginTop:34},m.sides.map(row)),
-    h('div',{marginTop:'auto',alignItems:'center',justifyContent:'space-between',width:'100%'},[
-      h('div',{fontSize:34,fontWeight:800,color:'#fff',maxWidth:900,overflow:'hidden'},S(m.line,70)),
-      h('div',{fontSize:24,color:'rgba(255,255,255,.55)'},'Live on PHCCL')])]);
-}
 export const escHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

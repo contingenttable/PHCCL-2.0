@@ -18,6 +18,8 @@ import {fixHeadings} from './a11y.js';
 import {outcome,resultText,commentary,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
 import {matchLink} from './sharecard.js';
+import {ledPhoto} from './ledcard.js';
+import {shareDataOf,afterShare} from './resultcard.js';
 import {fullStr,timeStr,localDay} from './dt.js';
 import * as V from './views.js';
 import * as W from './views2.js';
@@ -798,11 +800,11 @@ const A={
   }catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
-  const link=matchLink(m.id),s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button>${link?'<button class="btn" data-link>Copy link</button>':''}${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>${link?`<details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to follow this match live</p><p class="mini muted c">Tap the QR code to share it</p></details>`:''}`,{cls:'sm'});
+  const link=matchLink(m.id),s=openSheet('Share match',`<div class="led-photo-box" data-photo role="status">Making the photo…</div><pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share photo</button>${link?'<button class="btn" data-link>Copy link</button>':''}</div>${link?`<details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to follow this match live</p><p class="mini muted c">Tap the QR code to share it</p></details>`:''}`,{cls:'sm'});
   if(link)mountQr(s.body.querySelector('.qr-box'),link,{kind:'match',title:`${name(m.teamA)} vs ${name(m.teamB)}`,sub:'Scan to follow this match',text,notice}).catch(()=>{});
-  const cl=s.body.querySelector('[data-link]');if(cl)cl.onclick=async()=>{try{await navigator.clipboard.writeText(link);notice('Link copied — it shows the score card when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
-  s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await shareResultCard(m,S.db,notice)}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
-  const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
+  const cl=s.body.querySelector('[data-link]');if(cl)cl.onclick=async()=>{try{await navigator.clipboard.writeText(shareDataOf(m,S.db).url);notice('Link copied — it shows the scoreboard when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
+  const photo=ledPhoto(s.body.querySelector('[data-photo]'),async()=>shareDataOf(m,S.db));
+  s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await afterShare(await photo.share(),notice)}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
  },
  openscorer(el){S.selected=el.dataset.id},
  openbc(el){location.hash='#/v/broadcast/'+encodeURIComponent(el.dataset.id)},

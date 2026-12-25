@@ -515,4 +515,6 @@ body[data-mode=viewer] .vday .lgrid{gap:10px}
  .vpts :is(th,td):first-child{width:auto;text-align:left;padding-left:8px}.vpts :is(th,td):nth-child(5){width:38px}.vpts :is(th,td):nth-child(6){width:54px}
  .vpts th{letter-spacing:.02em}.vpts td:first-child,.vpts .vt-n{white-space:normal}.vt-x{display:none}
 }
+/* ── the photo in the share sheet ── */
+.led-photo-box{aspect-ratio:1200/630;display:grid;place-items:center;border-radius:var(--r-sm);overflow:hidden;background:#0a101e;color:#aab4c6;font-size:14px;margin:0 0 var(--sp-3)}.led-photo{display:block;width:100%;height:100%}
 }

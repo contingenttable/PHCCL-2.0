@@ -1,5 +1,5 @@
-/* Premium match card as a PNG (drawn on a canvas) for sharing to WhatsApp / social apps.
-   The card always shows BOTH teams and a "status as of <time>" stamp, so a screenshot taken later still says when it was true. */
+/* Sharing pictures: canvas helpers for the rivalry card (vscard.js), the caption, the link and the phone's share screen.
+   The match photo itself is the LED scoreboard: ledcard.js. */
 import {stampStr,absStr} from './dt.js';
 import {cloudReady} from './cloud.js';
 export const FONT='"DM Sans","Manrope","Inter","Noto Sans Devanagari",system-ui,sans-serif';
@@ -78,38 +78,6 @@ export function wrap(x,text,maxW,maxLines){
  return lines;
 }
 
-/** card = {title, state, meta, teams:[{name,score,overs,win,logo,batting}], result, url, asOf} */
-export async function cardBlob(card){
- try{await document.fonts?.ready}catch{}
- const hw=!!card.when,W=1080,H=hw?1280:1250,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');
- const st=card.state||(card.live?'LIVE':'RESULT');
- const teams=(card.teams||[]).slice(0,2);while(teams.length<2)teams.push({name:teams.length?'Team B':'Team A'});
- const imgs=await Promise.all(teams.map(t=>loadImg(t.logo)));
- stage(x,W,H);header(x,W,st);
- x.textAlign='left';x.fillStyle='rgba(255,255,255,.82)';x.font=`700 31px ${FONT}`;x.fillText(clip(x,card.meta||card.title||'',W-160),80,hw?222:236);
- if(hw){x.fillStyle=GOLD[1];x.font=`800 28px ${FONT}`;x.fillText(clip(x,card.when,W-160),80,268)}
- const PH=292,gap=36,y0=hw?312:284;
- teams.forEach((t,k)=>{
-  const y=y0+k*(PH+gap),cy=y+PH/2;
-  glassPanel(x,80,y,W-160,PH,40,{win:!!t.win});
-  crest(x,imgs[k],t.name,196,cy,78,k?'#f43f5e':'#22c55e');
-  x.textAlign='left';x.fillStyle='#fff';const nameMax=t.score?380:W-160-240-40;
-  const s=fitFont(x,t.name||'',nameMax,52,'800',30);x.font=`800 ${s}px ${FONT}`;x.fillText(clip(x,t.name||'',nameMax),310,cy-(t.win||t.batting?8:-4));
-  if(t.win){x.fillStyle='#34d399';x.font=`900 24px ${FONT}`;spaced(x,3);x.fillText('★  WINNER',312,cy+36);spaced(x,0)}
-  else if(t.batting){x.fillStyle='#ff7b7b';x.font=`900 24px ${FONT}`;spaced(x,3);x.fillText('●  BATTING',312,cy+36);spaced(x,0)}
-  if(t.score){x.textAlign='right';x.fillStyle=goldGrad(x,0,cy-70,0,cy+30);x.font=`900 112px ${FONT}`;x.fillText(t.score,W-120,cy+22);
-   x.fillStyle='rgba(255,255,255,.7)';x.font=`700 34px ${FONT}`;x.fillText(t.overs?`(${t.overs} ov)`:'',W-120,cy+78);x.textAlign='left'}
-  else{x.textAlign='right';x.fillStyle='rgba(255,255,255,.55)';x.font=`700 38px ${FONT}`;x.fillText(t.overs||'Yet to bat',W-120,cy+12);x.textAlign='left'}
- });
- vsBadge(x,W/2,y0+PH+gap/2,46);
- const ry=y0+2*PH+gap+44,rh=196;
- glassPanel(x,80,ry,W-160,rh,36);
- x.fillStyle=GOLD[1];x.font=`900 20px ${FONT}`;spaced(x,4);x.fillText(st==='RESULT'?'MATCH RESULT':st==='LIVE'?'LIVE STATUS':'MATCH STATUS',120,ry+52);spaced(x,0);
- x.fillStyle='#fff';const sz=fitFont(x,card.result||'',W-240,50,'800',32);x.font=`800 ${sz}px ${FONT}`;
- const lines=wrap(x,card.result||'',W-240,2);lines.forEach((l,i)=>x.fillText(l,120,ry+112+i*(sz+10)));
- footer(x,W,H);
- return new Promise(r=>c.toBlob(b=>r(b),'image/png'));
-}
 /** Share through the phone's share sheet when files are supported, otherwise download the PNG. Returns 'shared' | 'saved' | 'cancel'. */
 export async function shareBlob(blob,{title='PHCCL',text='',filename='phccl.png'}={}){
  if(!blob)throw Error('Could not create the image');
@@ -117,17 +85,13 @@ export async function shareBlob(blob,{title='PHCCL',text='',filename='phccl.png'
  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title,text});return 'shared'}catch(e){if(e?.name==='AbortError')return 'cancel'}}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);return 'saved';
 }
-/** Public link for a published match (the /m/<id> page shows the same score card as a link preview in WhatsApp / Telegram / X). '' when there is no cloud. */
-export const matchLink=id=>cloudReady()&&/^[A-Za-z0-9_-]{1,40}$/.test(String(id||''))?`${location.origin}/m/${encodeURIComponent(id)}`:'';
+/** The score in a few letters, for the end of a shared link. Chat apps keep the preview of a link they have seen, so each new score needs a new link to show a new photo. */
+export const scoreKey=s=>{const i=s?.innings||[];return i.some(x=>x.balls>0)?`?s=${s.status==='completed'?'r':i.length}-${i.map(x=>`${x.nb||x.balls}.${x.runs}`).join('-')}`:''};
+/** Public link for a published match (the /m/<id> page shows the LED scoreboard as a link preview in WhatsApp / Telegram / X). '' when there is no cloud. */
+export const matchLink=(id,snap=null)=>cloudReady()&&/^[A-Za-z0-9_-]{1,40}$/.test(String(id||''))?`${location.origin}/m/${encodeURIComponent(id)}${snap?scoreKey(snap):''}`:'';
 /** The caption that travels with a shared image: same facts as the image + a tappable link. One builder for viewer, scorer and rivalry shares. */
 export function captionOf(m,{url='',asOf=new Date(),extra=''}={}){
  const sc=m.sides.filter(t=>t.score!=='—').map(t=>`${t.name} ${t.score} ${t.overs}`.trim());
  const when=absStr(m.at);
  return [`🏏 ${m.title}${m.state==='LIVE'?' · 🔴 LIVE':''}`,m.meta&&`🏆 ${m.meta}`,when&&`📅 ${when}`,extra,...sc,m.line,`⏱ As of ${stampStr(asOf)}`,url&&`🔗 Open live match: ${url}`].filter(Boolean).join('\n');
-}
-/** cardModel() output -> the object cardBlob() draws. One mapping used by the viewer AND the scorer, so both always share the same card. */
-export const cardArgs=(m,{url='',text='',asOf=new Date()}={})=>({title:m.title,state:m.state,meta:m.meta,when:absStr(m.at),result:m.line,live:m.state==='LIVE',url,text,asOf,
- teams:m.sides.map(t=>({name:t.name,win:t.win,batting:t.batting,logo:t.logo,score:t.score==='—'?'':t.score,overs:t.score==='—'?'Yet to bat':t.overs.replace(/[()]/g,'')}))});
-export async function shareCard(card,filename='result.png'){
- return shareBlob(await cardBlob(card),{title:card.title||'PHCCL',text:card.text||card.url||'',filename});
 }

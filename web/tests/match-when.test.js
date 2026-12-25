@@ -6,8 +6,9 @@ const {S}=await import('../state.js');const {demoDb}=await import('../demo.js');
 const {absStr,matchAt,matchWhenStr}=await import('../dt.js');
 const {buildSnapshot,normalizeRow}=await import('../snapshot.js');
 const {project}=await import('../engine.js');
-const {cardModel,cardTree,describe,whenIST}=await import('../api/_card.js');
-const {captionOf,cardArgs}=await import('../sharecard.js');
+const {cardModel,describe,whenIST}=await import('../api/_card.js');
+const {captionOf}=await import('../sharecard.js');
+const {ledModel,ledOfRow,ledTree}=await import('../api/_led.js');
 const {matchCard}=await import('../ui.js');
 const V=await import('../views.js'),VW=await import('../viewer.js');
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
@@ -55,18 +56,18 @@ test('server date is the league clock (IST), whatever the server time zone', () 
   assert.equal(whenIST(''),''); assert.equal(whenIST('nope'),''); assert.equal(whenIST('2026-13-45'),'');
 });
 
-test('caption, canvas card and link preview all state the same date', () => {
+test('caption, photo and link preview all state the same date', () => {
   const snap={teamA:'A',teamB:'B',overs:6,venue:'Rajpur Ground',tournament:'Cup',scheduledAt:'2026-11-19T11:00:00Z',status:'live',innings:[]};
   const c=cardModel({score_snapshot:snap});
   const cap=captionOf(c,{asOf:new Date(2026,10,19,15,30)});
   assert.match(cap,/📅 \d{1,2} Nov 2026 · \d{1,2}:\d{2} (am|pm)/);
   assert.match(cap,/🏆 Cup · 6 ov · Rajpur Ground/);                                // same facts as the image header
   assert.ok(!/Today|Tomorrow/.test(cap),'a shared caption must still be true tomorrow');
-  assert.equal(cap.split('\n').find(l=>l.startsWith('📅')),'📅 '+cardArgs(c).when);   // caption and canvas use the one formatter
-  assert.ok(flat(cardTree(c)).includes('19 Nov 2026 · 4:30 pm IST'));
+  assert.equal(cap.split('\n').find(l=>l.startsWith('📅')),'📅 '+absStr(c.at));   // the photo is given the same words
+  assert.ok(flat(ledTree(ledOfRow({score_snapshot:snap}))).includes('19 Nov 2026 · 4:30 pm IST'));
   assert.match(describe(c).description,/19 Nov 2026 · 4:30 pm IST/);
   const old=cardModel({score_snapshot:{teamA:'A',teamB:'B',innings:[]}});
-  assert.ok(!captionOf(old).includes('📅')); assert.equal(cardArgs(old).when,'');     // old snapshot: no date line, nothing broken
+  assert.ok(!captionOf(old).includes('📅')); assert.ok(!ledModel({teamA:'A',teamB:'B',innings:[]}).rows.some(r=>r.tag==='When'));     // old snapshot: no date line, nothing broken
 });
 
 test('scorer cards show venue + date for every state, like the viewer cards', () => {
@@ -90,8 +91,8 @@ test('every match hero (scorer + public viewer) has the date line', () => {
 test('scorer and viewer share sheets are the same sheet', () => {
   const a=read('app.js'),v=read('viewer.js');
   assert.match(a,/openSheet\('Share match'/);assert.match(v,/openSheet\('Share match'/);
-  for(const k of ['data-img','data-link','data-native','qr-d'])assert.ok(a.includes(k)&&v.includes(k),k+' on both sides');
-  assert.match(read('resultcard.js'),/Image saved · link copied/);       // same toast as the viewer
+  for(const k of ['data-photo','data-img','data-link','qr-d'])assert.ok(a.includes(k)&&v.includes(k),k+' on both sides');
+  assert.match(read('resultcard.js'),/Photo saved · link copied/);       // same toast as the viewer
 });
 
 test('exports state tournament / venue / date, and the summary CSV uses the match day (not the UTC day)', async () => {

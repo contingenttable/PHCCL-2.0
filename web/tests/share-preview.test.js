@@ -4,7 +4,8 @@ import {readFileSync} from 'node:fs';
 import {demoDb} from '../demo.js';
 import {buildSnapshot} from '../snapshot.js';
 import {project} from '../engine.js';
-import {validId,cardModel,cardTree,describe,escHtml} from '../api/_card.js';
+import {validId,cardModel,describe,escHtml} from '../api/_card.js';
+import {ledModel,ledOfRow,ledTree} from '../api/_led.js';
 
 const db = demoDb(), row = m => ({id: m.id, score_snapshot: buildSnapshot(m, db, project)});
 const flat = n => JSON.stringify(n);
@@ -13,7 +14,7 @@ test('card model + description carry teams, scores and result', () => {
   const m = db.matches.find(x => x.innings.some(i => i.events.some(e => e.type === 'ball')));
   const c = cardModel(row(m)), d = describe(c);
   assert.equal(c.sides.length, 2); assert.ok(d.title.includes(c.sides[0].name)); assert.match(d.description, /\d+\/\d+/);
-  assert.ok(flat(cardTree(c)).includes(c.sides[0].name));
+  assert.ok(flat(ledTree(ledOfRow(row(m)))).includes(c.sides[0].name.toUpperCase()));
 });
 test('unstarted match → UPCOMING card, no fake scores', () => {
   const c = cardModel({score_snapshot: {teamA: 'A', teamB: 'B', overs: 12, innings: [], status: 'live'}});
@@ -41,9 +42,11 @@ test('both teams are always on the card, even when only one has batted', () => {
   const c = cardModel({score_snapshot: {teamA: 'A', teamB: 'B', status: 'live', innings: [{batting: 'A', runs: 30, wickets: 1, overs: '3.0', balls: 18, live: true}]}});
   assert.equal(c.sides.length, 2); assert.equal(c.sides[0].score, '30/1'); assert.equal(c.sides[1].score, '—'); assert.equal(c.state, 'LIVE');
 });
-test('Share image carries both teams + link to the share sheet', async () => {
-  const fs = await import('node:fs'), sc = fs.readFileSync(new URL('../sharecard.js', import.meta.url), 'utf8'), v = fs.readFileSync(new URL('../viewer.js', import.meta.url), 'utf8');
-  assert.match(sc, /text:card\.text/); assert.match(v, /cardArgs\(m/); assert.match(sc, /teams:m\.sides\.map\(t=>\(\{name:t\.name/); assert.ok(!/innings\.filter\(i=>i\.balls>0\)\.map\(i=>\(\{name:i\.batting/.test(v));
+test('scorer and viewer both send the LED scoreboard photo with the caption', () => {
+  const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+  for (const f of ['viewer.js', 'app.js', 'resultcard.js']) assert.match(read(f), /ledPhoto\(/, f);
+  assert.match(read('ledcard.js'), /shareBlob\(d\.blob,\{title:d\.title,text:d\.text/);
+  assert.ok(!/navigator\.share\(\{text\}\)/.test(read('viewer.js').split('export function shareMatch')[1].split('\n}')[0] + read('app.js')), 'no match share without its photo');
 });
 
 test('share image: a side that batted is never "Yet to bat" because of a name mismatch', () => {
@@ -74,7 +77,7 @@ test('share stamp shows the share-time clock', async () => {
 
 test('scorer-side share uses the same card as the viewer (both teams, state, time stamp)', async () => {
   const fs = await import('node:fs'), r = fs.readFileSync(new URL('../resultcard.js', import.meta.url), 'utf8');
-  assert.match(r, /cardModel\(\{score_snapshot:snap\}\)/); assert.match(r, /cardArgs\(model/); assert.ok(!/drawResultPng\(d\)\s*,\s*f=/.test(r.split('export async function shareResultCard')[1]));
+  assert.match(r, /cardModel\(\{score_snapshot:snap\}\)/); assert.match(r, /captionOf\(model/);
 });
 test('caption that travels with a shared image: same facts as the image + time + tappable link', async () => {
   const {captionOf} = await import('../sharecard.js');

@@ -1,6 +1,6 @@
 /* Reusable view components (return HTML strings; every dynamic value is escaped). */
 import {whenStr,matchAt,matchWhenStr} from './dt.js';
-import {captionForMatch} from './resultcard.js';
+import {shareDataOf} from './resultcard.js';
 import {esc,icon,avatar,oversStr,fx} from './util.js';
 import {S,name} from './state.js';
 import {project,isFinal,isNR} from './engine.js';
@@ -68,4 +68,4 @@ export function matchCard(m){
  return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}" data-state="${state}" role="group" aria-label="${esc(name(m.teamA))} versus ${esc(name(m.teamB))}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc([t?.name||'Friendly',`${m.overs} ov`,m.venue].filter(Boolean).join(' · '))}</small></div>${rows}${chaseStrip}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
 }
 
-export function shareText(m){return captionForMatch(m,S.db)}
+export function shareText(m){return shareDataOf(m,S.db).text}
