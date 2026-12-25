@@ -281,7 +281,7 @@ function upcomingCardSimple(item){
  const meta=[item.tournament||'Friendly',item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
  // a <button> must not sit inside an <a>, so linked cards use a div + stretched link overlay
  return `<div class="vcard vfx vfx-up${href?' mc-linked':''}" data-state="${pp?'postponed':'upcoming'}" role="group" aria-label="${esc(item.home)} versus ${esc(item.away)}">
-  ${vfxTop(pp?'POSTPONED':'UPCOMING',pp?'warn':'live',meta,bell)}
+  ${vfxTop(pp?'POSTPONED':'UPCOMING',pp?'warn':'next',meta,bell)}
   <div class="vfx-teams">${team(item.home,item.homeLogo)}<i>vs</i>${team(item.away,item.awayLogo)}</div>
   ${vfxInfo(dt,item.venue,pill)}
   ${href?`<a class="mc-hit" href="${href}" data-vt="${esc(item.matchId)}" aria-label="Open match centre: ${esc(item.home)} versus ${esc(item.away)}"></a>`:''}</div>`;

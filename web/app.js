@@ -524,6 +524,7 @@ async function hydrateLeague({announce=false,replace=false}={}){
    render();
   }
   publishSchedule(S.db).catch(e=>console.warn('schedule publish',e.message));
+  queueEventSync(300);                       // balls left over from the last time the app was open
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
  if(['settings','me'].includes(route().page))render();
@@ -633,19 +634,22 @@ async function createFromSpec(v){
 
 /* ---------- lossless failover: push every ball to the server log in small idempotent batches ---------- */
 let evTimer=0,evBusy=false;
-function queueEventSync(){
+function queueEventSync(ms=2500){
  if(!cloudReady()||!loggedIn()||!isScorerRole())return;
- clearTimeout(evTimer);evTimer=setTimeout(syncEvents,2500);
+ clearTimeout(evTimer);evTimer=setTimeout(syncEvents,ms);
 }
 async function syncEvents(){
- if(evBusy)return;evBusy=true;
+ if(evBusy)return queueEventSync();evBusy=true;let again=0;
  try{
   for(const m of [...S.db.matches]){
    if(!m.scorerEmail||m.conflict||m.deletePending||isFinal(m)&&m.qmSynced)continue;
-   for(let i=0;i<4;i++)if(await sendBalls(m)!=='again')break;
+   try{for(let i=0;i<4;i++)if(await sendBalls(m)!=='again')break}
+   catch(err){                                                       // one match the server refuses must not hold back the others
+    if(isNetErr(err)||/timed out|unavailable/i.test(String(err?.message))){again=15000;break}      // one bar of signal: the phone says it is online, so no event will wake us
+    if(!/Could not find the function|schema cache|not the assigned|not registered|Another device|final and locked/i.test(String(err?.message)))console.warn('event sync',err.message)}
   }
- }catch(err){if(!/Could not find the function|schema cache|not the assigned|Another device|final and locked/i.test(String(err?.message)))console.warn('event sync',err.message)}
- finally{evBusy=false;paintBallSync(current()?.m)}
+ }
+ finally{evBusy=false;paintBallSync(current()?.m);if(again&&navigator.onLine)queueEventSync(again)}
 }
 /* Send the balls the server does not have. The server ignores an operation whose number it already holds, so an answer that stored fewer than we sent,
    or that is ahead of us, means another device wrote in between: compare the two before believing anything was saved. */
@@ -668,7 +672,7 @@ async function settleBalls(m){
  m.conflict={at:new Date().toISOString(),here:r.onlyHere,there:r.onlyThere};persist({touch:false});
  notice('Two devices scored this match differently. Choose which balls to keep','bad');render();return 'done';
 }
-hooks.persist.push(queueEventSync);
+hooks.persist.push(()=>queueEventSync());
 
 const fxName=f=>`${f.home?name(f.home):'TBD'} v ${f.away?name(f.away):'TBD'}`;
 const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id===id)),when=x=>`${fxName(x)} (${x.startsAt})`;return c.type==='ground'?`${c.venue}: ${when(a)} overlaps ${when(b)} by ${c.minutes} min.`:`${name(c.teamId)} plays ${when(a)} and ${when(b)} with only ${Math.max(0,c.minutes)} min between them.`};

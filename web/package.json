@@ -9,6 +9,8 @@
     "preview": "vite preview --host",
     "test": "node --test tests/*.test.js",
     "e2e": "vite build && node scripts/e2e.mjs",
+    "e2e:live": "vite build && node scripts/live.mjs",
+    "load": "node scripts/load.mjs",
     "e2e:update": "vite build && node scripts/e2e.mjs --update"
   },
   "devDependencies": {
