@@ -533,7 +533,10 @@ body[data-mode=viewer] .vday .lgrid{gap:10px}
 :is(div.seg:not(.fit),.vseg):not([data-lx-l="1"],[data-lx-r="1"])::after{content:none}
 .phead:has(>.icon-btn){align-items:center}
 .mh-row{align-items:start}.mh-row>:not(.mh-t){align-self:center}
-.bp-t>.btn{margin-top:var(--sp-3)}
+.bp-t>.btn,.bp-acts{margin-top:var(--sp-3)}
+/* the figures of the Player card stay clear of its bottom line in Hindi too, where text lines are taller */
+.ucard .uc-stats span,.ucard .uc-foot :is(strong,span){line-height:1.25}.ucard .uc-stats b{line-height:1.15}
+.bp-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
 .fx-a>.chip{flex:none}
 .pad3 .btn{justify-content:center}
 @media(max-width:560px){.scoregrid .pad3 .btn{justify-content:flex-start;padding-top:8px}}
