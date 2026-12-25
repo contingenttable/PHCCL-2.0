@@ -47,9 +47,8 @@ export function fixtureCard(f,{teamId,now=Date.now(),ok=false,can=false,name=x=>
  return `<article class="fxc" data-tone="${tone}" data-fx="${esc(f.id)}" aria-label="${esc(name(me))} versus ${esc(name(opp))}">
   ${date}
   <div class="fxc-main">
-   <div class="fxc-top">${chip}</div>
    <div class="fxc-vs"><span class="fxc-t">${av(me,'sm')}<b>${esc(name(me))}</b></span><i class="fxc-x">vs</i><span class="fxc-t opp">${av(opp,'sm')}<b>${esc(name(opp))}</b></span></div>
-   ${meta?`<div class="fxc-meta">${meta}</div>`:''}
+   <div class="fxc-meta">${chip}${meta}</div>
   </div>
   <div class="fxc-side">${xi}${act}</div>
  </article>`;

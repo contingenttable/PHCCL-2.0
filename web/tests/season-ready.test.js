@@ -2,7 +2,7 @@
    on the scorer's table and the public one. */
 import test from 'node:test';import assert from 'node:assert/strict';
 import {blank,team,player,match,project,standings,setPosition,record,emptyInnings,undoBall} from '../engine.js';
-import {buildKnockout,resolveBracket,fixtureResult,pendingTies,setKnockoutWinner,setWalkover,undoWalkover,changingResult,newFixture} from '../tournament.js';
+import {buildKnockout,resolveBracket,fixtureResult,pendingTies,setKnockoutWinner,setWalkover,undoWalkover,changingResult,newFixture,sideLabel} from '../tournament.js';
 import {buildSnapshot,normalizeRow} from '../snapshot.js';
 import {pointsTable} from '../public-table.js';
 import {buildScheduleSnapshot,scheduleOf,SCHEDULE_ID} from '../cloud.js';
@@ -77,4 +77,13 @@ test('the public table follows the tournament: its own points, no result after s
  play(db,db.fixtures[0],4,2);play(db,db.fixtures[1],3,3);play(db,db.fixtures[2],6,1,{status:'no_result',result:'No result · rain'});play(db,db.fixtures[3],1,6);
  same(db,db.teams.map(t=>t.name));
  const api=apiStandings(rowsOf(db),'Cup',plan(db));assert.match(JSON.stringify(api),/Win 3, tie 2, no result 0/);
+});
+test('season 2: quarter-finals, semi-finals, third place and final pair up as the organisers published them',()=>{
+ const {t}=world(17,4),ko=buildKnockout(t,{size:8,thirdPlace:true}),n=(f,s)=>sideLabel(f,s,ko);
+ assert.deepEqual(ko.map(f=>[f.label,n(f,'home'),n(f,'away')]).sort((a,b)=>a[0]<b[0]?-1:1),[
+  ['Final','Winner of Semi-final 1','Winner of Semi-final 2'],
+  ['Quarter-final 1','Winner of Group A','Runner-up of Group C'],['Quarter-final 2','Winner of Group B','Runner-up of Group D'],
+  ['Quarter-final 3','Winner of Group C','Runner-up of Group A'],['Quarter-final 4','Winner of Group D','Runner-up of Group B'],
+  ['Semi-final 1','Winner of Quarter-final 1','Winner of Quarter-final 2'],['Semi-final 2','Winner of Quarter-final 3','Winner of Quarter-final 4'],
+  ['Third place','Loser of Semi-final 1','Loser of Semi-final 2']]);
 });

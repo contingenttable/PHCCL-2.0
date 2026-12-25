@@ -66,7 +66,7 @@ import {diffOps,ackOps,batches,toWire,reconcile,takeServer} from './qm-events.js
 import {qrSvg} from './qm-ui.js';
 import {mountQr} from './qr-share.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
-import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,changingResult,setKnockoutWinner,setWalkover,undoWalkover,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
+import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,changingResult,setKnockoutWinner,setWalkover,undoWalkover,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen,sideLabel} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
@@ -1061,7 +1061,7 @@ const A={
    {name:'players',label:'Default players per side',type:'number',value:11,min:2,max:15,required:true},
    {name:'maxb',label:'Max overs per bowler (optional)',type:'number',min:1,max:50,placeholder:'No limit'},
   {name:'groups',label:'Groups (1 = one table for everyone)',type:'number',value:1,min:1,max:8,required:true},
-   {name:'ko',label:'Knockouts after the league',type:'select',value:'none',options:[['none','None'],['final','Final only (top 2)'],['sf','Semi-finals + final (top 4)'],['sf3','Semi-finals + third place + final'],['qf','Quarter-finals onward (top 8)']]},
+   {name:'ko',label:'Knockouts after the league',type:'select',value:'none',options:[['none','None'],['final','Final only (top 2)'],['sf','Semi-finals + final (top 4)'],['sf3','Semi-finals + third place + final'],['qf','Quarter-finals onward (top 8)'],['qf3','QF, SF, third place + final (top 8)']]},
    {name:'tb',label:'Table tie-breakers',type:'select',value:'default',options:Object.entries(TIEBREAK_PRESETS).map(([k,x])=>[k,x.label])},
    {name:'pw',label:'Points for a win',type:'number',value:2,min:1,max:10,required:true},
   {name:'pt',label:'Points each for a tie',type:'number',value:1,min:0,max:10,required:true},
@@ -1076,11 +1076,11 @@ const A={
      t.tieBreakers=[...TIEBREAK_PRESETS[v.tb||'default'].order];t.custom='league17';
      const c=buildCustomFormat('league17',t,v.ids);t.knockout=c.knockout;
      S.db.tournaments.push(t);S.db.fixtures.push(...c.fixtures);save();notice('Tournament created','ok');return}
-    const groups=Math.max(1,Math.round(+v.groups||1)),ko={none:0,final:2,sf:4,sf3:4,qf:8}[v.ko]||0,dbl=v.fmt==='double';
+    const groups=Math.max(1,Math.round(+v.groups||1)),ko={none:0,final:2,sf:4,sf3:4,qf:8,qf3:8}[v.ko]||0,dbl=v.fmt==='double';
     t.tieBreakers=[...TIEBREAK_PRESETS[v.tb||'default'].order];
     if(groups>1)t.groups=makeGroups(v.ids,{count:groups});
     const fixtures=groups>1?groupFixtures(t,{double:dbl}):roundRobin(v.ids,{double:dbl}).map(x=>newFixture(t,x));
-    if(ko){if(v.ids.length<ko)throw Error(`A ${ko}-team knockout needs at least ${ko} teams`);t.knockout={size:ko,perGroup:Math.ceil(ko/groups),thirdPlace:v.ko==='sf3'};fixtures.push(...buildKnockout(t,{size:ko,thirdPlace:v.ko==='sf3'}))}
+    if(ko){if(v.ids.length<ko)throw Error(`A ${ko}-team knockout needs at least ${ko} teams`);t.knockout={size:ko,perGroup:Math.ceil(ko/groups),thirdPlace:/3$/.test(v.ko)};fixtures.push(...buildKnockout(t,{size:ko,thirdPlace:/3$/.test(v.ko)}))}
     S.db.tournaments.push(t);S.db.fixtures.push(...fixtures);save();notice('Tournament created','ok')
    }catch(err){notice(err.message,'bad')}},
  async startso(el){
@@ -1132,16 +1132,18 @@ const A={
    copyXiToMatch(m,f);f.matchId=m.id;f.status='live';S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250)
   }catch(err){notice(err.message,'bad')}},
  async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
+  /* A knockout place nobody has reached yet stays open: picking the first team in the list by itself would put a wrong team in the draw. */
+  const ids=S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[],teamsFor=s=>[...(f[s]?[]:[['',sideLabel(f,s,S.db.fixtures)]]),...ids.map(id=>[id,name(id)])];
   const v=await formSheet('Edit fixture',[
-   {name:'home',label:'Team A',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.home,required:true},
-   {name:'away',label:'Team B',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.away,required:true},
+   {name:'home',label:'Team A',type:'select',options:teamsFor('home'),value:f.home,required:!!f.home},
+   {name:'away',label:'Team B',type:'select',options:teamsFor('away'),value:f.away,required:!!f.away},
    {name:'d',label:'Date / time',value:f.startsAt,placeholder:'e.g. 2026-11-10 10:00'},
    {name:'venue',label:'Venue',value:f.venue,maxlength:80,placeholder:'e.g. Sector 21 Ground'},
    {name:'s',label:'Status',type:'select',value:f.status,options:[['scheduled','Scheduled'],['postponed','Postponed'],['cancelled','Cancelled']]},
    {name:'r',label:'Reason for change (required)',required:true},
   ]);
   if(!v)return;if(!v.r)return notice('Reason is required','bad');
-  if(v.home===v.away)return notice('Home and away must be different teams','bad');
+  if(v.home&&v.home===v.away)return notice('Home and away must be different teams','bad');
   f.history.push({at:new Date().toISOString(),reason:v.r,old:{home:f.home,away:f.away,startsAt:f.startsAt,venue:f.venue,status:f.status}});
   S.db.audit.push({id:uid(),fixtureId:f.id,action:'edit',reason:v.r,at:new Date().toISOString()});
   f.home=v.home;f.away=v.away;f.startsAt=v.d;f.venue=v.venue||'';f.status=v.s;save();
@@ -1196,12 +1198,12 @@ const A={
  async makeko(el){
   const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
   if(S.db.fixtures.some(f=>f.tournamentId===t.id&&f.stage&&f.stage!=='group'))return notice('This tournament already has knockout fixtures','bad');
-  const v=await formSheet('Add knockouts',[{name:'ko',label:'Format',type:'select',value:'sf',options:[['final','Final only (top 2)'],['sf','Semi-finals + final (top 4)'],['sf3','Semi-finals + third place + final'],['qf','Quarter-finals onward (top 8)']]}],{submit:'Add knockouts',note:'The teams fill in by themselves once the league finishes, and again after each round.'});
+  const v=await formSheet('Add knockouts',[{name:'ko',label:'Format',type:'select',value:t.groups?.length===4?'qf3':'sf',options:[['final','Final only (top 2)'],['sf','Semi-finals + final (top 4)'],['sf3','Semi-finals + third place + final'],['qf','Quarter-finals onward (top 8)'],['qf3','QF, SF, third place + final (top 8)']]}],{submit:'Add knockouts',note:'The teams fill in by themselves once the league finishes, and again after each round.'});
   if(!v)return;
-  const size={final:2,sf:4,sf3:4,qf:8}[v.ko],groups=t.groups?.length||1;
+  const size={final:2,sf:4,sf3:4,qf:8,qf3:8}[v.ko],groups=t.groups?.length||1;
   if(t.teamIds.length<size)return notice(`Not enough teams for a ${size}-team knockout`,'bad');
-  t.knockout={size,perGroup:Math.ceil(size/groups),thirdPlace:v.ko==='sf3'};
-  S.db.fixtures.push(...buildKnockout(t,{size,thirdPlace:v.ko==='sf3'}));resolveBracket(S.db,t);save();notice('Knockout fixtures added','ok');
+  t.knockout={size,perGroup:Math.ceil(size/groups),thirdPlace:/3$/.test(v.ko)};
+  S.db.fixtures.push(...buildKnockout(t,{size,thirdPlace:/3$/.test(v.ko)}));resolveBracket(S.db,t);save();notice('Knockout fixtures added','ok');
  },
  updatebracket(el){
   const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
