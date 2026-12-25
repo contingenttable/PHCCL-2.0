@@ -1,8 +1,8 @@
 /* Player career built only from published match snapshots (pure, no DOM). A player is matched by public code, and by name in matches published before codes existed. */
 import {peopleIndex,parseRef} from './pubid.js';
 const n=x=>Number.isFinite(+x)?+x:0;
-export function careerOf(rows,ref){
- const who=peopleIndex(rows),{name:asked,pid}=parseRef(ref),mixed=!pid&&who.shared(asked),want=pid||who.key(asked,'');let name=asked;
+export function careerOf(rows,ref,roster){
+ const who=peopleIndex(rows,roster),{name:asked,pid}=parseRef(ref),mixed=!pid&&who.shared(asked),want=pid||who.key(asked,'');let name=asked;
  const is=(x,team)=>mixed?x.name===asked:x.name===asked&&!pid||who.key(x.name,team,x.pid)===want;
  const bat={inns:0,runs:0,balls:0,fours:0,sixes:0,notOut:0,hs:0,hsNo:false,fifties:0,hundreds:0};
  const bowl={inns:0,balls:0,runs:0,wkts:0,best:null,threeW:0,bp:6};

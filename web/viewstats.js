@@ -1,5 +1,7 @@
 /* viewstats.js — pure helpers for two viewer cards, both built only from the public snapshot (unit-tested in tests/viewstats.test.js). */
 
+import {peopleIndex} from './pubid.js';
+
 /* Head to head between the two teams of `cur`, from every OTHER finished match of the same pair (any home/away order). */
 export function headToHead(rows,cur,curId){
  const a=cur.teamA,b=cur.teamB,r={a,b,aWins:0,bWins:0,ties:0,played:0,last:[]};
@@ -23,10 +25,10 @@ export function partnershipRuns(inn,maxWickets=10){
 }
 
 /* Rivalry between two teams, from published matches: record, meetings, form, standout players. */
-export function rivalryOf(rows,a,b){
+export function rivalryOf(rows,a,b,roster){
  const r={a,b,aWins:0,bWins:0,ties:0,played:0,meetings:[],formA:[],formB:[],topBat:null,topBowl:null};
  if(!a||!b||a===b)return r;
- const bat=new Map(),bowl=new Map(),done=(rows||[]).filter(x=>x?.snap?.status==='completed'&&(x.snap.winner||x.snap.tie));
+ const who=peopleIndex(rows,roster),bat=new Map(),bowl=new Map(),done=(rows||[]).filter(x=>x?.snap?.status==='completed'&&(x.snap.winner||x.snap.tie));
  const form=(t,list)=>{for(const x of done){const s=x.snap;if(s.teamA!==t&&s.teamB!==t)continue;list.push(s.tie?'T':s.winner===t?'W':'L');if(list.length>=5)break}};
  form(a,r.formA);form(b,r.formB);
  for(const x of done){
@@ -34,8 +36,8 @@ export function rivalryOf(rows,a,b){
   r.played++;if(s.tie)r.ties++;else if(s.winner===a)r.aWins++;else r.bWins++;
   if(r.meetings.length<5)r.meetings.push({id:x.id,winner:s.tie?'':s.winner,result:s.result||''});
   for(const i of s.innings||[]){
-   for(const p of i.batters||[]){const k=p.name,v=bat.get(k)||{name:k,team:i.batting,runs:0};v.runs+=p.runs;bat.set(k,v)}
-   for(const p of i.bowlers||[]){const k=p.name,v=bowl.get(k)||{name:k,team:i.bowling,wkts:0,runs:0};v.wkts+=p.wickets;v.runs+=p.runs;bowl.set(k,v)}
+   for(const p of i.batters||[]){const k=who.key(p.name,i.batting,p.pid),v=bat.get(k)||{name:p.name,ref:who.ref(p.name,k),team:i.batting,runs:0};v.runs+=p.runs;bat.set(k,v)}
+   for(const p of i.bowlers||[]){const k=who.key(p.name,i.bowling,p.pid),v=bowl.get(k)||{name:p.name,ref:who.ref(p.name,k),team:i.bowling,wkts:0,runs:0};v.wkts+=p.wickets;v.runs+=p.runs;bowl.set(k,v)}
   }
  }
  r.topBat=[...bat.values()].sort((p,q)=>q.runs-p.runs)[0]||null;

@@ -6,6 +6,7 @@ import {pointsTable} from './public-table.js';
 import {watchSlot} from './video-dock.js';
 import {whenParts,dayDistance} from './fixture-card.js';
 import {careerOf} from './career.js';
+import {parseRef,peopleIndex} from './pubid.js';
 import {getLang,HOOKS} from './lang.js';
 import {topPerformer,dayHighlights} from './highlights.js';
 import {awardsOf} from './awards.js';
@@ -40,9 +41,13 @@ export function snaps(){
 const loading=()=>cloudReady()&&S.pub.rows===null&&!S.pub.err;
 /* Playing role and captaincy, from the published squads. Returns (player, team) => {role, tag}. Without a team, or for a match played under
    another team name, a name found in one squad only is still sure; a name shared by two squads is left blank rather than guessed. */
+const squads=()=>S.pub.schedule?.teams||(cloudReady()?[]:buildScheduleSnapshot(S.db).teams);
+/* Who is who: every published squad place with its public code, so two players with one name keep their own page, link and figures. */
+const roster=()=>squads().flatMap(t=>t.players.map((n,i)=>({name:n,team:t.name,pid:t.codes?.[i]||''})));
+const refBook=()=>{const who=peopleIndex(snaps(),roster());return (name,team,pid)=>who.ref(name,who.key(name,team,pid))};
 function roleBook(){
  const own=new Map(),any=new Map(),none={role:'',tag:''};
- for(const t of S.pub.schedule?.teams||(cloudReady()?[]:buildScheduleSnapshot(S.db).teams))t.players.forEach((n,i)=>{
+ for(const t of squads())t.players.forEach((n,i)=>{
   const x={role:t.roles?.[i]||'',tag:t.tags?.[i]||''};own.set(t.name+'\n'+n,x);any.set(n,any.has(n)?none:x)});
  return (n,team)=>own.get(team+'\n'+n)||any.get(n)||none;
 }
@@ -441,12 +446,12 @@ function tabSummary(id,s){
  return `${tpCard}${storyCard}${strip}${wpBar}<div class="grid2">${inns.map(top).join('')}</div><div class="grid2">${inns.map(key).join('')}</div>${h2h}`;
 }
 function tabScorecard(id,s){
- const bp=bpOf(s),list=withBalls(s);
+ const bp=bpOf(s),list=withBalls(s),refOf=refBook();
  if(!list.length)return `<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>No balls yet</h3><p class="muted">The scorecard appears once the first delivery is scored.</p></div>`;
  const squad=team=>team===s.teamA?s.squads?.a:team===s.teamB?s.squads?.b:null;
  const card=i=>{
-  const rows=i.batters.map(x=>[`${plink(x.name,`<b>${esc(x.name)}</b>`)}<small class="how">${howOut(i,x)}</small>`,`<b>${x.runs}</b>`,x.balls,x.fours,x.sixes,x.balls?(x.runs*100/x.balls).toFixed(1):'–']);
-  const bowl=i.bowlers.map(x=>[plink(x.name,`<b>${esc(x.name)}</b>`),oversOf(x.balls,bp),x.runs,`<b>${x.wickets}</b>`,x.balls?(x.runs*bp/x.balls).toFixed(1):'–']);
+  const rows=i.batters.map(x=>[`${plink(refOf(x.name,i.batting,x.pid),`<b>${esc(x.name)}</b>`)}<small class="how">${howOut(i,x)}</small>`,`<b>${x.runs}</b>`,x.balls,x.fours,x.sixes,x.balls?(x.runs*100/x.balls).toFixed(1):'–']);
+  const bowl=i.bowlers.map(x=>[plink(refOf(x.name,i.bowling,x.pid),`<b>${esc(x.name)}</b>`),oversOf(x.balls,bp),x.runs,`<b>${x.wickets}</b>`,x.balls?(x.runs*bp/x.balls).toFixed(1):'–']);
   const ex=i.extras,exT=totalExtras(ex),dnb=(squad(i.batting)||[]).filter(n=>!i.batters.some(b=>b.name===n));
   return `<article class="card inn"><header class="inn-h">${matchTeamAvatar(s,i.batting,'')}<div><h3>${esc(i.batting)}</h3><small class="muted">${esc(i.overs)} overs · RR ${i.runRate.toFixed(2)}</small></div><strong class="big">${i.runs}<i>/</i>${i.wickets}</strong></header>
   ${tbl(['Batter','R','B','4s','6s','SR'],rows,'bat')}
@@ -605,7 +610,7 @@ export function fixture(id){
   body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${kv('Head to head',hhTxt)}${kv('Toss',row?.snap?.toss?.winner?`${row.snap.toss.winner} won the toss`:'Not held yet')}</div>`
    +`<h3 class="pl-h">Team comparison</h3><div class="vcard fxcmp"><div class="fxr fxr-h"><b>${esc(it.home)}</b><small></small><b>${esc(it.away)}</b></div>${cmp('Played',r1.played,r2.played)}${cmp('Won',r1.won,r2.won)}${cmp('Lost',r1.lost,r2.lost)}${cmp('Win %',winPct(r1)+'%',winPct(r2)+'%')}<div class="fxr"><span>${formChips(T1?formOf(T1):[])||'–'}</span><small>Form</small><span>${formChips(T2?formOf(T2):[])||'–'}</span></div></div>`;
  }else if(tab==='squads'){
-  const roles=roleBook(),col=(n,t)=>{const ps=t?[...t.players]:[];return `<div class="vcard fxsq"><div class="sq-h"><b>${esc(n)}</b><span class="chip chip-xs">${ps.length}</span></div>${ps.length?ps.map(x=>`<a class="vli" href="#/v/player/${enc(x)}">${avatar(x,'sm')}<span class="vli-m"><b>${esc(x)}</b>${roleLine(roles(x,n))}</span>${icon('next','chev')}</a>`).join(''):'<p class="muted pad">Squad not announced yet.</p>'}</div>`};
+  const roles=roleBook(),refOf=refBook(),col=(n,t)=>{const ps=t?[...t.players]:[];return `<div class="vcard fxsq"><div class="sq-h"><b>${esc(n)}</b><span class="chip chip-xs">${ps.length}</span></div>${ps.length?ps.map(x=>`<a class="vli" href="#/v/player/${enc(refOf(x,n))}">${avatar(x,'sm')}<span class="vli-m"><b>${esc(x)}</b>${roleLine(roles(x,n))}</span>${icon('next','chev')}</a>`).join(''):'<p class="muted pad">Squad not announced yet.</p>'}</div>`};
   body=`<div class="grid2">${col(it.home,T1)}${col(it.away,T2)}</div>`;
  }else{
   const rows=h2hRows(),pub=new Set(snaps().map(x=>x.id)),r=rivalryOf(rows,it.home,it.away),tot=r.aWins+r.bWins+r.ties||1,pct=n=>Math.round(n*100/tot);
@@ -687,14 +692,14 @@ const bars=(rows,get,fmt,unit,off=0,top=0)=>{const max=Math.max(1,top,...rows.ma
  return `<div class="vbars">${rows.map((r,k)=>`<div class="vb" style="--i:${k};--w:${(get(r)/max*100).toFixed(1)}%"><span class="vb-n"><em>${k+1+off}</em>${avatar(r.name,'sm')}${plink(r.ref||r.name,`<b>${esc(r.name)}</b>`)}<small>${esc(r.team||'')}</small></span><span class="vb-v">${fmt(r)}<small>${unit}</small></span><span class="vb-bar"><i></i></span></div>`).join('')||'<p class="muted pad">Not enough data yet.</p>'}</div>`};
 function awardsHtml(a){
  const w=awardsOf(a);if(!w)return '<p class="muted pad">Awards appear once a few matches are published.</p>';
- const card=(x,k)=>`<div class="aw-c ${esc(x.key)}" style="--i:${k}"><span class="aw-e">${x.emoji}</span><div><small>${esc(x.title)}</small>${plink(x.name,`<b>${esc(x.name)}</b>`)}<em>${esc(x.team||'')}</em></div><strong>${esc(x.stat)}</strong></div>`;
- const xi=w.xi.map(x=>`<li>${plink(x.name,`<b>${esc(x.name)}</b>`)}<small>${esc(x.team||'')}</small><span>${x.role==='bat'?icon('bat'):icon('ball')} ${esc(x.stat)}</span></li>`).join('');
+ const card=(x,k)=>`<div class="aw-c ${esc(x.key)}" style="--i:${k}"><span class="aw-e">${x.emoji}</span><div><small>${esc(x.title)}</small>${plink(x.ref||x.name,`<b>${esc(x.name)}</b>`)}<em>${esc(x.team||'')}</em></div><strong>${esc(x.stat)}</strong></div>`;
+ const xi=w.xi.map(x=>`<li>${plink(x.ref||x.name,`<b>${esc(x.name)}</b>`)}<small>${esc(x.team||'')}</small><span>${x.role==='bat'?icon('bat'):icon('ball')} ${esc(x.stat)}</span></li>`).join('');
  return `<div class="aw-grid">${w.list.map(card).join('')}</div>${xi?`<h3 class="pl-h">Team of the Tournament</h3><ol class="aw-xi">${xi}</ol><p class="muted c">Top 6 run-scorers and top 5 wicket-takers, from published matches.</p>`:''}`;
 }
 export function stats(){
  if(loading())return vhead('Statistics','Tournament Stats')+skelBoard();
  
- const a=aggregate(snaps()),t=a.totals;
+ const a=aggregate(snaps(),roster()),t=a.totals;
  const tiles=[['Matches',t.matches,'cal'],['Runs',t.runs,'bat'],['Wickets',t.wickets,'ball'],['Sixes',t.sixes,'zap']].map(([l,v,ic],k)=>`<div class="vtile vcard" style="--i:${k}"><em class="vt-ic">${icon(ic)}</em><span>${l}</span><strong>${roll(v,'t:'+l)}</strong></div>`).join('');
  
  const T=[['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']];
@@ -733,16 +738,19 @@ export function stats(){
 const plink=(ref,inner)=>`<a class="plink" href="#/v/player/${encodeURIComponent(ref)}">${inner}</a>`;
 export function player(name){
  if(loading())return vhead('Player','Player','','#/v/stats')+skelBoard();
- const c=careerOf(snaps(),name),back='#/v/stats';
- if(!c){const ok=name&&name.length<40&&!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(name);const sq=ok&&leagueModel().players.find(p=>p.name===name);   // in a published squad but yet to play: still has a page, and a QR for it
-  return vhead('Player',ok?name:'Player not found','',back)+banner()+(sq?`<section class="banner-p pv2 card">${vqr('player',sq.name,sq.name,1)}<div class="bp-bg" style="--h:${hueOf(sq.name)}"></div><div class="bp-in">${avatar(sq.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(sq.name)}</h1><div class="chips"><a class="chip link" href="#/v/team/${encodeURIComponent(sq.team)}">${esc(sq.team)}</a>${roleChips(sq)}</div></div></div></section>`:'')+`<div class="vcard"><p class="muted pad">No published matches for this player yet.</p></div>`}
+ const {name:asked,pid}=parseRef(name),back='#/v/stats',same=leagueModel().players.filter(p=>p.name.toLowerCase()===asked.toLowerCase());
+ /* an older link or QR code carries only the name: when several players have it, let the reader pick */
+ if(!pid&&same.length>1&&same.every(p=>p.ref!==p.name))return vhead('Player',asked,'',back)+banner()+`<p class="muted">More than one player has this name. Choose the team.</p><div class="pdir-grid mt">${same.map(vPlayerCard).join('')}</div>`;
+ const c=careerOf(snaps(),name,roster());
+ if(!c){const ok=asked&&asked.length<40&&!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(asked);const sq=ok&&(pid?same.find(p=>p.key===pid):same.find(p=>p.name===asked));   // in a published squad but yet to play: still has a page, and a QR for it
+  return vhead('Player',ok?asked:'Player not found','',back)+banner()+(sq?`<section class="banner-p pv2 card">${vqr('player',sq.ref,sq.name,1)}<div class="bp-bg" style="--h:${hueOf(sq.name)}"></div><div class="bp-in">${avatar(sq.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(sq.name)}</h1><div class="chips"><a class="chip link" href="#/v/team/${encodeURIComponent(sq.team)}">${esc(sq.team)}</a>${roleChips(sq)}</div></div></div></section>`:'')+`<div class="vcard"><p class="muted pad">No published matches for this player yet.</p></div>`}
  const t=(l,v,ic)=>`<div class="vtile vcard"><em class="vt-ic">${icon(ic)}</em><span>${l}</span><strong>${v}</strong></div>`,d=v=>v==null?'–':v;
  const b=c.bat,w=c.bowl,tab=['overview','batting','bowling','matches'].includes(S.pub.pTab)?S.pub.pTab:'overview';
  const logRow=x=>`<a class="plog" href="#/v/match/${encodeURIComponent(x.id)}"><span>${x.kind==='bat'?icon('bat'):icon('ball')}</span><b>${x.kind==='bat'?`${x.runs}${x.out?'*':''} <small>(${x.balls})</small>`:`${x.wkts}/${x.runs} <small>(${oversOf(x.balls,w.bp)})</small>`}</b><small>vs ${esc(x.vs)}</small></a>`;
  const logCard=rows=>`<div class="vcard plogs">${rows.map(logRow).join('')||'<p class="muted pad">Nothing yet.</p>'}</div>`;
  const batT=b.inns?`<div class="vtiles">${t('Runs',b.runs,'bat')}${t('Average',d(b.avg),'chart')}${t('Strike rate',d(b.sr),'zap')}${t('Best',b.hs+(b.hsNo?'*':''),'award')}${t('Fours',b.fours,'bat')}${t('Sixes',b.sixes,'zap')}${t('50s / 100s',b.fifties+' / '+b.hundreds,'star')}${t('Innings',b.inns,'cal')}</div>`:'';
  const bowlT=w.inns?`<div class="vtiles">${t('Wickets',w.wkts,'ball')}${t('Economy',d(w.econ),'chart')}${t('Average',d(w.avg),'chart')}${t('Best',w.best?w.best.w+'/'+w.best.r:'–','award')}${t('3+ wickets',w.threeW,'star')}${t('Overs',oversOf(w.balls,w.bp),'cal')}</div>`:'';
- const banner_=`<section class="banner-p pv2 card">${vqr('player',c.ref,c.name,1)}<div class="bp-bg" style="--h:${hueOf(c.name)}"></div><div class="bp-in">${avatar(c.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(c.name)}</h1><div class="chips">${c.teams.map(n=>`<a class="chip link" href="#/v/team/${encodeURIComponent(n)}">${esc(n)}</a>`).join('')}${roleChips(roleBook()(c.name,c.teams[0]))}<span class="chip">${c.matches} ${c.matches===1?'match':'matches'}</span></div><button class="btn sm" data-act="vplayershare" data-name="${esc(c.ref)}">${icon('share')}Share</button></div></div></section>`;
+ const banner_=`<section class="banner-p pv2 card">${vqr('player',c.ref,c.name,1)}<div class="bp-bg" style="--h:${hueOf(c.name)}"></div><div class="bp-in">${avatar(c.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(c.name)}</h1><div class="chips">${c.teams.map(n=>`<a class="chip link" href="#/v/team/${encodeURIComponent(n)}">${esc(n)}</a>`).join('')}${roleChips(same.find(p=>p.ref===c.ref)||roleBook()(c.name,c.teams[0]))}<span class="chip">${c.matches} ${c.matches===1?'match':'matches'}</span></div><button class="btn sm" data-act="vplayershare" data-name="${esc(c.ref)}">${icon('share')}Share</button></div></div></section>`;
  let body;
  if(tab==='overview')body=`<div class="stat-strip">${tile('Matches',c.matches)}${tile('Runs',b.runs||0)}${tile('Wickets',w.wkts||0)}${tile('Best score',b.inns?b.hs+(b.hsNo?'*':''):'–')}</div><div class="sect"><h2>Recent performances</h2></div>${logCard(c.log.slice(0,5))}`;
  else if(tab==='batting')body=batT||emptyCard('bat','No batting yet','This player has not batted in a published match.');
@@ -753,7 +761,7 @@ export function player(name){
 /* Two players side by side: #/v/compare/<player>|<player> */
 export function compare(arg){
  if(loading())return vhead('Compare players','Compare players','','#/v/stats')+skelBoard();
- const [x,y]=String(arg||'').split('|'),a=x&&careerOf(snaps(),x),b=y&&careerOf(snaps(),y),ag=aggregate(snaps());
+ const [x,y]=String(arg||'').split('|'),a=x&&careerOf(snaps(),x,roster()),b=y&&careerOf(snaps(),y,roster()),ag=aggregate(snaps(),roster());
  const refs=[...new Map([...ag.allBat,...ag.allBowl].map(p=>[p.ref,p])).values()].sort((p,q)=>p.name.localeCompare(q.name)||p.team.localeCompare(q.team));
  const pick=(k,cur,l)=>`<label class="cmp-p"><span>${l}</span><select data-change="vcmp" data-k="${k}"><option value="">Choose a player</option>${refs.map(p=>`<option value="${esc(p.ref)}"${cur&&cur.ref===p.ref?' selected':''}>${esc(p.name)} · ${esc(p.team)}</option>`).join('')}</select></label>`;
  const table=a&&b?`<div class="vcard cmp"><table><thead><tr><th scope="col" data-no-i18n>${plink(a.ref,esc(a.name))}</th><th scope="col"><span class="sr">Measure</span></th><th scope="col" data-no-i18n>${plink(b.ref,esc(b.name))}</th></tr></thead><tbody>${compareRows(a,b).map(r=>`<tr><td class="${r.best==='a'?'win':''}">${esc(r.a)}</td><th scope="row">${r.label}</th><td class="${r.best==='b'?'win':''}">${esc(r.b)}</td></tr>`).join('')}</tbody></table></div><p class="muted c">The better figure is in gold. Based on published matches.</p>`:emptyCard('users','Choose two players','Their batting and bowling figures appear side by side.');
@@ -761,7 +769,7 @@ export function compare(arg){
 }
 export const season=id=>loading()?vhead('Season','Season','','#/v/tournaments')+skelBoard():vhead('Season archive',seasonPage(id).title,'','#/v/tournaments')+`<div class="mt">${seasonPage(id).html}</div>`;
 export function sharePlayer(name){
- const c=careerOf(snaps(),name);if(!c)return;
+ const c=careerOf(snaps(),name,roster());if(!c)return;
  const parts=[];if(c.bat.inns)parts.push(`${c.bat.runs} runs`+(c.bat.avg!=null?` · avg ${c.bat.avg}`:'')+(c.bat.sr!=null?` · SR ${c.bat.sr}`:''));if(c.bowl.inns)parts.push(`${c.bowl.wkts} wickets`+(c.bowl.econ!=null?` · econ ${c.bowl.econ}`:''));
  const text=`🏏 ${c.name} (${c.teams.join(', ')})\n${parts.join('\n')}\n⏱ As of ${stampStr(new Date())}\n🔗 See full stats: ${pubUrl('player',c.ref)}`;
  const sh=openSheet('Share player',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-share>Share</button></div><details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to open this player</p><p class="mini muted c">Tap the QR code to share it</p></details>`,{cls:'sm'});
@@ -772,18 +780,18 @@ export function sharePlayer(name){
 export function rivalry(arg){
  const [a,b]=String(arg||'').split('~'),back='#/v/live';
  if(loading())return vhead('Rivalry','Rivalry','',back)+skelBoard();
- const r=rivalryOf(snaps(),a,b);
+ const r=rivalryOf(snaps(),a,b,roster());
  if(!a||!b||!r.played)return vhead('Rivalry',a&&b?`${a} vs ${b}`:'Rivalry','',back)+banner()+`<div class="vcard"><p class="muted pad">These teams have not played a finished match yet.</p></div>`;
  const tot=r.aWins+r.bWins+r.ties||1,pct=n=>Math.round(n*100/tot);
  const form=(t,f)=>`<div class="rv-form"><b>${esc(t)}</b><span>${f.map(x=>`<i class="rv-f ${x}" title="${x==='W'?'Won':x==='L'?'Lost':'Tied'}">${x}</i>`).join('')}</span></div>`;
  const meet=r.meetings.map(m=>`<a class="rv-m" href="#/v/match/${encodeURIComponent(m.id)}"><b>${esc(m.winner||'Tied')}</b><small>${esc(m.result)}</small>${icon('next')}</a>`).join('');
- const star=(ic,l,n,s)=>`<div class="vcard rv-star"><span class="gl-i">${icon(ic)}</span><div><small>${l}</small>${plink(n,`<b>${esc(n)}</b>`)}<em>${esc(s)}</em></div></div>`;
+ const star=(ic,l,n,s,ref)=>`<div class="vcard rv-star"><span class="gl-i">${icon(ic)}</span><div><small>${l}</small>${plink(ref||n,`<b>${esc(n)}</b>`)}<em>${esc(s)}</em></div></div>`;
  return vhead('Rivalry',`${a} vs ${b}`,`${r.played} meeting${r.played>1?'s':''}`,back)+banner()+`
  <div class="vcard rv-hero"><div class="rv-side"><strong>${r.aWins}</strong><span>${esc(a)}</span></div><div class="rv-mid"><small>${r.ties?`${r.ties} tied`:'vs'}</small></div><div class="rv-side"><strong>${r.bWins}</strong><span>${esc(b)}</span></div>
   <div class="rv-bar" role="img" aria-label="${esc(a)} ${r.aWins} wins, ${esc(b)} ${r.bWins} wins"><i class="a" style="width:${pct(r.aWins)}%"></i><i class="t" style="width:${pct(r.ties)}%"></i><i class="b" style="width:${pct(r.bWins)}%"></i></div></div>
  <div class="vcard rv-share"><button type="button" class="btn primary" data-act="vsshare" data-a="${esc(a)}" data-b="${esc(b)}">Share rivalry card</button></div>
  <div class="vcard"><h3 class="pl-h">Recent form</h3>${form(a,r.formA)}${form(b,r.formB)}</div>
- <div class="grid2">${r.topBat?star('bat','Top run-scorer in this rivalry',r.topBat.name,`${r.topBat.runs} runs · ${r.topBat.team}`):''}${r.topBowl?star('ball','Top wicket-taker in this rivalry',r.topBowl.name,`${r.topBowl.wkts} wickets · ${r.topBowl.team}`):''}</div>
+ <div class="grid2">${r.topBat?star('bat','Top run-scorer in this rivalry',r.topBat.name,`${r.topBat.runs} runs · ${r.topBat.team}`,r.topBat.ref):''}${r.topBowl?star('ball','Top wicket-taker in this rivalry',r.topBowl.name,`${r.topBowl.wkts} wickets · ${r.topBowl.team}`,r.topBowl.ref):''}</div>
  <div class="vcard"><h3 class="pl-h">Last meetings</h3><div class="rv-list">${meet}</div></div>`;
 }
 /* ---------- TEAMS · PLAYERS · TOURNAMENTS (public, view-only) ----------
@@ -794,7 +802,7 @@ const bUp=u=>String(u.tournament||'').split(' · ')[0].trim();
 const FRIENDLY='Friendly matches';
 
 function leagueModel(){
- const rows=snaps(),up=upcomingItems(),agg=aggregate(rows),rec=new Map(agg.teams.map(t=>[t.name,t]));
+ const rows=snaps(),up=upcomingItems(),squad=roster(),agg=aggregate(rows,squad),who=peopleIndex(rows,squad),rec=new Map(agg.teams.map(t=>[t.name,t]));
  const teams=new Map(),T=n=>{n=String(n||'').trim();if(!n||n==='TBD')return null;if(!teams.has(n))teams.set(n,{name:n,logo:'',players:new Set(),matches:[],upcoming:[],tours:new Set()});return teams.get(n)};
  for(const x of rows){const s=x.snap;
   [[s.teamA,s.teamALogo,'a'],[s.teamB,s.teamBLogo,'b']].forEach(([n,lg,k])=>{const t=T(n);if(!t)return;
@@ -805,12 +813,14 @@ function leagueModel(){
  }
  for(const st of S.pub.schedule?.teams||[]){const t=T(st.name);if(t&&st.logo&&!t.logo)t.logo=st.logo;if(t)st.players.forEach(p=>p&&t.players.add(p))}
  for(const u of up)[[u.home,u.homeLogo],[u.away,u.awayLogo]].forEach(([n,lg])=>{const t=T(n);if(!t)return;if(lg&&!t.logo)t.logo=lg;t.upcoming.push(u);t.tours.add(bUp(u)||FRIENDLY)});
- const bat=new Map(agg.allBat.map(b=>[b.name,b])),bowl=new Map(agg.allBowl.map(b=>[b.name,b]));
+ const bat=new Map(agg.allBat.map(b=>[b.key,b])),bowl=new Map(agg.allBowl.map(b=>[b.key,b])),roles=roleBook();
+ const row=(n,team)=>{const key=who.key(n,team);return{key,ref:who.ref(n,key),name:n,team,...roles(n,team),runs:bat.get(key)?.runs||0,wkts:bowl.get(key)?.wickets||0,played:bat.has(key)||bowl.has(key)}};
  const list=[...teams.values()].map(t=>({...t,players:[...t.players],live:t.matches.some(x=>isLive(x.snap)),rec:rec.get(t.name)||{played:0,won:0,lost:0,tied:0,runs:0,rr:0}})).sort((a,b)=>b.rec.won-a.rec.won||a.name.localeCompare(b.name));
- const seen=new Set(),players=[],roles=roleBook();
- for(const t of list)for(const n of t.players){if(seen.has(n))continue;seen.add(n);players.push({name:n,team:t.name,...roles(n,t.name),runs:bat.get(n)?.runs||0,wkts:bowl.get(n)?.wickets||0,played:bat.has(n)||bowl.has(n)})}
+ const seen=new Set(),players=[];
+ /* one card per person. A shared name that no squad or scorecard ties to a person (an old match squad) has its people listed already. */
+ for(const t of list)for(const n of t.players){const p=row(n,t.name);if(seen.has(p.key)||!p.key.includes('|')&&p.key.startsWith('n:')&&who.shared(n))continue;seen.add(p.key);players.push(p)}
  players.sort((a,b)=>b.runs-a.runs||b.wkts-a.wkts||a.name.localeCompare(b.name));
- return {teams:list,by:new Map(list.map(t=>[t.name,t])),players,bat,bowl};
+ return {teams:list,by:new Map(list.map(t=>[t.name,t])),players,row};
 }
 const pStat=p=>[p.runs?`${p.runs} runs`:'',p.wkts?`${p.wkts} wkts`:''].filter(Boolean).join(' · ')||(p.played?'–':'');
 const emptyCard=(ic,h,p)=>`<div class="vcard idle"><div class="idle-ball">${icon(ic)}</div><h3>${h}</h3><p class="muted">${p}</p></div>`;
@@ -820,7 +830,7 @@ const formOf=t=>t.matches.filter(x=>isDone(x.snap)).sort((a,b)=>(Date.parse(b.up
 const winPct=r=>r.played?Math.round(r.won*100/r.played):0;
 /* Same markup (and CSS) as the admin Teams / Players pages, so both sides look and behave alike. */
 const vSearch=ph=>`<label class="pdir-search">${icon('search')}<input class="search" data-input="vq" type="search" placeholder="${ph}" value="${esc(S.pub.q||'')}" aria-label="${ph}" maxlength="60" autocomplete="off"></label>`;
-const vPlayerCard=(p,i)=>`<a class="pcd" href="#/v/player/${encodeURIComponent(p.name)}" style="--h:${hueOf(p.name)};--i:${Math.min(i,12)}" aria-label="${esc([p.name,...roleText(p),p.team].join(', '))}"><div class="pcd-h">${avatar(p.name,'lg')}<div class="pcd-id"><b class="pcd-n">${esc(p.name)}</b><span class="pcd-t"><i></i>${esc(p.team)}</span></div>${icon('next','pcd-go')}</div>${p.role||p.tag?`<div class="pcd-tags">${roleChips(p)}</div>`:''}${p.played?`<div class="pcd-s"><span><b>${p.runs}</b><small>Runs</small></span><span><b>${p.wkts}</b><small>Wkts</small></span></div>`:`<div class="pcd-new">${icon('clock','chip-sm-ic')}Yet to play a match</div>`}</a>`;
+const vPlayerCard=(p,i)=>`<a class="pcd" href="#/v/player/${encodeURIComponent(p.ref)}" style="--h:${hueOf(p.name)};--i:${Math.min(i,12)}" aria-label="${esc([p.name,...roleText(p),p.team].join(', '))}"><div class="pcd-h">${avatar(p.name,'lg')}<div class="pcd-id"><b class="pcd-n">${esc(p.name)}</b><span class="pcd-t"><i></i>${esc(p.team)}</span></div>${icon('next','pcd-go')}</div>${p.role||p.tag?`<div class="pcd-tags">${roleChips(p)}</div>`:''}${p.played?`<div class="pcd-s"><span><b>${p.runs}</b><small>Runs</small></span><span><b>${p.wkts}</b><small>Wkts</small></span></div>`:`<div class="pcd-new">${icon('clock','chip-sm-ic')}Yet to play a match</div>`}</a>`;
 
 export function teams(){
  const tb=(a)=>tabs([['teams','Teams'],['players','Players']],a,'vbtab','fit');
@@ -846,9 +856,9 @@ export function team(name){
  const m=leagueModel(),t=m.by.get(name);
  if(!t)return vhead('Team',name&&name.length<60?name:'Team not found','',back)+banner()+`<div class="mt">${emptyCard('users','Team not found','It may not have any published matches yet.')}</div>`;
  const tab=['overview','squad','stats'].includes(S.pub.teamTab)?S.pub.teamTab:'overview',r=t.rec,f=formOf(t);
- const roles=roleBook(),squad=t.players.map(n=>({name:n,team:t.name,...roles(n,t.name),runs:m.bat.get(n)?.runs||0,wkts:m.bowl.get(n)?.wickets||0,played:m.bat.has(n)||m.bowl.has(n)})).sort((a,b)=>b.runs+b.wkts*20-a.runs-a.wkts*20||a.name.localeCompare(b.name));
+ const squad=t.players.map(n=>m.row(n,t.name)).sort((a,b)=>b.runs+b.wkts*20-a.runs-a.wkts*20||a.name.localeCompare(b.name));
  const bestBat=squad.filter(p=>p.runs>0).sort((a,b)=>b.runs-a.runs)[0],bestBowl=squad.filter(p=>p.wkts>0).sort((a,b)=>b.wkts-a.wkts)[0];
- const star=(k,p,v,u)=>p?`<a class="perf card" href="#/v/player/${encodeURIComponent(p.name)}"><span class="eyebrow">${k}</span><div class="pf-main">${avatar(p.name,'lg')}<div><b>${esc(p.name)}</b><small>${esc(t.name)}</small></div><strong>${v}<em>${u}</em></strong></div></a>`:'';
+ const star=(k,p,v,u)=>p?`<a class="perf card" href="#/v/player/${encodeURIComponent(p.ref)}"><span class="eyebrow">${k}</span><div class="pf-main">${avatar(p.name,'lg')}<div><b>${esc(p.name)}</b><small>${esc(t.name)}</small></div><strong>${v}<em>${u}</em></strong></div></a>`:'';
  const opp=s=>s.teamA===name?s.teamB:s.teamA,sc=s=>{const i=inningsOf(s,name);return i?`${i.runs}/${i.wickets}`:''};
  const mr=x=>{const s=x.snap,live=isLive(s);return `<a class="vli" href="#/v/match/${esc(x.id)}"><span class="vli-m"><b>vs ${esc(opp(s))}</b><small>${esc(live?'Live now':isDone(s)?(s.result||'Completed'):'Not started')}</small></span><span class="vli-r">${live?'<span class="chip live">LIVE</span>':esc(sc(s))}</span>${icon('next','chev')}</a>`};
  const ur=u=>`<div class="vli"><span class="vli-m"><b>vs ${esc(u.home===name?u.away:u.home)}</b><small>${esc([vfxDate(u.startsAt,true)||'Date TBD',u.venue].filter(Boolean).join(' · '))}</small></span></div>`;

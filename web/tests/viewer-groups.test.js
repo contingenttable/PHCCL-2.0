@@ -7,6 +7,7 @@ const dom=new JSDOM('<!doctype html><body></body>');
 for(const k of['window','document','navigator'])if(!(k in globalThis)||k==='window'||k==='document')try{Object.defineProperty(globalThis,k,{value:dom.window[k]??dom.window,configurable:true})}catch{}
 const {S}=await import('../state.js');
 const VW=await import('../viewer.js');
+const {pubId,parseRef}=await import('../pubid.js');
 const {buildScheduleSnapshot,scheduleOf,SCHEDULE_ID}=await import('../cloud.js');
 
 const mkDb=()=>{
@@ -152,11 +153,40 @@ test('playing roles and captaincy reach every public page that lists a player',(
 });
 test('only the known role words are published, never other text or private fields of a player',()=>{
  const db=mkDb();Object.assign(db.players[0],{role:'<b>call 98350</b>',designation:'a@b.in',email:'x@y.in',mobile:'9835000000',office:'Block 4',legalName:'Full Name'});
- const s=buildScheduleSnapshot(db);assert.deepEqual(s.teams[0],{name:'Alpha',players:['Player 1','Player 2'],roles:['',''],tags:['','']});
+ const s=buildScheduleSnapshot(db);assert.deepEqual(s.teams[0],{name:'Alpha',players:['Player 1','Player 2'],roles:['',''],tags:['',''],codes:db.players.slice(0,2).map(p=>pubId(p.id))});
  const got=scheduleOf([{id:SCHEDULE_ID,score_snapshot:{type:'schedule',items:[],teams:[{name:'A',players:['P'],roles:['<img>'],tags:[{}]},{name:'Old',players:['Q']}]}}]);
  assert.deepEqual(got.teams.map(t=>[t.roles,t.tags]),[[[''],['']],[[],[]]],'bad and older published rows are read safely');
 });
 test('a name in two squads takes the role of the team being shown, and none when the team is unknown',()=>{
  const db=mkDb();db.players[0].role='Batter';Object.assign(db.players[2],{name:'Player 1',role:'Bowler'});load(db);
  S.pub.teamTab='squad';assert.match(VW.team('Alpha'),/Batter/);assert.ok(!/Batter/.test(VW.team('Bravo')));S.pub.teamTab='overview';
+});
+const namesakes=()=>{const db=mkDb();for(const i of[0,2,5])db.players[i].name='Amit Kumar';db.players[0].role='Batter';db.players[2].role='Bowler';return db};
+const inn=(batting,bowling,bat,bowl)=>({batting,bowling,runs:0,wickets:0,balls:6,overs:'1.0',batters:bat.map(([name,runs,id])=>({name,pid:id&&pubId(id),runs,balls:6,fours:0,sixes:0,out:null})),bowlers:bowl.map(([name,wickets,id])=>({name,pid:id&&pubId(id),balls:6,runs:3,wickets}))});
+const cards=h=>[...h.matchAll(/<a class="pcd" href="#\/v\/player\/([^"]+)"[\s\S]*?<\/a>/g)].map(m=>({ref:decodeURIComponent(m[1]),html:m[0]}));
+test('players who share a name are listed once each, with their own team, page and figures',()=>{
+ load(namesakes());
+ S.pub.rows=[{id:'m1',updated_at:'2026-01-09T10:00:00Z',score_snapshot:{teamA:'Alpha',teamB:'Bravo',status:'completed',winner:'Alpha',innings:[inn('Alpha','Bravo',[['Amit Kumar',41,'p1']],[['Amit Kumar',3,'p3']])]}}];
+ const was=globalThis.PHCCL_PUBLIC_CLOUD;globalThis.PHCCL_PUBLIC_CLOUD={url:'/_c',key:'k'};
+ try{
+  S.pub.bTab='players';const all=cards(VW.teams()),amit=all.filter(c=>c.html.includes('<b class="pcd-n">Amit Kumar'));
+  assert.equal(all.length,6);assert.equal(amit.length,3);assert.equal(new Set(amit.map(c=>c.ref)).size,3);
+  const by=id=>amit.find(c=>parseRef(c.ref).pid===pubId(id));
+  assert.match(by('p1').html,/<b>41<\/b><small>Runs<\/small><\/span><span><b>0</);assert.match(by('p3').html,/<b>0<\/b><small>Runs<\/small><\/span><span><b>3</);assert.match(by('p6').html,/Yet to play/);
+  S.pub.teamTab='squad';assert.match(VW.team('Bravo'),/<b>3<\/b><small>Wkts/);assert.match(VW.team('Delta'),/Yet to play/);S.pub.teamTab='overview';
+  const one=VW.player(by('p1').ref);assert.match(one,/Alpha/);assert.ok(!one.includes('Bravo</a>')&&/Batter/.test(one)&&!/Bowler/.test(one));
+  assert.match(VW.player(by('p6').ref),/No published matches for this player yet/);assert.match(VW.player(by('p6').ref),/Delta/);
+  assert.equal(cards(VW.player('Amit Kumar')).length,3,'a link with only the name lets the reader choose');
+  S.pub.mtab='scorecard';const sc=VW.match('m1');S.pub.mtab='summary';for(const id of['p1','p3'])assert.ok(sc.includes('Amit%20Kumar~'+pubId(id)),'the scorecard links to the right one');
+  assert.equal(VW.player('Player 2').includes('~'),false,'a name nobody shares keeps its short link');
+ }finally{globalThis.PHCCL_PUBLIC_CLOUD=was}
+});
+test('squads published before player codes: namesakes are still listed under each team, and their name link works',()=>{
+ load(namesakes());for(const t of S.pub.schedule.teams)t.codes=[];
+ S.pub.bTab='players';assert.equal(cards(VW.teams()).length,6);assert.match(VW.player('Amit Kumar'),/No published matches/);
+});
+test('a player who changed team, or has no code in an old match, is still one person',()=>{
+ const db=mkDb();load(db);S.pub.rows=[{id:'m1',updated_at:'2026-01-09T10:00:00Z',score_snapshot:{teamA:'Alpha',teamB:'Bravo',status:'completed',innings:[inn('Alpha','Bravo',[['Player 4',12]],[])]}}];
+ const was=globalThis.PHCCL_PUBLIC_CLOUD;globalThis.PHCCL_PUBLIC_CLOUD={url:'/_c',key:'k'};
+ try{S.pub.bTab='players';const c=cards(VW.teams()).filter(x=>x.html.includes('Player 4'));assert.equal(c.length,1);assert.match(c[0].html,/<b>12<\/b>/)}finally{globalThis.PHCCL_PUBLIC_CLOUD=was}
 });
