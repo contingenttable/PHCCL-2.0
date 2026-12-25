@@ -16,7 +16,6 @@ import {ledPhoto} from './ledcard.js';
 import {ledStatus} from './api/_led.js';
 import {ledEvents,putFeed,simRow} from './led-events.js';
 import {led as ledSet} from './led-settings.js';
-import {faceHtml} from './led-face.js';
 import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
@@ -543,8 +542,7 @@ function ledSoon(it,id,toss,extra="",snap=null){
  const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
  const side=(n,logo)=>`<div class="led-team" style="--h:${hue(n)}">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
  const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
- const r=rivalryOf(h2hRows(),it.home,it.away),foe=(n,logo,wins)=>({name:n,wins,crest:teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')});
- const face=pp||!it.home||!it.away?'':faceHtml({a:foe(it.home,it.homeLogo,r.aWins),b:foe(it.away,it.awayLogo,r.bWins),played:r.played,ties:r.ties});
+ const r=rivalryOf(h2hRows(),it.home,it.away),face=!pp&&!!it.home&&!!it.away;
  const logo=(n,l)=>l||S.db.teams.find(t=>t.name===n)?.logo||'',record=!r.played?'First meeting':`${it.home} ${r.aWins}, ${it.away} ${r.bWins}${r.ties?`, ${r.ties} tied`:''}`;
  putFeed({id,state:'soon',teams:[{name:it.home,logo:logo(it.home,it.homeLogo)},{name:it.away,logo:logo(it.away,it.awayLogo)}],face,record,snap,startsAt:pp?0:new Date(String(it.startsAt||'').replace(' ','T')).getTime()||0,bug:{name:it.tournament||'PHCCL'},...(snap?ledEvents(id,snap):{})});
  return ledShell({id,extra,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,

@@ -17,11 +17,11 @@ const strokes=(g,w,h,n,rnd,vertical,ink)=>{for(let i=0;i<n;i++){g.strokeStyle=in
 
 export const PAL={black:0x05070C,navy:0x0B1428,deep:0x101F3F,gold:0xE2B866,champagne:0xF0D9A8,silver:0xD5DBE4,green:0x9CCB3B,ivory:0xF3E9D2,crimson:0x7A1022};
 
-/* What polished metal sees: a dark arena with banks of floodlights and one warm strip. Turning scene.environmentRotation makes light run along the letters. */
+/* What polished metal sees: a bright sky with white cloud and one warm strip. Turning scene.environmentRotation makes light run along the letters. */
 export function arenaLight(renderer){
- const s=new THREE.Scene(),pm=new THREE.PMREMGenerator(renderer);s.background=new THREE.Color(0x141B2C);
+ const s=new THREE.Scene(),pm=new THREE.PMREMGenerator(renderer);s.background=new THREE.Color(0x6A7078);
  const panel=(x,y,z,w,h,color,k)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new THREE.Color(color).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
- panel(-6,5,5,3.2,1.6,0xffffff,16);panel(6.5,4.5,3.5,2.4,1.6,0xfff1da,13);panel(0,8,1,9,1.1,0xffffff,7);panel(-7,1,-3,1,6,0xbcd2ff,6);panel(7,1.5,-4,1.1,6,0xffe2b0,6);panel(1.5,1.2,9,10,.5,0xfff6e6,3.2);panel(0,-6,2,14,8,0x16233f,.9);panel(0,3,-9,12,2.2,0x9fb7e8,2);panel(-3.4,2.2,8,2.6,4.4,0xfff3dc,4.2);panel(4.2,-1.2,8,1.6,3,0xdfe8ff,2.2);panel(0,-2.6,8,9,.7,0xffe3b4,2.4);
+ panel(-6,5,5,3.2,1.6,0xffffff,16);panel(6.5,4.5,3.5,2.4,1.6,0xfff1da,13);panel(0,8,1,9,1.1,0xffffff,7);panel(-7,1,-3,1,6,0xbcd2ff,6);panel(7,1.5,-4,1.1,6,0xffe2b0,6);panel(1.5,1.2,9,10,.5,0xfff6e6,3.2);panel(0,-6,2,14,8,0x5c5a3c,1);panel(0,3,-9,12,2.2,0x9fb7e8,2);panel(-3.4,2.2,8,2.6,4.4,0xfff3dc,4.2);panel(4.2,-1.2,8,1.6,3,0xdfe8ff,2.2);panel(0,-2.6,8,9,.7,0xffe3b4,2.4);
  const t=pm.fromScene(s,.025).texture;pm.dispose();s.traverse(o=>{o.geometry?.dispose();o.material?.dispose()});return t;
 }
 
