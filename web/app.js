@@ -79,7 +79,9 @@ export function applyTheme(){const pref=localStorage.getItem('phccl-theme')||'au
 mq.addEventListener?.('change',applyTheme);
 
 /* ---------- notices ---------- */
-let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.textContent=friendlyErr(msg);t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
+let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.replaceChildren(friendlyErr(msg));t.className='toast show '+kind;clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),ms)};
+/* A message with one thing to do about it (the button works while the message is on screen) */
+const noticeAct=(msg,label,fn)=>{notice(msg,'ok',6000);const t=$('#toast'),b=document.createElement('button');b.type='button';b.className='btn sm';b.textContent=label;b.onclick=()=>{t.classList.remove('show');fn()};t.append(b)};
 
 /* ---------- routing / rendering ----------
    Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
@@ -553,11 +555,11 @@ async function pickRole(role){
  const prevBowler=p.balls>0&&p.balls%bp===0?commentary(inn,m.rules).at(-1)?.e.bowlerId:null,max=m.rules.maxOversPerBowler;
  const cands=squadFor(S.db,m,isBowl?inn.bowling:inn.batting).map(id=>{
   if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}else if(cantPlay(m,id,'bowl')){dis=true;note=cantPlay(m,id,'bowl')}
-   return{id,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
+   return{id,today:!!used,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
   const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}else if(cantPlay(m,id,'bat')){dis=true;note=cantPlay(m,id,'bat')}else if(z?.retired){note='Retired hurt · may return'}
   return{id,sub:z?`${z.runs} (${z.balls})`:'Yet to bat',disabled:dis,note}});
  const label={striker:'Select striker',nonStriker:'Select non-striker',bowler:'Select bowler'}[role];
- const r=await pickPlayer(label,cands,{hint:`${isBowl?name(inn.bowling):name(inn.batting)} squad`});
+ const r=await pickPlayer(label,cands,{bowling:isBowl,hint:`${isBowl?name(inn.bowling):name(inn.batting)} squad`});
  if(!r)return false;let id=r.id;if(r.newName){id=player(S.db,r.newName,isBowl?inn.bowling:inn.batting);addToRoster(isBowl?inn.bowling:inn.batting,id)}
  try{setPosition(inn,role,id,m)}catch(err){notice(err.message,'bad');return false}
  persist();render();return true;
@@ -756,7 +758,19 @@ const A={
  async setup(){await ensurePlayers()},
  pick(el){return pickRole(el.dataset.role)},
  run(el){if(+el.dataset.v===6&&el.getBoundingClientRect){FX.burstAt(el);FX.floatAt(el,'+6');FX.flash('six')}else if(+el.dataset.v===4&&el.getBoundingClientRect){FX.floatAt(el,'+4');FX.flash('four')}else if(+el.dataset.v>0){FX.floatAt(el,'+'+el.dataset.v)}return addBall({bat:+el.dataset.v})},
- async extra(el){const d=await extrasSheet(el.dataset.v);if(d)await addBall(d)},
+ /* A plain wide is the commonest extra, so it is scored on the tap. Runs taken on it are added from the message, while it is still the last ball. */
+ async extra(el){
+  const c=current(),rules=c?.m.rules;
+  if(el.dataset.v!=='wide'){const d=await extrasSheet(el.dataset.v,rules);if(d)await addBall(d);return}
+  const lastId=()=>current()?.inn.events.filter(e=>e.type==='ball').at(-1)?.id,before=lastId();
+  await addBall(wideEvent(rules,0));
+  const id=lastId();if(!id||id===before||current().inn!==c.inn||c.inn.status!=='live')return;
+  noticeAct('Wide added','Add runs',async()=>{
+   if(current()?.inn!==c.inn||lastId()!==id)return notice('The next ball is already scored. Use Undo to change the wide');
+   const d=await extrasSheet('wide',rules);if(!d||lastId()!==id||(d.wide===wideEvent(rules,0).wide))return;
+   try{undoBall(S.db,c.m,'Runs taken on the wide')}catch(err){return notice(err.message,'bad')}
+   await addBall(d)});
+ },
  async overthrow(el){const d=await overthrowSheet(current()?.m.rules);if(d)await addBall(d)},
  async wicket(){
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
@@ -1211,7 +1225,7 @@ const A={
  export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${localDay()}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  theme(el){localStorage.setItem('phccl-theme',el.dataset.v);applyTheme();render()},
  accent(el){setAccent(el.dataset.v);render()},
- ledview:el=>{const m=S.db.matches.find(x=>x.id===el.dataset.id);if(!m)return;m.ledView=el.dataset.v||undefined;m.updatedAt=new Date().toISOString();save()},
+ ledview:el=>{const m=S.db.matches.find(x=>x.id===el.dataset.id);if(!m)return;m.ledView=el.dataset.v||undefined;m.updatedAt=new Date().toISOString();save();const d=$('.mh-more');if(d)d.open=true}   /* the list stays open, so the new choice shows */,
  langtoggle(){setLang(getLang()==='hi'?'en':'hi');location.reload()},
  themetoggle(el){const cur=document.documentElement.dataset.theme,go=()=>{localStorage.setItem('phccl-theme',cur==='dark'?'light':'dark');applyTheme();if(['settings','me'].includes(route().page))render()};
   if(!document.startViewTransition||reduced()||!el?.getBoundingClientRect)return go();
