@@ -621,4 +621,71 @@ body[data-mode=scorer] .mhero .mh-more{margin-top:6px;padding-top:0}
  .fxc-meta{gap:4px 12px}
 }
 @media(max-width:400px){.fx-a:has(.fx-xi)>.btn.primary .ic{display:none}}
+/* ── one look for the same thing on every page (public and studio). The LED board has its own styles and is not touched here ── */
+/* page title: one size; small line above it: one style; the bar above a match, team or player */
+:is(.phead,.vhead,.vbar) h1,html body .vhead:has(>.icon-btn) h1{font-size:clamp(22px,3vw,28px);line-height:1.2;letter-spacing:-.02em}
+.bp-t h1{font-size:clamp(22px,3.2vw,32px);line-height:1.15}
+:is(.phead,.vhead) .eyebrow{display:block;margin-bottom:4px;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+.vhead .eyebrow:before{content:none}
+body #view>:is(.pbar,.vbar,.phead,.vhead){margin:0 0 var(--sp-4);padding:0;border:0;min-height:44px}
+.pbar{display:flex;align-items:center;gap:var(--sp-1)}
+.pbar>.icon-btn{margin-left:-10px}
+.pbar-t{flex:1;min-width:0;font:800 17px/1.3 Manrope,'Noto Sans Devanagari',system-ui,sans-serif;letter-spacing:-.01em}
+.phead>.icon-btn,.vhead>.icon-btn{margin-left:-10px}
+body[data-mode=viewer] #view>.vbar>h1{flex:1 1 0;min-width:0}
+@media(max-width:520px){.sync-pill{padding:6px 10px;gap:6px;letter-spacing:.02em}}
+body[data-mode=viewer] #view>.vbar>.sync-pill{order:1;margin-left:auto}
+body[data-mode=viewer] #view>.vbar>.seg{order:2;flex:1 1 100%;max-width:none}
+@media(min-width:900px){
+ body[data-mode=viewer] #view>.vbar>h1{flex:0 0 auto}
+ body[data-mode=viewer] #view>.vbar>.seg{order:1;flex:0 1 460px;margin-left:var(--sp-4)}
+ body[data-mode=viewer] #view>.vbar>.sync-pill{order:2}
+}
+/* section headings: one size on the page, one inside cards */
+#view h2:not(:is(.acct-hero-t,.vt-hero,.tour-h) h2){font-size:17px;font-weight:800;letter-spacing:-.01em}
+#view .tour-h h2{font-size:20px;font-weight:800;letter-spacing:-.01em}
+#view :is(.card,.vcard,.set-card) h3:not(.idle h3,.sub),#view h3.pl-h{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+body[data-mode=viewer] .glance h3{text-transform:none;letter-spacing:-.01em;opacity:1}
+/* buttons: small ones share one height, form choices and tiles lie flat like every other control */
+.btn.sm{min-height:44px}
+body[data-mode=viewer] .mhero>.row.c.mh-act .btn{min-height:44px;height:44px;font-size:14px}
+@media(max-width:520px){body[data-mode=viewer] .mhero>.row.c.mh-act{flex-wrap:nowrap}body[data-mode=viewer] .mhero>.row.c.mh-act .btn{flex:1 1 auto;padding:0 8px;font-size:13.5px}}
+body[data-mode=viewer] .mhero>.row.c.mh-act .btn .ic{width:18px;height:18px}
+.opt,.opt.on,.theme-tile.on,.act-tile,.act-tile.primary,.set-ic{box-shadow:none}
+.opt{min-height:44px;background:var(--surface-3);border-color:var(--line-2);font-weight:600}
+.opt.on{background:var(--acc);border-color:var(--acc);font-weight:700}
+/* tabs inside Settings look like every other tab strip */
+.set-tabs{padding:var(--sp-1);gap:2px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--seg-track);box-shadow:none}
+.set-tab{min-height:44px;border-radius:calc(var(--r-sm) - 3px);font-size:13.5px;font-weight:600}
+.set-tab.on{background:var(--seg-on);color:var(--text);box-shadow:0 0 0 1px var(--line-2)}
+.set-card::before{content:none}
+/* filter chips: team filter on Live, team filter on Players, result filter in Search */
+:is(.fchip,.pchip,.gs-tabs button){min-height:44px;font:600 13px/1.2 'DM Sans','Noto Sans Devanagari',system-ui,sans-serif;background:var(--surface);color:var(--muted);border:1px solid var(--line-2)}
+.fchip{padding-inline:14px}
+:is(.fchip,.pchip,.gs-tabs button).on{background:var(--acc-soft);color:var(--acc-text);border-color:var(--acc)}
+:is(.pchip.on b,.gs-tabs button.on em){background:var(--surface-3);color:var(--text)}
+@media(hover:hover) and (pointer:fine){:is(.fchip,.pchip,.gs-tabs button){min-height:40px}}
+/* number tiles and tables */
+.vtile>span{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.vtile strong{font-size:clamp(22px,3vw,28px)}
+.vtbl :is(th,td){font-size:14px}.vtbl th{font-size:12px}
+.vs{background:none;border:0;padding:0;font-weight:700;letter-spacing:.06em}
+/* the first heading in a card starts at the card's own padding, and the match report keeps its distance from the tabs */
+#view :is(.card,.vcard)>:is(.pl-h,.ovh):first-child{margin-top:0}
+#watchSlot>.report:last-child{margin-bottom:var(--sp-4)}
+body[data-mode=viewer] .card.comm.full:has(>.ovh:first-child){padding-top:0;overflow:hidden}
+.pdir-search input.search{border-radius:var(--r-sm)}
+/* sheets */
+.gs-sheet .sheet-head h2{font-size:20px;letter-spacing:-.02em;text-transform:none;color:var(--text)}
+.sheet :is(.xi-pick,.rd-row){text-transform:none;letter-spacing:0}
+.rd-search{padding-right:0;overflow:hidden}.rd-search input,.rd-search input:focus{border:0;box-shadow:none;margin:0}
+input[type=file]::file-selector-button{min-height:32px;margin-right:10px;padding:0 12px;border:1px solid var(--line-2);border-radius:var(--r-xs);background:var(--surface-3);color:var(--text);font:600 13px 'DM Sans',system-ui,sans-serif}
+.sheet{max-height:min(90vh,90dvh)}
+/* ── nothing may end up behind a bar ── */
+/* the last row of every page scrolls clear of the bottom menu, whose height is 60px plus the phone's own safe area */
+@media(max-width:699px){body main,body[data-mode=viewer] main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+/* the score card scrolls away with the page and only the tabs stay: pinned, it covered the tabs and up to half of a small phone */
+.mh-compact,.mhero.mh-compact{position:relative;top:auto;z-index:auto;border:1px solid var(--line);border-radius:var(--r-md)}
+/* the studio preview never grows taller than the window it is pinned in */
+@media(min-width:1000px){.bs-mon{max-height:calc(100vh - var(--toph,61px) - 20px);overflow-y:auto}}
 }

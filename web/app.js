@@ -97,7 +97,7 @@ const noticeAct=(msg,label,fn)=>{notice(msg,'ok',6000);const t=$('#toast'),b=doc
 let STUDIO=null;
 const studioPage=arg=>{if(!STUDIO){import('./studio-ui.js').then(m=>{STUDIO=m;if(route().page==='broadcast'){lastKey='';render()}}).catch(()=>notice('Could not load the studio. Check the connection and try again','bad'));return '<div class="boot" role="status" aria-label="Loading"><i></i><i></i><i></i></div>'}return STUDIO.shell(arg)};
 const PAGES={broadcast:studioPage,me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),lineup:()=>W.lineup(),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
-const NAVKEY={match:'matches',team:'teams',player:'teams'};
+const NAVKEY={match:'matches',team:'teams',player:'teams',lineup:'teams'};
 const TITLE={broadcast:'Broadcast Studio',me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',lineup:'Playing XI',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
 
 /* Role-based page access — returns true if the current user can see this page */
@@ -255,6 +255,7 @@ export function render(){
  }
  catch(err){console.error(err);view.innerHTML=`<div class="card pad"><h3>Something went wrong</h3><p class="muted">${esc(friendlyErr(err.message))}</p><a class="btn" href="#/v/live">Go home</a></div>`}
  document.querySelectorAll('[data-nav]').forEach(a=>{const on=r.mode==='scorer'&&a.dataset.nav===(NAVKEY[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+ document.querySelector('.more-btn')?.classList.toggle('on',r.mode==='scorer'&&['teams','tournaments'].includes(NAVKEY[page]||page));   // on a phone these two live under More
  document.querySelectorAll('[data-vnav]').forEach(a=>{const on=(r.mode==='viewer'||r.mode==='broadcast')&&a.dataset.vnav===({recent:'live',upcoming:'live',team:'teams',tournament:'tournaments'}[page]||page);a.classList.toggle('on',on);on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
  document.title=r.mode==='qm-toss'?'Match toss · PHCCL':r.mode==='qm-invite'?'Scoring invite · PHCCL':r.mode==='broadcast'?`Live · PHCCL`:r.mode==='viewer'?`${VW.TITLES[page]} · PHCCL Live`:r.mode==='gate'?'Scorer sign-in · PHCCL':`${TITLE[page]} · PHCCL`;
  if(key!==lastKey){FX.progress();window.scrollTo({top:0,behavior:'instant'})}else window.scrollTo({top:keep,behavior:'instant'});lastKey=key;fixHeadings();

@@ -27,9 +27,9 @@ const label=id=>PRESETS.find(p=>p[0]===id)?.[1]||'';
 
 export function shell(id){
  const list=choices();
- if(!list.length)return head('Broadcast Studio')+empty('No match to broadcast','Start or schedule a match first. Its graphics then appear here.','<a class="btn primary" href="#/score">Go to scoring</a>');
+ if(!list.length)return head('Broadcast Studio',{eyebrow:'Live graphics'})+empty('No match to broadcast','Start or schedule a match first. Its graphics then appear here.','<a class="btn primary" href="#/score">Go to scoring</a>');
  const cur=list.find(x=>x.id===id)||list.find(x=>x.live)||list[0];
- return `${head('Broadcast Studio',{sub:'Graphics for OBS and YouTube Live'})}<div class="bs" id="bsRoot" data-id="${esc(cur.id)}">
+ return `${head('Broadcast Studio',{eyebrow:'Live graphics',sub:'Graphics for OBS and YouTube Live'})}<div class="bs" id="bsRoot" data-id="${esc(cur.id)}">
  <label class="bs-pick"><span>Match</span><select data-bs="match">${list.map(x=>`<option value="${esc(x.id)}"${x.id===cur.id?' selected':''}>${esc(x.label)}${x.live?' · live':''}</option>`).join('')}</select></label>
  <div class="bs-grid"><section class="bs-main">
   <div class="card bs-mon"><div class="bs-mon-h"><div class="seg fit" role="tablist" style="--n:2"><button role="tab" data-bs="mon" data-v="draft" aria-selected="true">Preview</button><button role="tab" data-bs="mon" data-v="air" aria-selected="false">On air</button></div><select data-bs="bg" aria-label="Preview background"><option value="field">Ground</option><option value="dark">Dark</option><option value="light">Light</option></select></div>
