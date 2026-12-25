@@ -70,6 +70,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/v1/:path*",
+      "destination": "/api/v1?p=:path*"
+    },
+    {
       "source": "/_c/:path*",
       "destination": "/api/c?p=:path*"
     },
