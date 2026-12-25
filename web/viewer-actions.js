@@ -30,6 +30,7 @@ export function makeViewerActions({notice,swapTab}){
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
   vplayershare(el){VW.sharePlayer(el.dataset.name)},
   vfollow(el){const on=VW.toggleFollow(el.dataset.t);notice(on?`Following ${el.dataset.t}`:`Unfollowed ${el.dataset.t}`,'ok');swapTab(el)},
+  vmine(el){const on=VW.toggleMine();if(on===null)return notice('Tap a team first to follow it');swapTab(el)},
   vcal(el){const ok=VW.addToCalendar(el);notice(ok?'Calendar file downloaded':'No match time set yet',ok?'ok':'bad')},
   vexport(el){VW.exportMatch(el.dataset.id)},
   vtab(el){

@@ -15,6 +15,7 @@ export function cardModel(row){
   const started=inn.some(i=>i.balls>0),hasRes=!!S(x.result,120);
   /* No ball bowled and no result text = not started, whatever the status field says (a bad 'completed' must never show as a finished match).
      A recorded winner / tie / result text on a non-live status still means the match is over. */
+  const postponed=x.status==='postponed'&&!started;
   const done=(x.status==='completed'&&(started||hasRes))||(hasRes&&(!!x.winner||!!x.tie));
   const live=started&&!done;
   const cur=[...inn].reverse().find(i=>i.live)||inn.at(-1);
@@ -23,7 +24,7 @@ export function cardModel(row){
     if(live&&cur){
       if(cur.target){const need=Math.max(0,cur.target-cur.runs),left=Math.max(0,(cur.ovs||N(x.overs))*(N(x.bp)||6)-cur.balls);line=need>0?`${cur.batting} need ${need} from ${left} balls`:'Target reached'}
       else line=`${cur.batting} batting · CRR ${cur.runRate.toFixed(2)}`;
-    }else line=done?'Match completed':started?'Live':'Match not started yet';
+    }else line=postponed?'Match postponed':done?'Match completed':started?'Live':'Match not started yet';
   }
   /* Pair each team with ITS innings. Match by name (ignoring case / spacing); a team whose name does not match any innings
      (renamed team, odd spacing) takes the next innings nobody else claimed, so a side that batted is never shown as "Yet to bat". */
@@ -33,7 +34,7 @@ export function cardModel(row){
   const sides=teams.map((name,k)=>{const i=claim[k]!==null?inn[claim[k]]:null;return{name,logo:logos[k],win:!!x.winner&&nk(x.winner)===nk(name),batting:!!i&&live&&i.live,score:i&&i.balls>0?`${i.runs}/${i.wickets}`:'—',overs:i&&i.balls>0?`(${i.overs})`:'Yet to bat'}});
   const meta=[S(x.tournament)||'Friendly',N(x.overs)?`${N(x.overs)} ov`:'',S(x.venue)].filter(Boolean).join(' · ');
   const state=done?'RESULT':live?'LIVE':'UPCOMING';
-  return{state,sides,line,meta,title:`${teams[0]} vs ${teams[1]}`,asOf:S(x.updatedAt,40),at:S(x.scheduledAt,40)||S(x.startedAt,40)};
+  return{state,sides,line,meta,title:`${teams[0]} vs ${teams[1]}`,asOf:S(x.updatedAt,40),at:postponed?'':S(x.scheduledAt,40)||S(x.startedAt,40)};
 }
 
 /* Match date for the server-rendered link preview (the server runs in UTC, so it states the league's own clock explicitly).
@@ -54,7 +55,7 @@ export function whenIST(v){
 /* plain-text summary for <title> / og:description / WhatsApp */
 export function describe(m){
   const sc=m.sides.filter(s=>s.score!=='—').map(s=>`${s.name} ${s.score} ${s.overs}`.trim());
-  return{title:`${m.state==='LIVE'?'🔴 LIVE · ':''}${m.title} · ${SITE}`,description:[...sc,m.line,whenIST(m.at)].filter(Boolean).join(' · ')};
+  return{title:`${m.state==='LIVE'?'🔴 LIVE · ':''}${m.title} · ${SITE}`,description:[...sc,m.state==='UPCOMING'&&m.at?'':m.line,whenIST(m.at),m.state==='UPCOMING'?m.meta:''].filter(Boolean).join(' · ')};
 }
 
 const h=(type,style,children,extra={})=>({type,props:{style:{display:'flex',...style},children,...extra}});

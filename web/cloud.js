@@ -175,6 +175,10 @@ export const SCHEDULE_ID='00000000-0000-0000-0000-000000000002';
 /* Read-only history for a linked player account; the schedule sentinel is not a match. */
 export const listPlayerPublic=()=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=neq.${SCHEDULE_ID}&order=updated_at.desc&limit=1000`);
 
+/* The database refuses a public row over 300,000 bytes. Every fixture is listed; team logos are sent once per team and only while they fit,
+   smallest first, so a league with many logos can never stop its own fixture list from being published. */
+const SCHEDULE_MAX=200,SCHEDULE_BYTES=240000;
+const bytesOf=x=>new TextEncoder().encode(JSON.stringify(x)).length;
 export function buildScheduleSnapshot(db){
  const nm=id=>db.teams.find(t=>t.id===id)?.name||'';
  const logo=id=>{const v=String(db.teams.find(t=>t.id===id)?.logo||'');return v.length<=120000&&/^data:image\/(?:jpe?g|png|gif|webp|bmp|avif|heif|heic);base64,[a-z0-9+/]+=*$/i.test(v)?v:''};
@@ -184,7 +188,7 @@ export function buildScheduleSnapshot(db){
   if(f.status!=='scheduled'&&f.status!=='postponed')continue;
   if(f.matchId)continue; // already has a live match
   const tour=db.tournaments.find(t=>t.id===f.tournamentId);
-  upcoming.push({kind:'fixture',id:String(f.id||''),matchId:'',home:f.home?nm(f.home):sideLabel(f,'home',db.fixtures),homeLogo:logo(f.home),away:f.away?nm(f.away):sideLabel(f,'away',db.fixtures),awayLogo:logo(f.away),tournament:[tour?.name||'',f.stage&&f.stage!=='group'?f.label:''].filter(Boolean).join(' · '),venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
+  upcoming.push({kind:'fixture',id:String(f.id||''),matchId:'',home:f.home?nm(f.home):sideLabel(f,'home',db.fixtures),away:f.away?nm(f.away):sideLabel(f,'away',db.fixtures),tournament:[tour?.name||'',f.stage&&f.stage!=='group'?f.label:''].filter(Boolean).join(' · '),venue:f.venue||'',startsAt:f.startsAt||'',postponed:f.status==='postponed'});
  }
  // B — matches with no ball bowled yet (quick matches + unstarted tournament matches)
  const fixMatchIds=new Set(db.fixtures.map(f=>f.matchId).filter(Boolean));
@@ -192,26 +196,37 @@ export function buildScheduleSnapshot(db){
   if(m.innings.some(inn=>inn.events.some(e=>e.type==='ball')))continue; // started
   if(m.status==='no_result'||m.status==='abandoned')continue; // finished without a ball
   const tour=db.tournaments.find(t=>t.id===m.tournamentId);
-  upcoming.push({kind:'match',id:String(m.id||''),matchId:String(m.id||''),home:nm(m.teamA),homeLogo:logo(m.teamA),away:nm(m.teamB),awayLogo:logo(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
+  upcoming.push({kind:'match',id:String(m.id||''),matchId:String(m.id||''),home:nm(m.teamA),away:nm(m.teamB),tournament:tour?.name||'',venue:m.venue||'',startsAt:m.scheduledAt||'',overs:m.overs,fromFixture:fixMatchIds.has(m.id),postponed:false});
  }
  // Sort: dated first (soonest), undated last
  upcoming.sort((a,b)=>{if(!a.startsAt&&!b.startsAt)return 0;if(!a.startsAt)return 1;if(!b.startsAt)return -1;return new Date(a.startsAt)-new Date(b.startsAt)});
  /* Squads and groups ride along so spectators see every team with its players and a group-wise points table, even before a match is published. */
  const pname=id=>db.players.find(p=>p.id===id)?.name||'';
  const teams=db.teams.slice(0,40).map(t=>({name:t.name,players:[...new Set((t.roster||[]).map(pname).filter(Boolean))].slice(0,30)}));
- /* left = league matches still to play: the public page needs all of them to work out who can still qualify (items above are capped at 20). */
+ /* left = league matches still to play: the public page needs all of them to work out who can still qualify (knockout places without teams are left out). */
  const leftOf=t=>db.fixtures.filter(f=>f.tournamentId===t.id&&(!f.stage||f.stage==='group')&&f.home&&f.away&&['scheduled','postponed','live'].includes(f.status)).slice(0,200).map(f=>[nm(f.home),nm(f.away)]).filter(x=>x[0]&&x[1]);
  const tournaments=db.tournaments.map(t=>({t,left:leftOf(t)})).filter(({t,left})=>(t.groups||[]).length||left.length).slice(0,10).map(({t,left})=>({name:t.name,left,points:t.points||undefined,order:t.tieBreakers||undefined,spots:t.knockout?.perGroup||t.knockout?.size||undefined,groups:(t.groups||[]).map(g=>({name:g.name,teams:(g.teamIds||[]).map(nm).filter(Boolean)}))}));
- return {type:'schedule',items:upcoming.slice(0,20),teams,tournaments,updatedAt:new Date().toISOString()};
+ /* A link to a fixture is shared before the match exists. Once a match is made from it, this says which one, so the old link still opens the score. */
+ const moved=Object.fromEntries(db.fixtures.filter(f=>f.id&&f.matchId).slice(-SCHEDULE_MAX).map(f=>[f.id,f.matchId]));
+ const snap={type:'schedule',items:upcoming.slice(0,SCHEDULE_MAX),teams,tournaments,moved,updatedAt:new Date().toISOString()};
+ let room=SCHEDULE_BYTES-bytesOf(snap);
+ for(const [k,l] of db.teams.slice(0,40).map((t,k)=>[k,logo(t.id)]).filter(x=>x[1]).sort((a,b)=>a[1].length-b[1].length)){
+  if(l.length>room)break;teams[k].logo=l;room-=l.length+12;
+ }
+ return snap;
 }
 
-export async function publishSchedule(db){
+let lastSchedule='',lastScheduleAt=0;
+/* quiet: called after every ball. The list is sent again only when it changed (or after five minutes), or every viewer would download it again on every ball. */
+export async function publishSchedule(db,{quiet=false}={}){
  if(!cloudReady()||!loggedIn())return;
  const uid=await ensureAuthUser();if(!uid||!isScorerRole())return;
- const snap=buildScheduleSnapshot(db);
- return api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,
+ const snap=buildScheduleSnapshot(db),sig=uid+JSON.stringify({...snap,updatedAt:''});
+ if(quiet&&sig===lastSchedule&&Date.now()-lastScheduleAt<300000)return;
+ const r=await api('/rest/v1/phccl_public_scores?on_conflict=id',{method:'POST',authenticated:true,
   headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
   body:{id:SCHEDULE_ID,owner_id:uid,published:true,score_snapshot:snap,updated_at:snap.updatedAt}});
+ lastSchedule=sig;lastScheduleAt=Date.now();return r;
 }
 
 /* ---- Private league backup (teams, players, matches — not public) -------- */
@@ -296,8 +311,11 @@ export async function syncPublic(prev=new Map(),{quick=false,onPart=null}={}){
  return out();
 }
 export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);if(!row)return null;const s=row.score_snapshot||{};if(s.type!=='schedule'||!Array.isArray(s.items))return null;const sn=(v,n=60)=>String(v==null?'':v).slice(0,n),arr=v=>Array.isArray(v)?v:[];
- return{items:s.items,updatedAt:row.updated_at||s.updatedAt,
-  teams:arr(s.teams).slice(0,60).map(t=>({name:sn(t?.name),players:arr(t?.players).slice(0,40).map(p=>sn(p))})).filter(t=>t.name),
+ const okLogo=v=>typeof v==='string'&&v.length<=120000&&/^data:image\/(?:jpe?g|png|gif|webp|bmp|avif|heif|heic);base64,[a-z0-9+/]+=*$/i.test(v)?v:'';
+ const logos=new Map(arr(s.teams).slice(0,60).map(t=>[sn(t?.name),okLogo(t?.logo)]));
+ return{items:s.items.map(i=>i&&typeof i==='object'?{...i,homeLogo:i.homeLogo||logos.get(i.home)||'',awayLogo:i.awayLogo||logos.get(i.away)||''}:i),updatedAt:row.updated_at||s.updatedAt,
+  moved:Object.fromEntries(Object.entries(s.moved&&typeof s.moved==='object'?s.moved:{}).slice(0,400).map(([k,v])=>[k,sn(v,40)])),
+  teams:arr(s.teams).slice(0,60).map(t=>({name:sn(t?.name),logo:logos.get(sn(t?.name))||'',players:arr(t?.players).slice(0,40).map(p=>sn(p))})).filter(t=>t.name),
   tournaments:arr(s.tournaments).slice(0,20).map(t=>({name:sn(t?.name,120),groups:arr(t?.groups).slice(0,12).map(g=>({name:sn(g?.name,40),teams:arr(g?.teams).slice(0,40).map(x=>sn(x))})),left:arr(t?.left).slice(0,200).filter(Array.isArray).map(x=>[sn(x[0]),sn(x[1])]),spots:Math.min(16,Math.max(0,Math.floor(+t?.spots||0))),points:t?.points&&typeof t.points==='object'?Object.fromEntries(['win','tie','noResult'].filter(k=>Number.isFinite(+t.points[k])).map(k=>[k,+t.points[k]])):{},order:arr(t?.order).filter(k=>['wins','nrr','h2h','lessLosses','runsFor','runsAgainst'].includes(k))})).filter(t=>t.name)}};
 
 /* ═══════════════ TEAMS (server side) ═══════════════ */

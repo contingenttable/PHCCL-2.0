@@ -9,7 +9,7 @@ const NOUN={match:'Match',fixture:'Match',team:'Team',player:'Player'};
 /* Same links the share sheet and the viewer router already use. */
 export const pubUrl=(kind,key)=>{
  const k=encodeURIComponent(key);
- if(kind==='match'&&cloudReady())return `${location.origin}/m/${k}`;   // short link that also shows the score card in chat previews
+ if((kind==='match'||kind==='fixture')&&cloudReady())return `${location.origin}/m/${k}`;   // short link that also shows the score card in chat previews
  return `${location.href.split('#')[0]}#/v/${kind}/${k}`;
 };
 const looksLocal=()=>location.protocol==='file:'||/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);

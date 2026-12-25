@@ -500,4 +500,19 @@ select:not([multiple]){appearance:none;padding-right:36px;background-image:url("
 @media(max-width:380px){.golive-chip span{display:none}.fx-menu{min-width:160px}.tour-more .fx-menu{left:auto;right:0}}
 @media(max-width:480px){.qc-f select{padding-left:10px;padding-right:28px;font-size:16px;background-position:right 9px center}.qc-f label{grid-template-columns:minmax(0,1fr) 140px}.mh-top{padding-inline:30px}}
 @media(max-width:380px){.fx .fx-when{letter-spacing:0;font-size:11.5px;padding-inline:7px}.home-flow .fx{gap:6px}}
+/* ── fixtures by day, points table on phones ── */
+.vday{margin:0 0 var(--sp-5,24px)}.lgrid+.vday{margin-top:var(--sp-5,24px)}
+.vday-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 2px 10px}.vday-h h2{margin:0;font-size:17px;font-weight:800}.vday-n{margin-left:auto;font-size:13px;color:var(--muted)}
+.vday-h small{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 14px;font-size:13px;color:var(--muted)}
+.vday .vfx-top{margin-bottom:6px}.vday .vfx-teams:last-of-type{margin-bottom:0}.vfx-time{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:700}.vfx-time .ic{width:14px;height:14px;color:var(--acc-text)}
+body[data-mode=viewer] .vday .lgrid{gap:10px}
+.vday .vfx-t b{-webkit-line-clamp:3}
+@media(max-width:560px){.vfx-bell{width:44px}}
+.sync-pill[data-state=idle] i{background:var(--dim);animation:none}
+.vt-x{font-style:normal}
+@media(max-width:560px){
+ .vpts{table-layout:fixed;width:100%;min-width:0}.vpts :is(th,td){width:30px;padding-inline:2px;text-align:center}
+ .vpts :is(th,td):first-child{width:auto;text-align:left;padding-left:8px}.vpts :is(th,td):nth-child(5){width:38px}.vpts :is(th,td):nth-child(6){width:54px}
+ .vpts th{letter-spacing:.02em}.vpts td:first-child,.vpts .vt-n{white-space:normal}.vt-x{display:none}
+}
 }

@@ -73,7 +73,7 @@ const skA11y=label=>`role="status" aria-live="polite" aria-label="${label}"`;
 export const skelLive=()=>`<div class="sk-wrap" ${skA11y('Loading live matches')}><div class="sk-sect sk"></div><div class="lgrid">${Array.from({length:2},()=>`<div class="vcard sk-live" aria-hidden="true"><div class="sk-row"><i class="sk sk-pill"></i><i class="sk w40"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w40 h"></i><i class="sk sk-score"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w55 h"></i><i class="sk sk-score"></i></div><i class="sk sk-bar"></i></div>`).join('')}</div><div class="sk-sect sk"></div><div class="vcard sk-sched" aria-hidden="true"><i class="sk w40"></i><div class="sk-row sp"><i class="sk sk-logo lg"></i><i class="sk sk-pill w40"></i><i class="sk sk-logo lg"></i></div><i class="sk w55"></i></div></div>`;
 export const skelBoard=()=>`<div class="sk-wrap" ${skA11y('Loading leaderboards')}><div class="sk-podium" aria-hidden="true"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>${Array.from({length:7},(_,i)=>`<div class="sk-lrow" aria-hidden="true"><i class="sk sk-rank"></i><i class="sk sk-avatar"></i><i class="sk w40"></i><i class="sk sk-bar" style="--w:${92-i*10}%"></i></div>`).join('')}</div>`;
 export const skelSquad=(n=6)=>`<div class="sk-wrap" ${skA11y('Loading squads')}><div class="pdir-grid">${Array.from({length:n},()=>`<div class="pcd sk-pcd" aria-hidden="true"><div class="sk-row"><i class="sk sk-avatar lg"></i><div class="sk-col"><i class="sk w70"></i><i class="sk w40"></i></div></div><i class="sk sk-pill w40"></i><i class="sk sk-bar"></i></div>`).join('')}</div></div>`;
-const vpill=()=>`<span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':'live'}"><i></i><em>${S.pub.err?'Offline':cloudReady()?'Live':'Preview'}</em> · <span id="vago">${ago(S.pub.at)}</span></span>`;
+const vpill=()=>`<span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':liveCount()?'live':'idle'}"><i></i><em>${S.pub.err?'Offline':!cloudReady()?'Preview':liveCount()?'Live':'Updated'}</em> · <span id="vago">${ago(S.pub.at)}</span></span>`;
 const vqr=(k,v,l,corner)=>`<button type="button" class="icon-btn${corner?' bp-qr':''}" data-act="qrshow" data-k="${k}" data-v="${esc(v)}" data-l="${esc(l||v)}" aria-label="QR code">${icon('qr')}</button>`;
 const vhead=(eyebrow,title,sub='',back='',extra='')=>`<div class="vhead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>${extra}${vpill()}</div>`;
 const banner=()=>S.pub.err?(S.pub.rows?.length&&S.pub.okAt?`<div class="banner warn" role="status">${icon('info')}<div><b>Reconnecting…</b><small>Showing the last update from ${esc(timeStr(S.pub.okAt))}. Trying again automatically.</small></div></div>`:`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(friendlyErr(S.pub.err))}</small></div><button type="button" class="btn sm" data-act="retrypub">Retry</button></div>`)
@@ -123,12 +123,13 @@ const teamLogo=id=>S.db.teams.find(t=>t.id===id)?.logo||'';
 
 /* Stable key for schedule rows published before ids were added (so every card still opens). */
 const fxKey=it=>'x'+Math.abs([it.home,it.away,it.startsAt].join('|').split('').reduce((h,c)=>(h*31+c.charCodeAt(0))|0,7)).toString(36);
-function upcomingItems(all=false){
+const MAX_UP=200;
+function upcomingItems(){
  // In cloud mode: read from S.pub.schedule (fetched from Supabase, visible on ALL devices).
  // In local/preview mode: read from S.db directly (scorer's own device only).
  if(cloudReady()){
   const items=S.pub.schedule?.items;
-  if(Array.isArray(items))return items.filter(it=>it&&it.home&&it.away).map(it=>it.id||it.matchId?it:{...it,id:fxKey(it)}).slice(0,all?60:20);
+  if(Array.isArray(items))return items.filter(it=>it&&it.home&&it.away).map(it=>it.id||it.matchId?it:{...it,id:fxKey(it)}).slice(0,MAX_UP);
   // Schedule not yet fetched (first load) — fall through to S.db as a temporary fill
   // so the scorer's own device still shows something immediately.
  }
@@ -180,13 +181,13 @@ function localUpcoming(){
   if(!b.startsAt)return -1;
   return new Date(a.startsAt)-new Date(b.startsAt);
  });
- return all.slice(0,20);
+ return all.slice(0,MAX_UP);
 }
 
 /* One scheduled item by id: the published schedule first, then this device's own league (the admin's fixture may not have been published yet). */
 function findUpcoming(id){
- const hit=x=>x&&(x.id===id||x.matchId===id);
- return upcomingItems(true).find(hit)||(cloudReady()?localUpcoming().find(hit):null)||null;
+ if(!id)return null;const hit=x=>x&&(x.id===id||x.matchId===id);
+ return upcomingItems().find(hit)||(cloudReady()?localUpcoming().find(hit):null)||null;
 }
 /* A published match that has no ball yet, shaped like a schedule item. */
 const itemOfRow=({id,snap:s})=>({kind:'match',id,matchId:id,home:s.teamA,homeLogo:s.teamALogo||'',away:s.teamB,awayLogo:s.teamBLogo||'',tournament:s.tournament||'',venue:s.venue||'',startsAt:s.scheduledAt||'',overs:s.overs,postponed:false});
@@ -267,7 +268,9 @@ function resultCard({id,snap:s}){
 }
 
 // Upcoming card: status, the two teams, date · time and venue — plus a small bell for reminders (Calendar / WhatsApp buttons removed: too heavy for a list).
-function upcomingCardSimple(item){
+/* "Golden Warriors (SUVAS Cell)": the part in brackets is hidden on phones, where a line is short (.vt-x) */
+const shortOnPhone=n=>esc(n).replace(/\s*(\([^)]*\))$/,'<i class="vt-x"> $1</i>');
+function upcomingCardSimple(item,day=null){
  const pp=!!item.postponed,p=whenParts(item.startsAt),dd=!pp&&p?dayDistance(p):null;
  const okDate=!pp&&item.startsAt&&!isNaN(new Date(item.startsAt));
  const future=okDate&&new Date(item.startsAt).getTime()>Date.now();
@@ -277,24 +280,43 @@ function upcomingCardSimple(item){
  const bell=future?`<button type="button" class="vfx-bell${remOn?' on':''}" data-act="vremind" ${fxAttr} aria-pressed="${remOn}" aria-label="${remOn?'Remove reminder':'Remind me before the match'}" title="${remOn?'Reminder on':'Remind me'}">${icon('bell')}</button>`:'';
  const pill=dd?`<em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:'';
  const dt=pp?`Postponed${item.postponedReason?' · '+item.postponedReason:''}`:(vfxDate(item.startsAt,true)||'Date TBD');
- const team=(name,logo)=>`<span class="vfx-t">${teamAvatar(name,'sm',logo||'')}<b>${esc(name)}</b></span>`;
+ const team=(name,logo)=>`<span class="vfx-t">${teamAvatar(name,'sm',logo||'')}<b>${shortOnPhone(name)}</b></span>`;
  const href=idv?`#/v/fixture/${encodeURIComponent(idv)}`:'';
  const meta=[item.tournament||'Friendly',item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
+ /* Under a day heading the card says only what the heading does not: the time first, then the teams. */
+ const inDay=day&&!pp;
  // a <button> must not sit inside an <a>, so linked cards use a div + stretched link overlay
  return `<div class="vcard vfx vfx-up${href?' mc-linked':''}" data-state="${pp?'postponed':'upcoming'}" role="group" aria-label="${esc(item.home)} versus ${esc(item.away)}">
-  ${vfxTop(pp?'POSTPONED':'UPCOMING',pp?'warn':'next',meta,bell)}
+  ${inDay?`<div class="vfx-top"><b class="vfx-time">${icon('clock')}<span>${esc(p?.time||'Time TBD')}</span></b><span class="vfx-tour">${esc([day.tour?'':item.tournament||'Friendly',item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · '))}</span>${bell}</div>`:vfxTop(pp?'POSTPONED':'UPCOMING',pp?'warn':'next',meta,bell)}
   <div class="vfx-teams">${team(item.home,item.homeLogo)}<i>vs</i>${team(item.away,item.awayLogo)}</div>
-  ${vfxInfo(dt,item.venue,pill)}
+  ${inDay?(day.venue?'':vfxInfo('',item.venue)):vfxInfo(dt,item.venue,pill)}
   ${href?`<a class="mc-hit" href="${href}" data-vt="${esc(item.matchId)}" aria-label="Open match centre: ${esc(item.home)} versus ${esc(item.away)}"></a>`:''}</div>`;
 }
+/* Fixtures under one heading per day, in playing order. What every match of the day shares (tournament, ground) is said once, in the heading.
+   Matches without a date come after the dated ones, postponed ones last. */
+export function dayGroups(items){
+ const days=new Map();
+ for(const it of items){const p=it.postponed?null:whenParts(it.startsAt),k=it.postponed?'z':p?`${new Date(p.ms).getFullYear()}-${String(new Date(p.ms).getMonth()+1).padStart(2,'0')}-${String(p.d).padStart(2,'0')}`:'y';
+  if(!days.has(k))days.set(k,{k,p,items:[]});days.get(k).items.push(it)}
+ const same=(l,f)=>{const v=f(l[0]);return v&&l.every(x=>f(x)===v)?v:''};
+ return [...days.values()].sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0).map(d=>({...d,items:d.items.sort((a,b)=>(whenParts(a.startsAt)?.ms||0)-(whenParts(b.startsAt)?.ms||0)),tour:same(d.items,x=>x.tournament||'Friendly'),venue:same(d.items,x=>x.venue||'')}));
+}
+const dayList=items=>dayGroups(items).map(d=>{const dd=d.p?dayDistance(d.p):null,n=d.items.length;
+ return `<section class="vday"><div class="vday-h"><h2>${esc(d.k==='z'?'Postponed':d.p?`${d.p.wd}, ${d.p.d} ${d.p.m}`:'Date TBD')}</h2>${dd?`<em class="vfx-pill" data-tone="${dd.tone==='danger'?'dim':dd.tone}">${esc(dd.days===0?'Today':dd.text)}</em>`:''}<span class="vday-n">${n} match${n===1?'':'es'}</span>${d.k==='z'?'':`<small>${[d.tour,d.venue].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</small>`}</div><div class="lgrid">${d.items.map(x=>upcomingCardSimple(x,d.k==='z'?null:d)).join('')}</div></section>`}).join('');
 /* ---------- Follow teams (per-device, localStorage) ---------- */
 const FKEY='phccl-follow';
 export const followed=()=>{try{const a=JSON.parse(localStorage.getItem(FKEY)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string').slice(0,30):[]}catch{return[]}};
 export function toggleFollow(team){const f=followed(),i=f.indexOf(team);i<0?f.push(team):f.splice(i,1);try{localStorage.setItem(FKEY,JSON.stringify(f))}catch{}return i<0}
 /* matches of followed teams first (stable otherwise) */
 const favFirst=(list,teams,fav)=>fav.length?list.map((x,i)=>[x,i]).sort((a,b)=>{const w=z=>teams(z[0]).some(t=>fav.includes(t))?0:1;return w(a)-w(b)||a[1]-b[1]}).map(z=>z[0]):list;
-const followBar=names=>{const fav=followed(),all=[...new Set([...names,...fav])].filter(Boolean).sort();if(!all.length)return '';
- return `<div class="fbar" role="group" aria-label="Follow teams"><span class="fbar-l">Follow</span><div class="fbar-c">${all.map(t=>`<button type="button" class="fchip${fav.includes(t)?' on':''}" aria-pressed="${fav.includes(t)}" data-act="vfollow" data-t="${esc(t)}">${fav.includes(t)?'★ ':'☆ '}${esc(t)}</button>`).join('')}</div></div>`};
+/* "My teams": show only matches of followed teams. Means nothing until a team is followed, so it is off then. */
+const MKEY='phccl-mine';
+export const mineOnly=()=>{try{return localStorage.getItem(MKEY)==='1'&&followed().length>0}catch{return false}};
+export function toggleMine(){if(!followed().length)return null;const on=!mineOnly();try{localStorage.setItem(MKEY,on?'1':'0')}catch{}return on}
+const mineOf=(list,teams)=>{if(!mineOnly())return list;const fav=followed();return list.filter(x=>teams(x).some(t=>fav.includes(t)))};
+const snapTeams=x=>[x.snap.teamA,x.snap.teamB],upTeams=x=>[x.home,x.away];
+const followBar=names=>{const fav=followed(),all=[...new Set([...names,...fav])].filter(n=>n&&(fav.includes(n)||!/^(TBD|(Winner|Loser) )/.test(n))).sort((a,b)=>fav.includes(b)-fav.includes(a)||a.localeCompare(b));if(!all.length)return '';const mine=mineOnly();
+ return `<div class="fbar" role="group" aria-label="Follow teams"><button type="button" class="fchip fmine${mine?' on':''}" aria-pressed="${mine}" data-act="vmine">My teams</button><div class="fbar-c">${all.map(t=>`<button type="button" class="fchip${fav.includes(t)?' on':''}" aria-pressed="${fav.includes(t)}" data-act="vfollow" data-t="${esc(t)}">${fav.includes(t)?'★ ':'☆ '}${esc(t)}</button>`).join('')}</div></div>`};
 export function addToCalendar(el){const d=el.dataset,s=fixtureIcs({home:d.h,away:d.a,startsAt:d.s,venue:d.v,tournament:d.t,overs:+d.o||0,id:d.id});if(!s)return false;downloadText(`${d.h}-vs-${d.a}.ics`.replace(/[^\w.-]+/g,'-'),s,'text/calendar;charset=utf-8');return true}
 
 function glance(all){
@@ -309,29 +331,29 @@ function glance(all){
 export function live(){
  const all=snaps(),lv=all.filter(x=>isLive(x.snap)),done=all.filter(x=>isDone(x.snap));
  let tab=S.pub.viewerTab||'live';if(tab==='upcoming')tab='live';   // old #/v/upcoming links land on "Live & Upcoming"
- const fav=followed(),up=upcomingItems();
+ const allUp=upcomingItems(),fav=followed(),up=mineOf(allUp,upTeams),lvs=mineOf(lv,snapTeams),dns=mineOf(done,snapTeams),mine=mineOnly();
  const idle=(h,p)=>`<div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>${h}</h3><p class="muted">${p}</p></div>`;
- const liveCards=()=>favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map(liveCard);
- const upCards=()=>favFirst(up,x=>[x.home,x.away],fav).map(upcomingCardSimple);
- const doneCards=()=>favFirst(done,x=>[x.snap.teamA,x.snap.teamB],fav).map(resultCard);
+ const liveCards=()=>favFirst(lvs,snapTeams,fav).map(liveCard);
+ const doneCards=()=>favFirst(dns,snapTeams,fav).map(resultCard);
  const grid=cards=>`<div class="lgrid stg">${cards.map((c,k)=>c.replace(/^<(a|div) /,`<$1 style="--i:${k}" `)).join('')}</div>`;
+ const noMine=()=>idle('No matches for your teams','Tap My teams again to see every match.');
  let content='';
  if(loading())content=tab==='recent'?`<div class="lgrid">${skel(6)}</div>`:skelLive();
  else if(tab==='all'){
-  const cards=[...liveCards(),...upCards(),...doneCards()];
-  content=cards.length?grid(cards):idle('No matches yet','Live scores, fixtures and results will all appear here.');
+  const l=liveCards(),d=doneCards();
+  content=l.length||up.length||d.length?(l.length?grid(l):'')+dayList(up)+(d.length?`<section class="vday"><div class="vday-h"><h2>Completed</h2></div>${grid(d)}</section>`:''):mine?noMine():idle('No matches yet','Live scores, fixtures and results will all appear here.');
  }else if(tab==='live'){
-  const cards=[...liveCards(),...upCards()];
-  content=cards.length?grid(cards):idle('No match is live right now','Scores appear here the moment a scorer goes live; scheduled fixtures show up too.');
+  const l=liveCards();
+  content=l.length||up.length?(l.length?grid(l):'')+dayList(up):mine?noMine():idle('No match is live right now','Scores appear here the moment a scorer goes live; scheduled fixtures show up too.');
  }else{
   const cards=doneCards();
-  content=cards.length?grid(cards):idle('No matches completed yet','Finished matches will be collected here.');
+  content=cards.length?grid(cards):mine&&done.length?noMine():idle('No matches completed yet','Finished matches will be collected here.');
  }
  const H={all:['Matches','PHCCL Live','Live, upcoming and completed in one place'],live:['Live & upcoming','PHCCL Live','Follow every ball · fixtures and countdowns'],recent:['Completed','Match results','Tap a result to open the match centre']}[tab];
  /* Compact top: tabs + status pill on one row, matches first, the "glance" summary below them (was: eyebrow + big title + subtitle + banner + tabs + glance + chips before the first score). */
  return `<div class="vbar"><h1 class="sr-only">${esc(H[1])} — ${esc(H[0])}</h1>${tabs([['all','All'],['live','Live & Upcoming'],['recent','Completed']],tab,'vtab','fit')}${vpill()}</div>`
   +(S.pub.err?banner():'')
-  +`<div class="mt">${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...up.flatMap(x=>[x.home,x.away])])}${content}${tab==='live'&&!loading()?glance(all):''}</div>`;
+  +`<div class="mt">${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...allUp.flatMap(upTeams)])}${content}${tab==='live'&&!loading()?glance(all):''}</div>`;
 }
 
 /* ---------- RECENT gallery ---------- */
@@ -454,7 +476,7 @@ function tabSquads(id,s){
    A clean full-screen board of one match for a TV / projector / big phone: open it on the display and leave it running.
    Built from the same published snapshot as the match page, so it updates itself like every other viewer page.
    Before the match goes live it still opens: both teams and "Match not started yet" (never an error). */
-const fixtureLink=id=>`${location.href.split('#')[0]}#/v/fixture/${encodeURIComponent(id)}`;
+const fixtureLink=id=>pubUrl('fixture',id);
 function ledShell({state,top,live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
  const exit=`<a class="led-x" href="#/v/${state==='soon'?'fixture':'match'}/${encodeURIComponent(id)}" aria-label="Back to match">${icon('back')}</a>`;
  const fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('expand')}</button>`;
@@ -533,9 +555,9 @@ function ledSoon(it,id,toss,extra=""){
 }
 export function led(id){
  if(loading())return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Loading…</p></div>`;
- const row=snaps().find(x=>x.id===id);
+ const list=snaps(),row=list.find(x=>x.id===id)||list.find(x=>x.id===S.pub.schedule?.moved?.[id]);if(row)id=row.id;
  /* Not live yet (not published, or published with no ball bowled): show the board with both teams and say so, instead of an error. */
- const pre=!row?findUpcoming(id):started(row.snap)?null:itemOfRow(row);
+ const pre=!row?findUpcoming(id)||findUpcoming(S.pub.schedule?.moved?.[id]):started(row.snap)?null:itemOfRow(row);
  if(pre)return ledSoon(pre,id,row?.snap?.toss,row?ledScene(row.snap,null,false):'');
  if(!row)return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Match not found<small>It may not be published yet</small></p></div>`;
  const s=row.snap,bp=bpOf(s),A=s.teamA,B=s.teamB,innOf=t=>s.innings.find(i=>i.batting===t),cur=curInn(s),done=isDone(s),live=isLive(s);
@@ -564,9 +586,9 @@ export function led(id){
 export function fixture(id){
  const back='#/v/live';
  if(loading())return vhead('Match','Match','',back)+skelBoard();
- const row=snaps().find(x=>x.id===id);
- if(row&&started(row.snap))return match(id);                 // the match has begun: show the live match centre
- const it=row?itemOfRow(row):findUpcoming(id);
+ const all=snaps(),row=all.find(x=>x.id===id)||all.find(x=>x.id===S.pub.schedule?.moved?.[id]);   // a link shared before the match was made from the fixture
+ if(row&&started(row.snap))return match(row.id);                 // the match has begun: show the live match centre
+ const it=row?itemOfRow(row):findUpcoming(id)||findUpcoming(S.pub.schedule?.moved?.[id]);
  if(!it)return vhead('Match','Match not found','',back)+banner()+`<div class="mt">${emptyCard('cal','Match not found','It may have started, moved or been removed.')}<a class="btn primary" href="#/v/live">Live scores</a></div>`;
  const m=leagueModel(),T1=m.by.get(it.home),T2=m.by.get(it.away),pp=!!it.postponed,p=whenParts(it.startsAt),dd=!pp&&p?dayDistance(p):null;
  const tab=['info','squads','h2h'].includes(S.pub.fTab)?S.pub.fTab:'info',enc=encodeURIComponent;
@@ -579,11 +601,11 @@ export function fixture(id){
  /* Same hero as the live match centre (chip + meta, date line, two team blocks, status, one row of actions) so a match looks the same before and after the first ball. */
  const meta=[it.tournament||'Friendly',it.label,it.overs?`${it.overs} overs`:'',it.venue].filter(Boolean).join(' · ');
  const hero=`<section class="mhero card" data-live="${esc(idv)}">${vqr('fixture',idv,`${it.home} vs ${it.away}`,1)}`
-  +`<div class="mh-top"><span class="chip ${pp?'warn':'live'}">${pp?'POSTPONED':'MATCH NOT STARTED'}</span><small>${esc(meta)}</small></div>`
+  +`<div class="mh-top"><span class="chip ${pp?'warn':'next'}">${pp?'POSTPONED':'MATCH NOT STARTED'}</span><small>${esc(meta)}</small></div>`
   +`<p class="mh-when">${icon('clock')}<span>${esc(when)}</span>${dd?` <em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:''}</p>`
   +`<div class="mh-row">${tm(it.home,it.homeLogo,T1)}<span class="vs">VS</span>${tm(it.away,it.awayLogo,T2)}</div>`
   +`<p class="mh-res">${pp?'Match postponed':'Match not started yet'}</p>`
-  +`<div class="row c mh-act">${bell}<a class="btn" href="#/v/led/${enc(idv)}">${icon('led')}Scoreboard</a></div></section>`;
+  +`<div class="row c mh-act">${bell}<button type="button" class="btn" data-act="vwa" ${fxAttr}>${icon('share')}WhatsApp</button><a class="btn" href="#/v/led/${enc(idv)}">${icon('led')}Scoreboard</a></div></section>`;
  let body;
  if(tab==='info'){
   const kv=(k,v)=>v?`<div class="fxi"><small>${k}</small><b>${esc(v)}</b></div>`:'';
@@ -790,7 +812,7 @@ function leagueModel(){
   for(const inn of s.innings){const bt=T(inn.batting),bw=T(inn.bowling);
    inn.batters.forEach(b=>b.name&&bt&&bt.players.add(b.name));inn.bowlers.forEach(b=>b.name&&bw&&bw.players.add(b.name))}
  }
- for(const st of S.pub.schedule?.teams||[]){const t=T(st.name);if(t)st.players.forEach(p=>p&&t.players.add(p))}
+ for(const st of S.pub.schedule?.teams||[]){const t=T(st.name);if(t&&st.logo&&!t.logo)t.logo=st.logo;if(t)st.players.forEach(p=>p&&t.players.add(p))}
  for(const u of up)[[u.home,u.homeLogo],[u.away,u.awayLogo]].forEach(([n,lg])=>{const t=T(n);if(!t)return;if(lg&&!t.logo)t.logo=lg;t.upcoming.push(u);t.tours.add(bUp(u)||FRIENDLY)});
  const bat=new Map(agg.allBat.map(b=>[b.name,b])),bowl=new Map(agg.allBowl.map(b=>[b.name,b]));
  const list=[...teams.values()].map(t=>({...t,players:[...t.players],live:t.matches.some(x=>isLive(x.snap)),rec:rec.get(t.name)||{played:0,won:0,lost:0,tied:0,runs:0,rr:0}})).sort((a,b)=>b.rec.won-a.rec.won||a.name.localeCompare(b.name));
@@ -885,8 +907,8 @@ export function chancesOf(tname){
 }
 /* Points table(s) of one tournament: one table per group when groups are published, else a single table. */
 function pointsBody(g,sg){
-  const heads=['Team','P','W','L','Pts','NRR'],line=(r,k)=>[`<span class="vt-n"><em>${k+1}</em><a class="plink" href="#/v/team/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b></a></span>`,r.p,r.w,r.l,`<b>${r.pts}</b>`,(r.nrr>=0?'+':'')+r.nrr.toFixed(2)],
-   one=(rows,names)=>`<div class="vcard vtable">${tbl(heads,pointsTable(rows,names).map(line),'vtbl')}</div>`;
+  const heads=['Team','P','W','L','Pts','NRR'],line=(r,k)=>[`<span class="vt-n"><em>${k+1}</em><a class="plink" href="#/v/team/${encodeURIComponent(r.name)}"><b>${shortOnPhone(r.name)}</b></a></span>`,r.p,r.w,r.l,`<b>${r.pts}</b>`,(r.nrr>=0?'+':'')+r.nrr.toFixed(2)],
+   one=(rows,names)=>`<div class="vcard vtable">${tbl(heads,pointsTable(rows,names).map(line),'vtbl vpts')}</div>`;
   /* Group-wise: one table per group (a match counts for a group only when both teams belong to it, so knockout games never leak in). */
   return (sg.length?sg.map(gr=>{const set=new Set(gr.teams);return `<h3 class="pl-h">${esc(gr.name)}</h3>${one(g.rows.filter(x=>set.has(x.snap.teamA)&&set.has(x.snap.teamB)),gr.teams)}`}).join(''):one(g.rows,[]))
    +chancesBtn(g)+`<p class="muted c">Win 2 · tie or no result 1 · ties broken by wins, then net run rate · from published matches.</p>`;
@@ -903,7 +925,7 @@ export function tournament(name){
  let body;
  if(tab==='table'){
   body=pointsBody(g,sg);
- }else body=sect('Live',favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map(liveCard))+sect('Upcoming',favFirst(g.up,x=>[x.home,x.away],fav).map(upcomingCardSimple))+sect('Completed',favFirst(dn,x=>[x.snap.teamA,x.snap.teamB],fav).map(resultCard))
+ }else body=sect('Live',favFirst(lv,x=>[x.snap.teamA,x.snap.teamB],fav).map(liveCard))+(g.up.length?`<h3 class="pl-h">Upcoming</h3>${dayList(g.up)}`:'')+sect('Completed',favFirst(dn,x=>[x.snap.teamA,x.snap.teamB],fav).map(resultCard))
   ||emptyCard('trophy','No matches yet','Fixtures and results appear here as they are published.');
  return vhead('Tournament',g.name,`${g.teams.length} teams · ${g.rows.length+g.up.length} matches`,back)+banner()
   +`<div class="mt">${hasTable?tabs([['table','Points table'],['matches','Matches']],tab,'vttab','fit'):''}${body}</div>`;
