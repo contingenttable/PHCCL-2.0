@@ -35,7 +35,7 @@ export function level(){const set=led().quality,l=levelFor({...machine(),setting
 /* ---------- the layer ---------- */
 function build(){
  if(layer?.isConnected)return layer;
- layer=document.createElement('div');layer.className='led-show';
+ layer=document.createElement('div');layer.className='led-show';layer.dataset.design=led().design;
  layer.innerHTML='<div class="ls-box" hidden><canvas class="ls-gl" aria-hidden="true"></canvas><div class="ls-xi" hidden></div><div class="ls-bar"><div class="ls-cap" role="status"></div><div class="ls-bug" aria-hidden="true"></div></div></div><div class="ls-lite"></div><div class="ls-clip"><i class="ls-wipe" hidden></i></div>';
  document.body.append(layer);return layer;
 }
@@ -116,7 +116,7 @@ function rest(){
  clearTimeout(idle);if(!layer||ctx?.state!=='soon')return;
  const s=ctx.snap||{},turns=[...(ctx.face?['face']:[]),...(s.toss?['toss']:[]),...(s.xi?['xi']:[])],left=(ctx.startsAt||0)-Date.now();
  const wait=ambient?Math.max(400,ambient+TURN-Date.now()):1200;
- if(stage&&counted!==ctx.startsAt&&left>500&&left<wait+16000){idle=setTimeout(()=>{if(!layer||!ctx.startsAt)return;counted=ctx.startsAt;const n=Math.min(10,Math.round((ctx.startsAt-Date.now()-COVER)/1000));if(n>1)q.push([{key:`count:${ctx.startsAt}`,id:'countdown',count:n,word:'',name:`${ctx.teams[0].name} v ${ctx.teams[1].name}`,note:'Match starts now',facts:[]}],Date.now());ambient=Date.now();pump()},Math.max(0,left-10400));return}
+ if(stage&&counted!==ctx.startsAt&&left>500&&left<wait+31000){idle=setTimeout(()=>{if(!layer||!ctx.startsAt)return;counted=ctx.startsAt;const n=Math.min(10,Math.round((ctx.startsAt-Date.now()-COVER)/1000));if(n>1)q.push([{key:`count:${ctx.startsAt}`,id:'countdown',count:n,word:'',name:`${ctx.teams[0].name} v ${ctx.teams[1].name}`,note:'Match starts now',facts:[]}],Date.now());ambient=Date.now();pump()},Math.max(0,left-10400));return}
  if(!turns.length)return;
  idle=setTimeout(()=>{if(!layer||cur||loading||!led().anim)return rest();ambient=Date.now();const t=turns[step++%turns.length],n=Date.now();
   q.push(t==='face'?[{key:`face:${n}`,id:'face',word:'',name:ctx.teams.map(x=>x.name).join(' v '),note:ctx.record||'',facts:[]}]:t==='toss'?[{...tossEvent(s),key:`toss:${n}`}]:xiEvents(s).map(e=>({...e,key:`${e.key}:${n}`})),n);
@@ -159,10 +159,10 @@ export const director={
 };
 if(globalThis.document&&globalThis.addEventListener){
  addEventListener('resize',()=>fit(),{passive:true});
- document.addEventListener('pointerdown',e=>{if(layer&&!e.target.closest?.('.led-snd,.lp'))wake()},{capture:true,passive:true});
+ document.addEventListener('pointerdown',e=>{if(layer&&!e.target.closest?.('.led-snd,.lp,.ldp'))wake()},{capture:true,passive:true});
  document.addEventListener('keydown',e=>{
   if(!layer||e.ctrlKey||e.metaKey||e.altKey||e.target.closest?.('input,select,textarea'))return;const k=e.key.toLowerCase();
-  if(k==='m')setSound(!(led().sound&&!led().mute));else if(k==='s'||k==='escape'&&cur)director.skip();else if(k==='c')director.clear();else if(k==='o')import('./led-panel.js').then(m=>m.togglePanel());else{wake();return}e.preventDefault()});
+  if(k==='m')setSound(!(led().sound&&!led().mute));else if(k==='s'||k==='escape'&&cur)director.skip();else if(k==='c')director.clear();else if(k==='d')import('./led-designs.js').then(m=>m.toggleDesigns());else if(k==='o')import('./led-panel.js').then(m=>m.togglePanel());else{wake();return}e.preventDefault()});
  addEventListener('phccl:led',()=>{if(!layer)return;if(!led().anim){stop();return}ready3d()});
 }
 /* for the tests: how far the scene is, and a way to stand still */

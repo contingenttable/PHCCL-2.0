@@ -57,7 +57,7 @@ test('scoring screen: no celebration on a four, six, wicket or win',()=>{
 });
 test('LED styles: with animations off every moment is a finished still card, and scenes cover the board',()=>{
  const c=['moments','wicket','extras'].map(f=>read(`styles/led-${f}.css`)).join('');for(const k of['six','four','wkt','band'])assert.match(c,new RegExp('\\.led-moment\\.'+k+'\\{[^}]*--field'));
- assert.match(read('styles/led.css'),/\.led-scene\{[^}]*background:#0B1120/);
+ assert.match(read('styles/led.css'),/\.led-scene\{[^}]*background:var\(--sb-bg\)/);
  assert.match(src('led-show.js'),/later\(cur\.ms,\(\)=>\{el\('\.ls-lite'\)\.innerHTML='';finish\(\)\}\)/,'a light moment leaves by a timer, not by an animation event');
 });
 test('the public snapshot says when the next ball is a free hit, and drops anything that is not true',()=>{

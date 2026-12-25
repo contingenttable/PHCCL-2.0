@@ -46,6 +46,14 @@ async function deleteOn(page,sim,id){
  if(!await b.isVisible())await page.locator('details summary').first().tap();await b.tap();await page.locator('#sheetRoot .btn.danger').tap()}
 
 const TESTS={
+ async 'LED board: a viewer picks a design for this screen only, and it stays after a refresh'(){
+  const sim=await startSim(),a=await tab(sim,null),b=await tab(sim,null),look=t=>t.page.evaluate(()=>document.querySelector('.led-root')?.dataset.design);
+  for(const t of[a,b]){await t.page.goto(sim.url+'#/v/led/sim');await t.page.waitForSelector('.led-dsn',{state:'attached'});await t.page.evaluate(()=>document.querySelector('.lp-x')?.click())}
+  await a.page.locator('.led-dsn').click();await a.page.locator('[data-look=pavilion]').click();await until(async()=>await look(a)==='pavilion','the design is put on');
+  assert.equal(await a.page.locator('[data-look=pavilion]').getAttribute('aria-pressed'),'true');await a.page.keyboard.press('Escape');assert.equal(await a.page.locator('.ldp').count(),0);
+  await a.page.reload();await until(async()=>await look(a)==='pavilion','the design is kept');assert.equal(await look(b),'midnight','another screen keeps its own');
+  assert.equal(sim.db.scores.size,(await startSim()).db.scores.size,'nothing is written to a match');assert.deepEqual([...a.errs,...b.errs],[]);await a.ctx.close();await b.ctx.close();
+ },
  async 'viewers: a ball arrives, an Admin pauses and resumes'(){
   const sim=await startSim(),db=league(),m=liveOf(db),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');
   const put=runs=>{const s=JSON.parse(JSON.stringify(buildSnapshot(m,db,project)));s.innings.at(-1).runs=runs;sim.db.scores.set(m.id,{id:m.id,published:true,score_snapshot:s,updated_at:new Date().toISOString()})};put(101);

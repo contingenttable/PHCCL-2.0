@@ -14,11 +14,12 @@ import {captionOf,scoreKey} from './sharecard.js';
 import {ledPhoto} from './ledcard.js';
 import {ledStatus} from './api/_led.js';
 import {ledEvents,putFeed,simRow} from './led-events.js';
+import {led as ledSet} from './led-settings.js';
 import {faceHtml} from './led-face.js';
 import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
-import {esc,icon,avatar,friendlyErr,roleIcon} from './util.js';
+import {esc,icon,avatar,hue,friendlyErr,roleIcon} from './util.js';
 import {qrSvg} from './qm-ui.js';
 import {S} from './state.js';
 import {project} from './engine.js';
@@ -497,10 +498,11 @@ const fixtureLink=id=>pubUrl('fixture',id);
 function ledShell({state,top,live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
  const exit=`<a class="led-x" href="#/v/${state==='soon'?'fixture':'match'}/${encodeURIComponent(id)}" aria-label="Back to match">${icon('back')}</a>`;
  const fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('expand')}</button>`;
+ const dsn=`<button type="button" class="led-dsn" data-act="ledlook" aria-label="Board design">${icon('swatches')}<span>Design</span></button>`;
  const set=`<button type="button" class="led-set" data-act="ledset" aria-label="Board controls">${icon('sliders')}</button>`;
  const snd=`<button type="button" class="led-snd" data-act="ledsnd" aria-label="Turn sound on">${icon('sound')}</button>`;
  const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small></div>`:'';
- return `<div class="led-root" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${set}${snd}${fs}
+ return `<div class="led-root" data-design="${ledSet().design}" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${dsn}${set}${snd}${fs}
   <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?`<em class="led-live">${S.pub.paused?'PAUSED':'LIVE'}</em>`:''}<i class="led-seam"></i></div>
   <div class="led-teams">${teams}</div>
   <div class="led-status"><span>${esc(status)}</span></div>
@@ -534,7 +536,7 @@ function ledCount(startsAt){
 }
 function ledSoon(it,id,toss,extra="",snap=null){
  const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
- const side=(n,logo)=>`<div class="led-team">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
+ const side=(n,logo)=>`<div class="led-team" style="--h:${hue(n)}">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
  const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
  const r=rivalryOf(h2hRows(),it.home,it.away),foe=(n,logo,wins)=>({name:n,wins,crest:teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')});
  const face=pp||!it.home||!it.away?'':faceHtml({a:foe(it.home,it.homeLogo,r.aWins),b:foe(it.away,it.awayLogo,r.bWins),played:r.played,ties:r.ties});
@@ -546,16 +548,16 @@ function ledSoon(it,id,toss,extra="",snap=null){
   bot:`<div class="led-bot led-pre">${pp?'':ledCount(it.startsAt)}<div class="led-stats">${ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt)}</div></div>`,qrUrl:fixtureLink(id)});
 }
 export function led(id){
- if(id==='sim'&&!simRow())return '<div class="led-root" data-sim><p class="led-msg">Test match</p></div>';
- if(id!=='sim'&&loading())return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Loading…</p></div>`;
+ if(id==='sim'&&!simRow())return `<div class="led-root" data-design="${ledSet().design}" data-sim><p class="led-msg">Test match</p></div>`;
+ if(id!=='sim'&&loading())return `<div class="led-root" data-design="${ledSet().design}"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Loading…</p></div>`;
  const list=id==='sim'?[simRow()].filter(Boolean):snaps(),row=list.find(x=>x.id===id)||list.find(x=>x.id===S.pub.schedule?.moved?.[id]);if(row)id=row.id;
  /* Not live yet (not published, or published with no ball bowled): show the board with both teams and say so, instead of an error. */
  const pre=!row?findUpcoming(id)||findUpcoming(S.pub.schedule?.moved?.[id]):started(row.snap)?null:itemOfRow(row);
  if(pre)return ledSoon(pre,id,row?.snap?.toss,row?ledScene(row.snap,null,false):'',row?.snap);
- if(!row)return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Match not found<small>It may not be published yet</small></p></div>`;
+ if(!row)return `<div class="led-root" data-design="${ledSet().design}"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Match not found<small>It may not be published yet</small></p></div>`;
  const s=row.snap,bp=bpOf(s),A=s.teamA,B=s.teamB,innOf=t=>s.innings.find(i=>i.batting===t),{cur,done,live,chasing,rrr,clutch,text:status}=ledStatus(s);
  const side=t=>{const i=innOf(t),on=cur&&cur.batting===t&&live,has=i&&(i.balls>0||i.live);
-  return `<div class="led-team${on?' on':''}${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'xl')}<span class="led-tn">${esc(t)}</span><b class="led-sc" style="--w:${has?(String(i.runs).length+String(i.wickets).length)*.62+.5:1}">${has?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${has?`${esc(i.overs)} / ${i.ovs||s.overs} ov`:'Yet to bat'}</small>${on?`<span class="led-bar"><i style="width:${Math.min(100,i.balls/((i.ovs||s.overs)*bp||1)*100)}%"></i></span>`:''}</div>`};
+  return `<div class="led-team${on?' on':''}${s.winner===t?' win':''}" style="--h:${hue(t)}">${matchTeamAvatar(s,t,'xl')}<span class="led-tn">${esc(t)}</span><b class="led-sc" style="--w:${has?(String(i.runs).length+String(i.wickets).length)*.62+.5:1}">${has?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${has?`${esc(i.overs)} / ${i.ovs||s.overs} ov`:'Yet to bat'}</small>${on?`<span class="led-bar"><i style="width:${Math.min(100,i.balls/((i.ovs||s.overs)*bp||1)*100)}%"></i></span>`:''}</div>`};
  const bt=n=>cur?.batters?.find(x=>x.name===n),bw=cur?.bowlers?.find(x=>x.name===cur.bowler);
  const pl=(n,star)=>{const b=n&&bt(n);return n?`<div class="led-p${star?' str':''}"><span class="led-n">${esc(n)}</span>${star&&cur.fh?'<em class="led-fh">Free hit</em>':''}<b>${b?`${b.runs}<small>(${b.balls})</small>`:'–'}</b></div>`:''};
  const over=(cur?.thisOver?.length?cur.thisOver:(cur?.recent||[]).slice(-6)),dots=live?over.map(e=>{const f=ballFace(e);return `<span class="led-b ${f.c}">${esc(f.t)}</span>`}).join(''):'';

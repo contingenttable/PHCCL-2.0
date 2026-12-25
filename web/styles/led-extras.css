@@ -41,7 +41,7 @@
 .lm-fh .lm-burst{left:auto;right:calc(12*var(--u));top:0;width:calc(20*var(--u));height:100%;--hit:3.08s}.lm-fh .lm-burst .a-sp{fill:#17120A}.lm-fh .a-ring{stroke:#17120A}
 
 /* stays beside the batter on strike until the free hit has been bowled */
-.led-fh{align-self:center;margin-right:auto;padding:.1em .5em;border-radius:4px;background:var(--sb-acc);color:#17120A;font-style:normal;font-weight:800;font-size:.72em;line-height:1.35;white-space:nowrap;animation:lmpip .5s var(--ease) backwards}
+.led-fh{align-self:center;margin-right:auto;padding:.1em .5em;border-radius:4px;background:var(--sb-acc);color:var(--sb-on);font-style:normal;font-weight:800;font-size:.72em;line-height:1.35;white-space:nowrap;animation:lmpip .5s var(--ease) backwards}
 @media (max-aspect-ratio:1/1){
  .led-moment.band{--bh:34vh}
  .band .lm-in,.lm-fh{flex-wrap:wrap;align-content:center;padding:12px 24px;gap:6px 18px}.band .lm-word{font-size:min(9vh,80vw/(var(--c)*.74))}.band .lm-cap{flex:1 1 50%}.lm-xart{height:32%}.lm-fh .lm-burst{display:none}

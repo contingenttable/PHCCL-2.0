@@ -41,7 +41,7 @@ export class Sim{
   const s=this.s,inn=s.inns.map(i=>{const T=i.k==='a'?0:1,log=i.log,cut=log.findLastIndex((c,x)=>x<log.length-1&&/\.6$|\.0$/.test(c.ball)&&!c.ev.wd&&!c.ev.nb),mini=c=>({ot:c.ev.ot||0,bat:c.ev.b||0,wide:c.ev.wd||0,noBall:c.ev.nb||0,bye:c.ev.by||0,legBye:c.ev.lb||0,wicket:c.ev.k||null});
    return{batting:TEAMS[T].name,bowling:TEAMS[1-T].name,runs:i.runs,wickets:i.w,overs:over(i.balls),balls:i.balls,nb:log.length,runRate:i.balls?+(i.runs*6/i.balls).toFixed(2):0,target:i.target,live:i.live&&!s.done,fh:i.fh||undefined,extras:i.ex,
     striker:i.live?i.bat[i.st]?.name||'':'',nonStriker:i.live?i.bat[i.ns]?.name||'':'',bowler:i.live?this.bowlerOf(i).name:'',batters:i.bat,bowlers:i.bowl,recent:log.slice(-8).map(mini),thisOver:log.slice(cut+1).slice(-12).map(mini),fow:i.fow,commentary:log.slice(-40),km:[],ovr:[]}});
-  return copy({teamA:TEAMS[0].name,teamB:TEAMS[1].name,teamALogo:'',teamBLogo:'',overs:this.o,bp:6,mw:10,status:s.done?'completed':'live',result:s.result,nr:false,ko:false,fin:s.fin,so:s.so||undefined,led:'',pom:s.pom,venue:'Test match',scheduledAt:'',startedAt:'',tournament:'LED test',winner:s.winner,tie:s.tie,toss:s.toss,xi:s.xi||undefined,squads:{a:NAMES.a,b:NAMES.b},innings:inn});
+  return copy({teamA:TEAMS[0].name,teamB:TEAMS[1].name,teamALogo:TEAMS[0].logo,teamBLogo:TEAMS[1].logo,overs:this.o,bp:6,mw:10,status:s.done?'completed':'live',result:s.result,nr:false,ko:false,fin:s.fin,so:s.so||undefined,led:'',pom:s.pom,venue:'Test match',scheduledAt:'',startedAt:'',tournament:'LED test',winner:s.winner,tie:s.tie,toss:s.toss,xi:s.xi||undefined,squads:{a:NAMES.a,b:NAMES.b},innings:inn});
  }
  row(){return{id:'sim',updatedAt:new Date().toISOString(),snap:this.snap()}}
 }

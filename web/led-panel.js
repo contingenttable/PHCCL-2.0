@@ -19,9 +19,10 @@ function html(){
   <div class="lp-bt">${Object.values(EVENTS).filter(e=>e.group==='wicket'&&!['hattrick','duck','other'].includes(e.id)).map(e=>btn('sim:w:'+e.id,e.label)).join('')}</div>
   <div class="lp-bt">${btn('sim:toss','Toss')+btn('sim:xi','Playing XI')+btn('sim:near50','Batter to 48')+btn('sim:near100','Batter to 98')+btn('sim:late','To last over')+btn('sim:close','End innings')+btn('sim:so','Super over')+btn('sim:tie','Tie')+btn('sim:win','Win')+btn('sim:final','Win the final')}</div>
   <div class="lp-bt">${btn('sim:undo','Undo last')+btn('sim:same','Same data again')+btn('sim:late3','3 balls at once')+btn('sim:late8','8 balls at once')+btn('sim:new','New match')+btn('sim:auto',auto?'Stop':'Play a whole match')}</div></section>`:''}
+ <section><h3>Board design</h3><div class="lp-bt">${btn('looks','Change design')}</div></section>
  <section><h3>Sound</h3>${toggle('sound','Sound',s.sound)}${toggle('mute','Mute',s.mute)}${slider('master','Master volume',s.master)}${Object.entries(GROUPS).map(([k,l])=>slider('g:'+k,l,s.group[k]??1)).join('')}<div class="lp-bt">${btn('beep','Test sound')}</div><p class="lp-note" data-aud></p></section>
  <section><h3>Animations</h3>${toggle('anim','Show animations',s.anim)}<label class="lp-row"><span>Picture quality</span><select data-q aria-label="Picture quality">${Object.entries(QUALITIES).map(([k,l])=>`<option value="${k}"${k===s.quality?' selected':''}>${l}</option>`).join('')}</select></label><div class="lp-bt">${btn('skip','Skip this one')+btn('clear','Clear the queue')}</div><p class="lp-note" data-st></p></section>
- <section><div class="lp-bt">${location.hash.startsWith('#/v/ledlab')?'':'<a href="#/v/ledlab">All animations and sounds</a>'}${onSim()?'':'<a href="#/v/led/sim">Test match</a>'}${btn('reset','Reset these settings')}</div><p class="lp-note">Keys: O controls, S skip, C clear, M mute.</p></section></div>`;
+ <section><div class="lp-bt">${location.hash.startsWith('#/v/ledlab')?'':'<a href="#/v/ledlab">All animations and sounds</a>'}${onSim()?'':'<a href="#/v/led/sim">Test match</a>'}${btn('reset','Reset these settings')}</div><p class="lp-note">Keys: D designs, O controls, S skip, C clear, M mute.</p></section></div>`;
 }
 const LEVEL={high:'3D, high',medium:'3D, medium',low:'3D, low',lite:'Light version, no 3D'};
 function status(){
@@ -44,7 +45,7 @@ async function simDo(k){
  if(k.startsWith('w:'))sim.ball({k:k.slice(2)});else w[k]?.();show();
 }
 /* ---------- the panel ---------- */
-const ACT={close:()=>closePanel(),skip:()=>director.skip(),clear:()=>director.clear(),reset:()=>{resetLed();director.redo();render()},beep:async()=>{if(!led().sound||led().mute||soundBlocked())await setSound(true);playOne('stumps');setTimeout(()=>play('four'),1500);render()}};
+const ACT={looks:()=>{closePanel();import('./led-designs.js').then(m=>m.openDesigns())},close:()=>closePanel(),skip:()=>director.skip(),clear:()=>director.clear(),reset:()=>{resetLed();director.redo();render()},beep:async()=>{if(!led().sound||led().mute||soundBlocked())await setSound(true);playOne('stumps');setTimeout(()=>play('four'),1500);render()}};
 function render(){if(!box)return;const y=box.querySelector('.lp-in')?.scrollTop||0;box.innerHTML=html();box.querySelector('.lp-in').scrollTop=y;status()}
 export function closePanel(){if(!box)return;clearInterval(box.t);box.remove();box=null;back?.focus?.();back=null}
 export function openPanel(){
