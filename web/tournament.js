@@ -130,6 +130,20 @@ export function setKnockoutWinner(db,fixtureId,teamId,reason){
 
 /* Fill the home / away of knockout fixtures from the league table and earlier results. Idempotent. Fixtures whose match has started are never touched.
    Returns the changes made: [{fixtureId, side, teamId}]. */
+/* A corrected result can send a different team through. Take bracketSides() before the correction and followCorrection() after it:
+   places that were filled from a result or a table are filled again, matches that have already started are left alone and returned. */
+const autoSides=db=>{
+ const c={...db,fixtures:db.fixtures.map(f=>f.matchId||!isKnockout(f)?f:{...f,...(f.homeFrom?{home:''}:{}),...(f.awayFrom?{away:''}:{})})};
+ for(const t of db.tournaments)if(c.fixtures.some(f=>f.tournamentId===t.id&&isKnockout(f)))resolveBracket(c,t);
+ return new Map(c.fixtures.map(f=>[f.id,{home:f.home,away:f.away}]));
+};
+const playedWrong=db=>new Set(db.fixtures.filter(f=>f.matchId&&['home','away'].some(s=>{const q=f[s+'From'];if(!['winner','loser'].includes(q?.type))return false;const r=fixtureResult(db,db.fixtures.find(x=>x.id===q.fixtureId));return r&&r[q.type]!==f[s]})).map(f=>f.id));
+export const bracketSides=db=>({auto:autoSides(db),wrong:playedWrong(db)});
+export function followCorrection(db,before){
+ const now=autoSides(db),changed=[];
+ for(const f of db.fixtures){if(f.matchId)continue;for(const s of['home','away']){const a=before.auto.get(f.id)?.[s],b=now.get(f.id)?.[s];if(f[s+'From']&&a!==b&&f[s]===a){f[s]=b||'';changed.push(f.id)}}}
+ return {changed,started:[...playedWrong(db)].filter(id=>!before.wrong.has(id))};
+}
 export function resolveBracket(db,t){
  const fx=db.fixtures.filter(f=>f.tournamentId===t.id&&isKnockout(f)),byId=new Map(fx.map(f=>[f.id,f])),changes=[];
  const q=t.knockout?qualifiers(db,t,{size:t.knockout.size,perGroup:t.knockout.perGroup}):{ready:false,seeds:[]};

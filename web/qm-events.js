@@ -1,6 +1,7 @@
 /* qm-events.js — lossless failover: turn a match's ball-by-ball event list into idempotent operations for the server's
    append-only log (phccl_push_events, keyed by seq), and rebuild a match's innings from those operations on another device.
-   Pure: no network. An "op" is {seq, kind, uid, ev?}: kind 'add' carries the whole event, 'del' removes a uid, 'set' replaces it. */
+   Pure: no network. An "op" is {seq, kind, uid, ev?}: kind 'add' carries the whole event, 'del' removes a uid, 'set' replaces it.
+   An 'add' in the middle of an innings (a missed ball put in later) names the event it comes after. */
 
 import {stable} from './league-merge.js';
 import {emptyInnings,project} from './engine.js';
@@ -15,11 +16,13 @@ export const fp=ev=>{const t=JSON.stringify(ev);let h=5381;for(let i=0;i<t.lengt
 /* Compare what the server last acknowledged (a map uid → event JSON) with the current match.
    Returns ops that, applied in order, make the server log equal to the match. `seq` continues from `lastSeq`. */
 export function diffOps(m,acked={},lastSeq=0){
- const ops=[];let seq=lastSeq;const now=new Set();
- for(const x of flat(m)){
+ const ops=[];let seq=lastSeq;const now=new Set(),all=flat(m),end={},prev={};
+ all.forEach((x,i)=>{if(keyOf(x) in acked)end[x.inn]=i});
+ for(const [i,x] of all.entries()){
   const k=keyOf(x);if(!k)continue;now.add(k);
-  if(!(k in acked))ops.push({seq:++seq,kind:'add',uid:k,inn:x.inn,ev:x.ev});
+  if(!(k in acked))ops.push({seq:++seq,kind:'add',uid:k,inn:x.inn,ev:x.ev,...(i<end[x.inn]?{after:prev[x.inn]||''}:{})});     // `after`: put in between, not at the end
   else if(acked[k]!==fp(x.ev))ops.push({seq:++seq,kind:'set',uid:k,inn:x.inn,ev:x.ev});
+  prev[x.inn]=k;
  }
  for(const k of Object.keys(acked))if(!now.has(k))ops.push({seq:++seq,kind:'del',uid:k});
  return ops;
@@ -40,12 +43,15 @@ export function applyOps(ops,base={}){
  let max=0;
  for(const o of sorted){
   if(seen.has(o.seq))continue;seen.add(o.seq);max=Math.max(max,o.seq);
-  if(o.kind==='del'){byUid.delete(o.uid);continue}
-  if(!byUid.has(o.uid))order.push(o.uid);
+  if(o.kind==='del'){if(byUid.delete(o.uid))order.splice(order.indexOf(o.uid),1);continue}
+  if(!byUid.has(o.uid)){
+   const inn=o.inn||0,p=o.after===undefined?-1:o.after===''?order.findIndex(u=>byUid.get(u).inn===inn):order.indexOf(o.after)+1;
+   if(p>=0&&(o.after===''||p>0))order.splice(p,0,o.uid);else order.push(o.uid);
+  }
   byUid.set(o.uid,{inn:o.inn||0,ev:o.ev});
  }
  const innings=[];
- for(const uid of order){const r=byUid.get(uid);if(!r)continue;(innings[r.inn]??=[]).push(r.ev)}
+ for(const uid of order){const r=byUid.get(uid);(innings[r.inn]??=[]).push(r.ev)}
  for(let i=0;i<innings.length;i++)innings[i]??=[];
  return {innings,lastSeq:max,...base};
 }
@@ -87,6 +93,7 @@ export function takeServer(m,r){
  if(m.innings[0])m.innings[0].events=evs[0]||[];
  if(evs.length>1&&m.innings.length===1){const a=m.innings[0],nx=emptyInnings(a.bowling,a.batting);a.status='completed';nx.target=project(a,m.rules).runs+1;m.innings.push(nx)}
  m.innings.forEach((inn,i)=>{if(i)inn.events=evs[i]||[]});
+ const c=m.innings[1];if(c?.target&&!c.revised)c.target=project(m.innings[0],m.rules).runs+1;      // a ball of the first innings may have been corrected there
  m.qmAck=Object.fromEntries(flat(m).map(x=>[keyOf(x),fp(x.ev)]));m.qmSeq=r.seq;
  return m;
 }

@@ -105,6 +105,12 @@ export function noBallEvent(rules,runs,src='bat'){
  const p=Math.max(1,Number(rules?.noBallRuns)||1),n=Number(runs)||0;
  return n&&src!=='bat'?{noBall:p,[src]:n}:{noBall:p,bat:n};
 }
+/* The answer of the wicket sheet as the engine wants it. */
+export function wicketEvent(rules,r,fielderId){
+ const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fielderId||null,assistId:r.assistId||null}},n=r.kind==='run_out'?(r.runs||0):0;
+ if(r.delivery==='wide')Object.assign(d,wideEvent(rules,n));else if(r.delivery==='noBall')Object.assign(d,noBallEvent(rules,n));else if(n)d.bat=n;
+ return d;
+}
 /* Overthrows. `ran` = runs the batters physically ran, `ot` = overthrow runs (>=1), `boundary` = the overthrows went to the boundary (awarded, NOT run).
    Strike rotation follows the runs PHYSICALLY RUN (ran + ot when the overthrows were run, ran only when they were a boundary).
    Wide / no-ball penalty comes from the match rules (never hard-coded). Overthrow runs are never a batter's FOUR/SIX (event.overthrow marks them). */

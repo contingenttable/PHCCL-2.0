@@ -1,9 +1,9 @@
 /* Page renderers, part 1: home, scorer, matches, match centre. */
 import {actionTile} from './settings-ui.js';
-import {canWipeData,canBroadcast,canSeeApi} from './perms.js';
+import {canWipeData,canBroadcast,canSeeApi,fixBlock} from './perms.js';
 import {whenLabel} from './fixture-card.js';
 import {esc,icon,oversStr,fx,dateStr} from './util.js';
-import {matchAt,matchWhenStr} from './dt.js';
+import {matchAt,matchWhenStr,stampStr} from './dt.js';
 import {S,name,teamById,matchById,current} from './state.js';
 import {project,isFinal,isNR,canRedo,oversFor,ballsFor,isFour,isSix,needsSO,soWinner} from './engine.js';
 import {assignedCard} from './assign-ui.js';
@@ -48,6 +48,15 @@ export function pointsTable(tid,compact=false,groupId=null){
  return tbl(hd,rows.map((z,i)=>{const f=teamResults(S.db,z.id).slice(-5).map(x=>x.r);return compact?[i+1,shortTeam(z.id,true),z.p,z.w,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3))]:[i+1,`<span class="tcell">${av(z.id,'sm')}${shortTeam(z.id)}</span>`,z.p,z.w,z.l,z.t,`<b>${z.pts}</b>`,esc(z.nrr.toFixed(3)),formChips(f)]}),compact?'pts compact':'pts');
 }
 
+/* One line of commentary. Where this person may correct the ball it is a button (ball-edit-ui.js). */
+const cmLine=(m,ix,x)=>fixBlock(m,ix,x.e.id)?`<div class="cm"><span class="cl">${esc(x.label)}</span>${ballChip(x.e)}<p>${esc(ballText(x.e))}</p></div>`
+ :`<button type="button" class="cm cm-fix" data-act="fixball" data-id="${esc(m.id)}" data-inn="${ix}" data-ev="${esc(x.e.id)}" title="Correct this ball"><span class="cl">${esc(x.label)}</span>${ballChip(x.e)}<p>${esc(ballText(x.e))}</p>${icon('edit')}</button>`;
+/* Corrections made in this match, for the people who score it */
+const FIXED={add:'Ball added',remove:'Ball removed',ends:'Batters exchanged',batter:'Batter changed',bowler:'Bowler changed'};
+const fixesCard=m=>{const first=m.innings.map((i,ix)=>[ix,i.events.find(e=>e.type==='ball')]).find(z=>z[1]),rows=(S.db.audit||[]).filter(a=>a.action==='edit_ball'&&a.matchId===m.id).reverse();
+ if(!rows.length||!(first&&!fixBlock(m,...[first[0],first[1].id]))&&!canWipeData())return '';
+ return `<details class="card fx-log"><summary>${icon('edit')}<b>Corrections</b><span class="chip chip-xs">${rows.length}</span></summary>${rows.map(a=>`<div class="fx-logrow"><b>${a.ball?`Ball ${esc(a.ball)} · `:''}${esc(FIXED[a.kind]?FIXED[a.kind]+(a.change?`: ${name(a.change.from)} → ${name(a.change.to)}`:''):[a.original,a.revised].filter(Boolean).map(ballText).join(' → '))}</b><small>${esc(name(m.innings[a.inn]?.batting))} · ${esc(a.score.before)} → ${esc(a.score.after)}</small><small>${esc([a.reason,a.by.split('@')[0],stampStr(a.at)].filter(Boolean).join(' · '))}</small></div>`).join('')}</details>`};
+
 /* ---------- LIVE SCORER ---------- */
 const conflictCard=m=>m.conflict?`<div class="banner bad">${icon('info')}<div><b>Two devices scored this match differently</b><small>This device has ${m.conflict.here} and the other has ${m.conflict.there} that the other does not. Sending is paused until you choose.</small></div><button class="btn primary" data-act="fixconflict" data-id="${esc(m.id)}">Choose</button></div>`:'';
 const pendingCard=m=>m.deletePending?`<div class="banner warn">${icon('clock')}<div><b>Waiting to delete</b><small>This match is removed as soon as the server confirms it.</small></div><button class="btn" data-act="delmatch" data-id="${esc(m.id)}">Keep the match</button></div>`:'';
@@ -79,7 +88,7 @@ export function score(){
   ${postponed?`<div class="banner warn">${icon('clock')}<div><b>Match postponed</b><small>${esc(m.postponedReason||'')}</small></div><a class="btn" href="#/match/${esc(m.id)}">View scorecard</a></div>`:''}
  </section>
  ${need&&!locked?`<div class="banner warn">${icon('info')}<div><b>Set the players on the field</b><small>Choose striker, non-striker and bowler to start scoring.</small></div><button class="btn primary" data-act="setup">Select players</button></div>`:''}
-  <div class="card"><div class="sect in"><h3>Commentary</h3><a class="more" href="#/match/${esc(m.id)}">Full match centre ${icon('next')}</a></div><div class="comm">${commentary(inn,m.rules).slice(-8).reverse().map(x=>`<div class="cm"><span class="cl">${esc(x.label)}</span>${ballChip(x.e)}<p>${esc(ballText(x.e))}</p></div>`).join('')||'<p class="muted">No balls yet.</p>'}</div></div>
+  <div class="card"><div class="sect in"><h3>Commentary</h3><a class="more" href="#/match/${esc(m.id)}">Full match centre ${icon('next')}</a></div><div class="comm">${commentary(inn,m.rules).slice(-8).reverse().map(x=>cmLine(m,m.innings.length-1,x)).join('')||'<p class="muted">No balls yet.</p>'}</div></div>
  </div><div class="col dock"><div class="dock-in">
   <div class="oncrease">${bat(p.striker,'striker')}${bat(p.nonStriker,'nonStriker')}<button class="oc" data-act="pick" data-role="bowler" ${locked?'disabled':''}><span class="oc-l">Bowler</span>${p.bowler?`<b>${esc(name(p.bowler))}</b><small>${bz?`${oversStr(bz.balls,bp)}-${bz.runs}-${bz.wickets}`:'0.0-0-0'}</small>`:'<b class="pending">Select bowler</b>'}</button></div>
   <div class="keypad${locked?' locked':''}" role="group" aria-label="Score the next ball">
@@ -148,7 +157,7 @@ export function match(id){
   const groups=[];for(const x of list.slice().reverse()){let g=groups.at(-1);if(!g||g.over!==x.over){g={over:x.over,items:[]};groups.push(g)}g.items.push(x)}
   const all=commentary(inn,m.rules);
   body=`<div class="row between wrap">${tabs(m.innings.map((i,k)=>[String(k),name(i.batting)]),String(ix),'cinn')}${tabs([['all','All'],['wk','Wickets'],['b','Boundaries']],f,'cfilter')}</div>
-  <div class="card comm full">${groups.map(g=>{const ov=all.filter(x=>x.over===g.over),runs=ov.reduce((a,x)=>a+x.total,0);return `<div class="ovh"><b>Over ${g.over}</b><span>${runs} runs${ov.some(x=>x.e.wicket)?` · ${ov.filter(x=>x.e.wicket).length} wkt`:''}</span><small>${esc(name(ov[0]?.e.bowlerId))}</small></div>${g.items.map(x=>`<div class="cm"><span class="cl">${esc(x.label)}</span>${ballChip(x.e)}<p>${esc(ballText(x.e))}</p></div>`).join('')}`}).join('')||'<p class="muted pad">No deliveries to show.</p>'}</div>`;
+  <div class="card comm full">${groups.map(g=>{const ov=all.filter(x=>x.over===g.over),runs=ov.reduce((a,x)=>a+x.total,0);return `<div class="ovh"><b>Over ${g.over}</b><span>${runs} runs${ov.some(x=>x.e.wicket)?` · ${ov.filter(x=>x.e.wicket).length} wkt`:''}</span><small>${esc([...new Set(ov.map(x=>x.e.bowlerId))].map(name).join(' / '))}</small></div>${g.items.map(x=>cmLine(m,ix,x)).join('')}`}).join('')||'<p class="muted pad">No deliveries to show.</p>'}</div>${fixesCard(m)}`;
  }else if(tab==='analysis'){
   const lines=m.innings.map(i=>{const s=overSeries(i,m.rules);return{name:name(i.batting),pts:s.map(o=>o.total),wk:s.map((o,k)=>o.wickets?k:-1).filter(k=>k>=0)}});
   body=`<div class="card"><h3>Run progression (Worm)</h3>${worm(lines,m.overs)}</div>
