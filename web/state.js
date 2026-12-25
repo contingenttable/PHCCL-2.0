@@ -1,4 +1,5 @@
 import {blank} from './engine.js';
+import {track} from './league-merge.js';
 import {idbAvailable,idbGet,idbSet,idbDel} from './idb.js';
 export const KEY='phccl2-data';
 export const S={db:blank(),selected:'',ui:{matchTab:'summary',teamTab:'overview',playerTab:'overview',statsTab:'leaders',statsT:'',matchFilter:'all',playerQ:'',playerTeam:'all',playerSort:'name',playerRole:'all',playerView:(()=>{try{return localStorage.getItem('phccl-pview')==='list'?'list':'grid'}catch{return'grid'}})()},
@@ -21,7 +22,7 @@ export function load(){
   S.db=blank();
   if(raw){try{localStorage.setItem(KEY+'-corrupt-'+Date.now(),raw)}catch{}S.loadError='Saved league data on this device could not be read. A copy was kept aside - restore a backup file if the league looks empty.'}
  }
- S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=S.db.matches.at(-1)?.id||''}
+ S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt??='' ;S.selected=S.db.matches.at(-1)?.id||'';track(S.db,tracker)}
 /* Overflow store: when localStorage is full the league is saved to IndexedDB instead. On start-up the newer of the two copies wins. */
 export async function hydrateOverflow(){
  const raw=await idbGet(KEY);if(!raw)return false;
@@ -29,12 +30,14 @@ export async function hydrateOverflow(){
  if(!db||typeof db!=='object'||!Array.isArray(db.matches))return false;
  if(String(db.updatedAt||'')<=String(S.db.updatedAt||''))return false;
  db.audit??=[];db.releases??=[];db.fixtures??=[];db.tournaments??=[];db.updatedAt??='';
- S.db=db;S.selected=db.matches.at(-1)?.id||'';S.storage='idb';return true}
+ S.db=db;track(db,tracker);S.selected=db.matches.at(-1)?.id||'';S.storage='idb';return true}
 export const hooks={persist:[],fallback:null}; // listeners run after every successful save (used for live broadcasting)
 export const leagueEmpty=db=>!(db?.teams?.length||db?.matches?.length||db?.players?.length||db?.tournaments?.length);
+const tracker={};
 export function persist({touch=true}={}){
  let json;
  try{
+  track(S.db,tracker);
   if(touch)S.db.updatedAt=new Date().toISOString();
   json=JSON.stringify(S.db);
   try{

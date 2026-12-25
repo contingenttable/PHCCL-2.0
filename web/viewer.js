@@ -666,7 +666,7 @@ export function exportMatch(id){
 
 /* ---------- STATISTICS hub ---------- */
 const bars=(rows,get,fmt,unit,off=0,top=0)=>{const max=Math.max(1,top,...rows.map(get));
- return `<div class="vbars">${rows.map((r,k)=>`<div class="vb" style="--i:${k};--w:${(get(r)/max*100).toFixed(1)}%"><span class="vb-n"><em>${k+1+off}</em>${avatar(r.name,'sm')}${plink(r.name,`<b>${esc(r.name)}</b>`)}<small>${esc(r.team||'')}</small></span><span class="vb-v">${fmt(r)}<small>${unit}</small></span><span class="vb-bar"><i></i></span></div>`).join('')||'<p class="muted pad">Not enough data yet.</p>'}</div>`};
+ return `<div class="vbars">${rows.map((r,k)=>`<div class="vb" style="--i:${k};--w:${(get(r)/max*100).toFixed(1)}%"><span class="vb-n"><em>${k+1+off}</em>${avatar(r.name,'sm')}${plink(r.ref||r.name,`<b>${esc(r.name)}</b>`)}<small>${esc(r.team||'')}</small></span><span class="vb-v">${fmt(r)}<small>${unit}</small></span><span class="vb-bar"><i></i></span></div>`).join('')||'<p class="muted pad">Not enough data yet.</p>'}</div>`};
 function awardsHtml(a){
  const w=awardsOf(a);if(!w)return '<p class="muted pad">Awards appear once a few matches are published.</p>';
  const card=(x,k)=>`<div class="aw-c ${esc(x.key)}" style="--i:${k}"><span class="aw-e">${x.emoji}</span><div><small>${esc(x.title)}</small>${plink(x.name,`<b>${esc(x.name)}</b>`)}<em>${esc(x.team||'')}</em></div><strong>${esc(x.stat)}</strong></div>`;
@@ -682,7 +682,7 @@ export function stats(){
  const T=[['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']];
  const tab=T.some(x=>x[0]===S.pub.tab)?S.pub.tab:'leaders';
  const lead=(rows,get,unit)=>bars(rows,get,r=>`<b>${get(r)}</b>`,unit);
- const pn=r=>`<span class="tcell">${avatar(r.name,'sm')}<a class="plink" href="#/v/player/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b></a></span>`;
+ const pn=r=>`<span class="tcell">${avatar(r.name,'sm')}<a class="plink" href="#/v/player/${encodeURIComponent(r.ref||r.name)}"><b>${esc(r.name)}</b></a></span>`;
  const tn=n=>`<a class="plink" href="#/v/team/${encodeURIComponent(n)}"><b>${esc(n)}</b></a>`;
  const wrap=h=>`<div class="vcard vtable">${h}</div>`,none=(t,s)=>emptyCard('chart',t,s);
  let content;
@@ -712,7 +712,7 @@ export function stats(){
   +`<div class="vcard vstat" key="${tab}">${content}</div></div>`;
 }
 
-const plink=(name,inner)=>`<a class="plink" href="#/v/player/${encodeURIComponent(name)}">${inner}</a>`;
+const plink=(ref,inner)=>`<a class="plink" href="#/v/player/${encodeURIComponent(ref)}">${inner}</a>`;
 export function player(name){
  if(loading())return vhead('Player','Player','','#/v/stats')+skelBoard();
  const c=careerOf(snaps(),name),back='#/v/stats';
@@ -723,7 +723,7 @@ export function player(name){
  const logCard=rows=>`<div class="vcard plogs">${rows.map(logRow).join('')||'<p class="muted pad">Nothing yet.</p>'}</div>`;
  const batT=b.inns?`<div class="vtiles">${t('Runs',b.runs,'bat')}${t('Average',d(b.avg),'chart')}${t('Strike rate',d(b.sr),'zap')}${t('Best',b.hs+(b.hsNo?'*':''),'award')}${t('Fours',b.fours,'bat')}${t('Sixes',b.sixes,'zap')}${t('50s / 100s',b.fifties+' / '+b.hundreds,'star')}${t('Innings',b.inns,'cal')}</div>`:'';
  const bowlT=w.inns?`<div class="vtiles">${t('Wickets',w.wkts,'ball')}${t('Economy',d(w.econ),'chart')}${t('Average',d(w.avg),'chart')}${t('Best',w.best?w.best.w+'/'+w.best.r:'–','award')}${t('3+ wickets',w.threeW,'star')}${t('Overs',oversOf(w.balls,w.bp),'cal')}</div>`:'';
- const banner_=`<section class="banner-p pv2 card">${vqr('player',c.name,c.name,1)}<div class="bp-bg" style="--h:${hueOf(c.name)}"></div><div class="bp-in">${avatar(c.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(c.name)}</h1><div class="chips">${c.teams.map(n=>`<a class="chip link" href="#/v/team/${encodeURIComponent(n)}">${esc(n)}</a>`).join('')}<span class="chip">${c.matches} ${c.matches===1?'match':'matches'}</span></div><button class="btn sm" data-act="vplayershare" data-name="${esc(c.name)}">${icon('share')}Share</button></div></div></section>`;
+ const banner_=`<section class="banner-p pv2 card">${vqr('player',c.ref,c.name,1)}<div class="bp-bg" style="--h:${hueOf(c.name)}"></div><div class="bp-in">${avatar(c.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(c.name)}</h1><div class="chips">${c.teams.map(n=>`<a class="chip link" href="#/v/team/${encodeURIComponent(n)}">${esc(n)}</a>`).join('')}<span class="chip">${c.matches} ${c.matches===1?'match':'matches'}</span></div><button class="btn sm" data-act="vplayershare" data-name="${esc(c.ref)}">${icon('share')}Share</button></div></div></section>`;
  let body;
  if(tab==='overview')body=`<div class="stat-strip">${tile('Matches',c.matches)}${tile('Runs',b.runs||0)}${tile('Wickets',w.wkts||0)}${tile('Best score',b.inns?b.hs+(b.hsNo?'*':''):'–')}</div><div class="sect"><h2>Recent performances</h2></div>${logCard(c.log.slice(0,5))}`;
  else if(tab==='batting')body=batT||emptyCard('bat','No batting yet','This player has not batted in a published match.');
@@ -734,7 +734,7 @@ export function player(name){
 export function sharePlayer(name){
  const c=careerOf(snaps(),name);if(!c)return;
  const parts=[];if(c.bat.inns)parts.push(`${c.bat.runs} runs`+(c.bat.avg!=null?` · avg ${c.bat.avg}`:'')+(c.bat.sr!=null?` · SR ${c.bat.sr}`:''));if(c.bowl.inns)parts.push(`${c.bowl.wkts} wickets`+(c.bowl.econ!=null?` · econ ${c.bowl.econ}`:''));
- const text=`🏏 ${c.name} (${c.teams.join(', ')})\n${parts.join('\n')}\n⏱ As of ${stampStr(new Date())}\n🔗 See full stats: ${location.href.split('#')[0]}#/v/player/${encodeURIComponent(c.name)}`;
+ const text=`🏏 ${c.name} (${c.teams.join(', ')})\n${parts.join('\n')}\n⏱ As of ${stampStr(new Date())}\n🔗 See full stats: ${location.href.split('#')[0]}#/v/player/${encodeURIComponent(c.ref)}`;
  const sh=openSheet('Share player',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-share>Share</button></div>`,{cls:'sm'});
  sh.body.querySelector('[data-share]').onclick=async()=>{if(navigator.share){try{await navigator.share({text})}catch{}return}try{await navigator.clipboard.writeText(text);notice('Copied — paste it anywhere','ok')}catch{notice('Could not share — select the text manually','bad')}};
 }

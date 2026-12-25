@@ -30,10 +30,13 @@ export const stopsBroadcast=kind=>['other-device','not-assigned','final','cancel
 /* Admin and Team Admin may name someone else; a plain Scorer only ever scores their own match. */
 export const mayAssignOthers=roles=>(roles||[]).some(r=>['admin','super_admin','team_admin'].includes(r));
 
+/* Names plus stable ids, same order. Ball events point at player ids, so a second device must know each player by the same id. */
+const squadOf=(db,t)=>{const ps=(t.roster||[]).map(pid=>db.players.find(p=>p.id===pid)).filter(p=>p&&clip(p.name,60)).slice(0,30);return {players:ps.map(p=>clip(p.name,60)),playerIds:ps.map(p=>p.id)}};
+
 /* What the scorer's device needs. Public-safe: no photos, no e-mails. */
 export function buildSetup(db,m){
  const side=id=>{const t=db.teams.find(x=>x.id===id);if(!t)return null;
-  return {id:t.id,cloudId:t.cloudId||'',name:clip(t.name,60),players:(t.roster||[]).map(pid=>clip(db.players.find(p=>p.id===pid)?.name,60)).filter(Boolean).slice(0,30)}};
+  return {id:t.id,cloudId:t.cloudId||'',name:clip(t.name,60),...squadOf(db,t)}};
  const first=side(m.innings?.[0]?.batting||m.teamA),second=side(m.innings?.[0]?.bowling||m.teamB);
  if(!first||!second)throw Error('Match teams are missing');
  const tour=db.tournaments?.find(t=>t.id===m.tournamentId);
@@ -44,11 +47,19 @@ export function buildSetup(db,m){
 }
 export const matchTitle=(db,m)=>{const a=db.teams.find(t=>t.id===m.teamA)?.name||'?',b=db.teams.find(t=>t.id===m.teamB)?.name||'?';return `${a} v ${b}`};
 
+/* Is this player already part of a squad or a match here? Then the id must stay as it is. */
+const used=(db,id)=>db.teams.some(t=>(t.roster||[]).includes(id))||JSON.stringify(db.matches||[]).includes(JSON.stringify(id));
 /* Find the team on this device (same cloud id, same id, or same name) or create it with the squad from the setup. */
 function localTeam(db,s){
  let t=db.teams.find(x=>(s.cloudId&&x.cloudId===s.cloudId)||x.id===s.id)||db.teams.find(x=>normalized(x.name)===normalized(s.name));
  if(!t){t=team(db,s.name,[])}
- for(const n of s.players||[]){const pid=player(db,n,t.id);if(!t.roster.includes(pid))t.roster.push(pid)}
+ (s.players||[]).forEach((n,k)=>{
+  const want=String(s.playerIds?.[k]||''),known=want&&db.players.find(p=>p.id===want);
+  const here=t.roster.map(id=>db.players.find(p=>p.id===id)).find(p=>p&&normalized(p.name)===normalized(n));
+  let pid=known?.id||here?.id;
+  if(!pid){pid=player(db,n,t.id);const p=db.players.find(x=>x.id===pid);if(want&&!t.roster.includes(pid)&&!used(db,pid)){p.id=want;pid=want}}
+  if(!t.roster.includes(pid))t.roster.push(pid);
+ });
  return t;
 }
 

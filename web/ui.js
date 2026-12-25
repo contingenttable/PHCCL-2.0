@@ -62,8 +62,8 @@ export function matchCard(m){
  // Unstarted scheduled match: show a "Start scoring" action button inline
  const played=started||isFinal(m),at=played?matchAt(m):(m.scheduledAt||''),schedLine=at?`<div class="mc-sched">${icon('clock','mc-sched-ic')}<span>${esc(matchWhenStr(at,{started:played}))}</span></div>`:'';
  const startBtn=!started&&live?`<button class="btn primary sm mc-start" data-act="startscheduled" data-id="${esc(m.id)}" title="Start scoring this match">${icon('zap')}Start</button>`:'';
- const chipCls=postponed?'warn':live?'live':'done';
- const chipLabel=postponed?'POSTPONED':live?(started?'LIVE':'UPCOMING'):isNR(m)?'NO RESULT':'RESULT';
+ const chipCls=m.conflict||m.deletePending?'bad':postponed?'warn':live?'live':'done';
+ const chipLabel=m.deletePending?'WAITING TO DELETE':m.conflict?'NEEDS A CHOICE':postponed?'POSTPONED':live?(started?'LIVE':'UPCOMING'):isNR(m)?'NO RESULT':'RESULT';
  const state=postponed?'postponed':live?(started?'live':'upcoming'):'done';
  return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}" data-state="${state}" role="group" aria-label="${esc(name(m.teamA))} versus ${esc(name(m.teamB))}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc([t?.name||'Friendly',`${m.overs} ov`,m.venue].filter(Boolean).join(' · '))}</small></div>${rows}${chaseStrip}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
 }

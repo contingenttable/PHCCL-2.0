@@ -1,4 +1,6 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
+import {mergeLeague,tombstone,isDeleted} from './league-merge.js';
+import {paintBallSync,watchBoard} from './score-context.js';
 import {watchUpdates} from './update.js';
 import {initInstall} from './install.js';
 import {autoSnapshot,listSnaps,getSnap,needsDownloadReminder,lastExport,markExported} from './backup.js';
@@ -24,7 +26,7 @@ import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,over
 const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
 const demoDb=lazy(()=>import('./demo.js'),'demoDb'),openUltimateCard=lazy(()=>import('./ultimate-card.js'),'openUltimateCard'),shareResultCard=lazy(()=>import('./resultcard.js'),'shareResultCard');
 const EX=()=>import('./exporter.js');
-import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {momentsBetween,showMoments} from './moments.js';
@@ -51,7 +53,7 @@ import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
 import {normalizeRules,toEngineRules,wideEvent,noBallEvent,mayRetire} from './qm-config.js';
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
-import {diffOps,ackOps,batches,toWire,fromWire,applyOps,restoreInto,fp} from './qm-events.js';
+import {diffOps,ackOps,batches,toWire,reconcile,takeServer} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
 import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
@@ -243,7 +245,7 @@ export function render(){
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  }
- updateGoLive();presenceRoute(r.mode);paintAccount(r);
+ updateGoLive();presenceRoute(r.mode);paintAccount(r);if(r.mode==='scorer'&&r.page==='score')watchBoard();
 }
 function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;const st=S.league?.state;
  let txt=on?(isSignedIn()?(cloudReady()?'Online':`Scorer · ${who()||'online'}`):'Online'):'Offline';
@@ -251,7 +253,7 @@ function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.on
  if(!on){cls='off';if(isSignedIn()&&cloudReady())txt='Offline · saved on device'}
  else if(isSignedIn()&&cloudReady()){if(st==='syncing'){txt='Syncing…';cls='sync'}else if(st==='error'){txt='Not synced';cls='off'}}
  if(c.textContent!==txt)c.textContent=txt;c.classList.toggle('off',cls==='off');c.classList.toggle('sync',cls==='sync');c.setAttribute('role','status')}
-setInterval(paintConn,1500);
+setInterval(()=>{paintConn();if(route().page==='score')paintBallSync(current()?.m)},1500);
 initInstall(()=>route().mode==='viewer');
 let nudged=false;
 /* Account button initials, the viewer's Sign-in/Studio link, and a one-time nudge when an admin gave this account a temporary password. */
@@ -265,13 +267,15 @@ const save=()=>{if(!persist())notice('Storage full — export a backup now','bad
 addEventListener('hashchange',()=>{BC.stopMesh();render()});addEventListener('online',render);addEventListener('offline',render);
 
 /* ---------- viewer data (public, read-only) ---------- */
-let pubBusy=false,pubCache=new Map();
+let pubFull=0,pubBusy=false,pubCache=new Map();
 async function refreshPub(){
  if(!cloudReady()||pubBusy)return;pubBusy=true;
  const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
  try{
   // Only changed matches are downloaded in full; the schedule row rides along in the same list.
-  const all=await syncPublic(pubCache);
+  const full=Date.now()-pubFull>60000;                          // whole season once a minute, newest rows in between
+  const all=await syncPublic(pubCache,{quick:!full,onPart:first?part=>{S.pub.rows=part.filter(r=>r.id!==SCHEDULE_ID);S.pub.schedule=scheduleOf(part);S.pub.at=Date.now();const r=route();if(r.mode==='viewer')paint(r)}:null});
+  if(full)pubFull=Date.now();
   if(all.some(r=>pubCache.get(r.id)?.updated_at!==r.updated_at))S.pub.changedAt=Date.now();
   pubCache=new Map(all.map(r=>[r.id,r]));
   S.pub.rows=all.filter(r=>r.id!==SCHEDULE_ID);
@@ -344,16 +348,47 @@ hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publi
    so a live match saves to the cloud every 20 s instead of 1.2 s. The copy on this device is still written on EVERY ball, and the cloud copy is
    sent at once when the app goes to the background / the tab closes, and when the match finishes. */
 const pushLeagueNow=()=>{clearTimeout(leagueTimer);leagueTimer=0;if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return Promise.resolve();
- return pushLeague(S.db).then(()=>{S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()})};
+ return syncLeague().then(r=>{if(r?.deferred)return;S.league={state:'ok',at:Date.now(),err:''};if(!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}if(['settings','me'].includes(route().page))render()}).catch(err=>{S.league={state:'error',at:Date.now(),err:err.message};notice('Cloud save failed: '+err.message,'bad');if(['settings','me'].includes(route().page))render()})};
 hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole())return;clearTimeout(leagueTimer);S.league={state:'syncing',at:Date.now(),err:''};
  const scoring=S.db.matches.some(m=>m.status==='live'&&!m.parentId);
  leagueTimer=setTimeout(pushLeagueNow,scoring?20000:1200)});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&leagueTimer)pushLeagueNow()});
 addEventListener('pagehide',()=>{if(leagueTimer)pushLeagueNow()});
 let dirAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!cloudReady()||!loggedIn()||isScorerRole()||Date.now()-dirAt<60000)return;dirAt=Date.now();mergeServerTeams().catch(()=>{})});
-addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});if(loggedIn())pushLeague(S.db).catch(()=>{})});
+addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});queueEventSync();if(loggedIn())hydrateLeague().then(finishDeletes).catch(()=>{})});
 
-const stamp=iso=>Date.parse(iso)||0;
+/* ---- League sync. Two copies are JOINED (league-merge.js), never swapped: a match scored offline here survives a newer save from another phone.
+   A save only goes through if the cloud still holds the copy this device last saw; otherwise the two are joined first, then saved. ---- */
+const SEENKEY='phccl-league-seen';
+const getSeen=()=>{try{const v=JSON.parse(localStorage.getItem(SEENKEY)||'null');return v&&v.u===loginUser()?v.at:''}catch{return ''}};
+const setSeen=at=>{try{localStorage.setItem(SEENKEY,JSON.stringify({u:loginUser(),at}))}catch{}};
+const sheetOpen=()=>!!document.querySelector('#sheetRoot .sheet-wrap');
+function adoptLeague(db){                                   // the copy being replaced goes to the on-device backups first (Settings → Automatic backups)
+ autoSnapshot(JSON.parse(JSON.stringify(S.db)),{force:true,tag:'before-sync'}).then(ok=>ok&&refreshSnaps());
+ const sel=S.selected;skipCloud=true;S.db={...blank(),...db};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];
+ S.selected=matchById(sel)?sel:S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
+}
+let syncRun=null,deferT=0;
+function syncLeague(){return syncRun??=joinAndPush().finally(()=>{syncRun=null})}
+async function joinAndPush(){
+ const total={changed:false,added:0,conflicts:[]};
+ for(let i=0;i<4;i++){
+  if(!(leagueEmpty(S.db)&&!S.db.epoch)){
+   const sent=S.db.updatedAt,r=await pushLeague(S.db,{seen:getSeen()});
+   if(r.skipped)return total;
+   if(r.ok){setSeen(r.at);if(S.db.updatedAt!==sent&&!leagueTimer)leagueTimer=setTimeout(pushLeagueNow,1500);return total}
+  }
+  const remote=await pullLeague();
+  if(!remote){if(leagueEmpty(S.db))return total;setSeen('');continue}
+  if(sheetOpen()){clearTimeout(deferT);deferT=setTimeout(()=>pushLeagueNow().then(render),4000);return{...total,deferred:true}}   // never swap data under an open form
+  const j=mergeLeague(S.db,remote.payload);
+  setSeen(remote.updatedAt);
+  if(j.changed){adoptLeague(j.db);total.changed=true;total.added+=j.added;total.conflicts.push(...j.conflicts)}
+  if(!j.ahead)return total;
+ }
+ throw Error('Another device keeps saving at the same time. Trying again shortly.');
+}
+
 /* roles + team membership (typed) + linked player identity — always loaded together so the three can never disagree on screen */
 async function loadIdentity(){
  await syncRoles();
@@ -403,7 +438,7 @@ async function refreshPlayerPortal(){
 async function syncRoles(){G._cachedRole=await loadRole();G._roles=myRoles();G._rolesLoaded=true;return G._cachedRole}
 async function syncTeamRecord(t,{create=false}={}){
  if(!t||!cloudReady()||!loggedIn()||!isScorerRole())return;
- const roster=(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean);
+ const roster=squadWire(t);
  try{
   if(create&&!t.cloudId){await createTeamRecord(t.id,t.name,roster);t.cloudId=t.id;save()}
   else await updateTeamRecord(t.cloudId||t.id,t.name,roster);
@@ -411,6 +446,8 @@ async function syncTeamRecord(t,{create=false}={}){
 }
 /* Teams created server-side by approvals → local league (shared by every admin / assigned scorer).
    Matching: same cloudId → skip; same name → just link; otherwise create team + players locally. */
+/* A squad on the wire: stable id + name, so a renamed player stays the same person on every device. */
+const squadWire=t=>(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)).filter(Boolean).map(p=>({id:p.cid||p.id,name:p.name}));
 async function mergeServerTeams(){
  if(!cloudReady()||!loggedIn())return false;
  // admins / assigned scorers read the full server list; everybody else (Player accounts) reads the read-only league directory (migration 015)
@@ -426,16 +463,21 @@ async function mergeServerTeams(){
  let changed=false;const norm=x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ');
  for(const r of rows){
   let t=S.db.teams.find(x=>x.cloudId===r.id)||S.db.teams.find(x=>norm(x.name)===norm(r.name));
-  const names=(Array.isArray(r.players)?r.players:[]).map(p=>typeof p==='string'?p:p?.name).filter(Boolean);
+  if(isDeleted(S.db,'cloudTeams',r.id))continue;
+  const squad=(Array.isArray(r.players)?r.players:[]).map(p=>typeof p==='string'?{name:p}:{name:p?.name,id:p?.id}).filter(p=>p.name),names=squad.map(p=>p.name);
   if(!t){
    try{t=team(S.db,r.name,names)}catch{continue}
    changed=true;
   }
-  else{
+  {
    if(t.name!==r.name){try{updateTeam(S.db,t.id,{name:r.name});changed=true}catch{}}
    if(Array.isArray(r.players)){
-    const existing=new Map(t.roster.map(id=>S.db.players.find(p=>p.id===id)).filter(Boolean).map(p=>[norm(p.name),p.id]));
-    const roster=names.map(n=>existing.get(norm(n))||player(S.db,n,t.id));
+    const mine=t.roster.map(id=>S.db.players.find(p=>p.id===id)).filter(Boolean);
+    const roster=squad.map(q=>{                                  // the id decides who it is; the name only when the server has no id for this player
+     let p=q.id&&(S.db.players.find(x=>x.id===q.id||x.cid===q.id))||mine.find(x=>norm(x.name)===norm(q.name))||S.db.players.find(x=>x.id===player(S.db,q.name,t.id));
+     if(q.id&&p.id!==q.id&&p.cid!==q.id){p.cid=q.id;changed=true}
+     if(norm(p.name)!==norm(q.name)){p.name=q.name;changed=true}
+     return p.id});
     if(roster.length!==t.roster.length||roster.some((id,i)=>id!==t.roster[i])){t.roster=[...new Set(roster)];changed=true}
    }
   }
@@ -450,11 +492,11 @@ async function backfillTeams(){
  if(!isAdmin()||!S.db.teams.length)return;
  const missing=S.db.teams.filter(t=>!t.cloudId);if(!missing.length)return;
  try{
-  await syncTeams(missing.map(t=>({id:t.id,name:t.name,players:(t.roster||[]).map(id=>S.db.players.find(p=>p.id===id)?.name).filter(Boolean)})));
+  await syncTeams(missing.map(t=>({id:t.id,name:t.name,players:squadWire(t)})));
   await mergeServerTeams().catch(()=>{});
  }catch(err){console.warn('team backfill',err?.message)}
 }
-async function hydrateLeague({announce=false}={}){
+async function hydrateLeague({announce=false,replace=false}={}){
  if(!cloudReady()||!loggedIn()){S.league={state:'off',at:0,err:''};S.myTeamIds=[];S.myAdminTeamIds=null;S.myTeamRows=[];S.profile=null;S.playerPortal=null;return}
  clearTimeout(leagueTimer);
  S.dirState='loading';if(['teams','team'].includes(route().page))render();
@@ -466,18 +508,14 @@ async function hydrateLeague({announce=false}={}){
   await loadIdentity();                      // roles first: pullLeague / pushLeague do nothing without a scoring role
   await refreshPlayerPortal();                // linked players can still see public match history without scorer rights
   if(route().page==='me')render();
-  const remote=await pullLeague();
-  if(remote&&(leagueEmpty(S.db)||stamp(remote.updatedAt)>stamp(S.db.updatedAt)+2000)){
-   skipCloud=true;
-   S.db={...blank(),...remote.payload};S.db.audit??=[];S.db.releases??=[];S.db.fixtures??=[];S.db.tournaments??=[];S.db.updatedAt=remote.payload.updatedAt||remote.updatedAt||S.db.updatedAt;
-   S.selected=S.db.matches.at(-1)?.id||'';persist({touch:false});skipCloud=false;
-   await mergeServerTeams().catch(()=>{});await backfillTeams();
-   S.league={state:'ok',at:Date.now(),err:''};if(announce)notice('League restored from the cloud','ok');render();return;
-  }
+  if(replace){const remote=await pullLeague();if(remote){adoptLeague({...remote.payload,epoch:Date.now(),updatedAt:new Date().toISOString()});setSeen(remote.updatedAt)}}
+  const wasEmpty=leagueEmpty(S.db),j=await syncLeague();
   await mergeServerTeams().catch(e=>console.warn('team merge',e.message));
   await backfillTeams();
-  
-  if(!leagueEmpty(S.db))await pushLeague(S.db);
+  if(j.changed){
+   if(announce||j.added||j.conflicts.length)notice(j.conflicts.length?`Two copies of ${j.conflicts.length===1?'a match':j.conflicts.length+' matches'} had different balls. The later one is used; the other is kept under Settings, Automatic backups`:wasEmpty?'League restored from the cloud':'Joined with the changes from your other device','ok');
+   render();
+  }
   publishSchedule(S.db).catch(e=>console.warn('schedule publish',e.message));
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
@@ -595,16 +633,33 @@ function queueEventSync(){
 async function syncEvents(){
  if(evBusy)return;evBusy=true;
  try{
-  for(const m of S.db.matches){
-   if(!m.scorerEmail||isFinal(m)&&m.qmSynced)continue;
-   const ack=m.qmAck||{};let seq=m.qmSeq||0;
-   const ops=diffOps(m,ack,seq);if(!ops.length)continue;
-   let acked=ack;
-   for(const b of batches(ops)){await C2.pushEvents(m.id,toWire(b));acked=ackOps(acked,b);seq=b.at(-1).seq}
-   m.qmAck=acked;m.qmSeq=seq;if(isFinal(m))m.qmSynced=true;persist({touch:false});
+  for(const m of [...S.db.matches]){
+   if(!m.scorerEmail||m.conflict||m.deletePending||isFinal(m)&&m.qmSynced)continue;
+   for(let i=0;i<4;i++)if(await sendBalls(m)!=='again')break;
   }
  }catch(err){if(!/Could not find the function|schema cache|not the assigned|Another device|final and locked/i.test(String(err?.message)))console.warn('event sync',err.message)}
- finally{evBusy=false}
+ finally{evBusy=false;paintBallSync(current()?.m)}
+}
+/* Send the balls the server does not have. The server ignores an operation whose number it already holds, so an answer that stored fewer than we sent,
+   or that is ahead of us, means another device wrote in between: compare the two before believing anything was saved. */
+async function sendBalls(m){
+ let seq=m.qmSeq||0;const ops=diffOps(m,m.qmAck||{},seq);if(!ops.length)return 'done';
+ for(const b of batches(ops)){
+  let r;try{r=await C2.pushEvents(m.id,toWire(b))}catch(err){if(/arrived before event/i.test(String(err?.message)))return settleBalls(m);throw err}
+  if(r&&(Number(r.stored)<b.length||Number(r.last_seq)>b.at(-1).seq))return settleBalls(m);
+  m.qmAck=ackOps(m.qmAck||{},b);m.qmSeq=b.at(-1).seq;persist({touch:false});
+ }
+ if(isFinal(m)){m.qmSynced=true;persist({touch:false})}
+ return 'done';
+}
+async function settleBalls(m){
+ const rows=await C2.pullEvents(m.id,0),r=reconcile(m,rows);
+ if(r.state==='same'||r.state==='ahead'){m.qmAck=r.ack;m.qmSeq=r.seq;persist({touch:false});return r.state==='ahead'?'again':'done'}
+ if(r.state==='behind'){
+  autoSnapshot(JSON.parse(JSON.stringify(S.db)),{force:true,tag:'before-sync'});
+  takeServer(m,r);persist({touch:false});notice(`Updated with ${r.onlyThere||'the'} ${r.onlyThere===1?'ball':'balls'} from the other device`,'ok');render();return 'done'}
+ m.conflict={at:new Date().toISOString(),here:r.onlyHere,there:r.onlyThere};persist({touch:false});
+ notice('Two devices scored this match differently. Choose which balls to keep','bad');render();return 'done';
 }
 hooks.persist.push(queueEventSync);
 
@@ -613,6 +668,22 @@ const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id=
 /* one report layout for BOTH the database Health check and the Match-day checklist */
 const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
 const checkRowsHtml=rows=>(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('');
+const isNetErr=err=>err instanceof TypeError||/failed to fetch|networkerror|load failed|network request/i.test(String(err?.message));
+function markDelete(m){m.deletePending=new Date().toISOString();save();render();notice('You are offline. The match will be deleted as soon as the server confirms it','ok')}
+function removeMatch(id){
+ if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
+ if(S.pub.rows)S.pub.rows=S.pub.rows.filter(r=>r.id!==id);pubCache.delete(id);
+ S.db.matches=S.db.matches.filter(x=>x.id!==id);
+ for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
+ if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
+ save();
+}
+async function finishDeletes(){
+ for(const m of S.db.matches.filter(x=>x.deletePending)){
+  try{await deletePublished(m.id);removeMatch(m.id);notice('Match deleted. The server confirmed it','ok');render()}
+  catch(err){if(isNetErr(err))return;delete m.deletePending;save();render();notice('The server did not delete the match: '+classify(err).text,'bad')}
+ }
+}
 const VA=makeViewerActions({notice,swapTab});   /* every spectator tap (tabs, share, follow, calendar, reminder...) lives in viewer-actions.js, shared with the lite viewer */
 const A={
  async releaseplayer(el){const t=teamById(el.dataset.t||el.dataset.id);if(!t)return;if(!canReleasePlayer(t))return deny('release players from this team');
@@ -721,36 +792,35 @@ const A={
  openbc(el){location.hash='#/v/broadcast/'+encodeURIComponent(el.dataset.id)},
  resume(el){S.selected=el.dataset.id;save();location.hash='#/score'},
  startscheduled(el){S.selected=el.dataset.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)},
+ /* Deleting is confirmed by the server before anything disappears here. Offline: the match is marked and removed when the server confirms. */
  async delmatch(el){
-  const id=el.dataset.id;const m=matchById(id);if(!m)return;
-  const wasPublished=cloudReady()&&loggedIn()&&(S.pub.rows||[]).some(r=>r.id===id);
-  const live=!isFinal(m);
-  const serverLine=wasPublished?' It is currently published — it will also be removed from the live scoreboard for all viewers.':'';
-  const msg=(live?'This match is still in progress. Deleting it will remove all ball-by-ball data from this device.':'The scorecard and all ball-by-ball data will be removed from this device.')+serverLine;
+  const id=el.dataset.id,m=matchById(id);if(!m)return;
+  if(m.deletePending){delete m.deletePending;save();render();return notice('The match will be kept','ok')}
+  const online=cloudReady(),live=!isFinal(m);
+  const msg=(live?'This match is still in progress. ':'')+(online?'The scorecard and every ball will be removed from the live scoreboard, from the cloud copy and from this device.':'The scorecard and every ball will be removed from this device.');
   if(!await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true}))return;
-
-  // 1 — stop live broadcast ticker if this was the active broadcast
-  if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
-
-  // 2 — delete from Supabase FIRST (while we still have the id and credentials).
-  //     Block until done so the match can't linger on other devices.
-  if(wasPublished){
-   try{
-    await deletePublished(id);
-    // Immediately evict from the in-memory viewer cache so this device updates instantly
-    if(S.pub.rows)S.pub.rows=S.pub.rows.filter(r=>r.id!==id);
-   }catch(err){
-    // Server delete failed — warn the user. Local delete still proceeds.
-    notice('Server delete failed: '+err.message+'. Match may still be visible to others.','bad');
+  if(online){
+   if(!navigator.onLine)return markDelete(m);
+   try{await deletePublished(id)}
+   catch(err){
+    if(isNetErr(err))return markDelete(m);
+    if(!await confirmSheet('The server did not delete this match',`${classify(err).text}. Nothing has been removed. You can take it off this device only; other people may still see it.`,{ok:'Remove from this device only',danger:true}))return;
    }
   }
-
-  // 3 — remove from local store and navigate away
-  S.db.matches=S.db.matches.filter(x=>x.id!==id);
-  for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
-  if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
-  location.hash='#/matches';
-  save(); // also pushes updated league backup to the cloud (match now absent)
+  removeMatch(id);location.hash='#/matches';notice(online?'Match deleted. The server confirmed it':'Match deleted','ok');
+ },
+ async fixconflict(el){
+  const m=matchById(el.dataset.id);if(!m?.conflict)return;
+  let r;try{r=reconcile(m,await C2.pullEvents(m.id,0))}catch(err){return notice(friendlyErr(err.message),'bad')}
+  if(r.state!=='diverged'){delete m.conflict;persist({touch:false});render();queueEventSync();return notice('The two devices agree again','ok')}
+  const there=takeServer(JSON.parse(JSON.stringify(m)),r),line=x=>x.innings.map(i=>{const p=project(i,m.rules);return `${name(i.batting)} ${p.runs}/${p.wickets} (${p.overs})`}).join(' · ');
+  const sh=openSheet('Which balls are right?',`<p class="muted">Two devices scored this match at the same time. Pick one version. The other is kept in Settings, Automatic backups.</p>
+   <button class="pick conflict-pick" data-k="here"><span><b>This device</b><small>${esc(line(m))}</small><small>${r.onlyHere} ${r.onlyHere===1?'ball':'balls'} the server does not have</small></span></button>
+   <button class="pick conflict-pick" data-k="there"><span><b>The other device</b><small>${esc(line(there))}</small><small>${r.onlyThere} ${r.onlyThere===1?'ball':'balls'} this device does not have</small></span></button>`,{cls:'sm'});
+  sh.body.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{
+   autoSnapshot(JSON.parse(JSON.stringify(S.db)),{force:true,tag:'before-sync'}).then(ok=>ok&&refreshSnaps());
+   if(b.dataset.k==='there')takeServer(m,r);else{m.qmAck=r.ack;m.qmSeq=r.seq}
+   delete m.conflict;save();sh.close?.();render();notice('Match settled','ok')});
  },
  async resultcard(el){const m=matchById(el.dataset.id);if(!m)return;if(!isFinal(m))return notice('Result card is available after the match ends','bad');
   try{await shareResultCard(m,S.db,notice)}catch(e){notice('Could not make the card: '+(e?.message||e),'bad')}
@@ -816,7 +886,16 @@ const A={
   if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
   const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();await syncTeamRecord(t);notice('Player added','ok')},
  async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when cloud sync is on.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
- async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');if(await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true})){S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save()}},
+ async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');
+  const played=S.db.matches.filter(m=>m.teamA===t.id||m.teamB===t.id).length;if(played)return notice(`${t.name} has ${played} ${played===1?'match':'matches'} in the season history, so it cannot be deleted`,'bad');
+  if(!await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true}))return;
+  if(t.cloudId&&cloudReady()&&loggedIn()){
+   try{if(!navigator.onLine)throw TypeError('Failed to fetch');await deleteTeamRecord(t.cloudId)}
+   catch(err){if(isNetErr(err))return notice('You are offline. The team was not deleted; try again when you are connected','bad');
+    if(!await confirmSheet('The server did not delete this team',`${classify(err).text}. Nothing has been removed. You can take it off this device only; other people will still see it.`,{ok:'Remove from this device only',danger:true}))return}
+   tombstone(S.db,'cloudTeams',t.cloudId);
+  }
+  S.db.teams=S.db.teams.filter(x=>x.id!==t.id);location.hash='#/teams';save();notice('Team deleted','ok')},
  async renameplayer(el){return A.editplayer(el)},
  async editplayer(el){
   const p=S.db.players.find(x=>x.id===el.dataset.id);if(!p)return;if(!canEditPlayer(p.id))return deny('edit this player');
@@ -1057,7 +1136,7 @@ const A={
  /* data */
  async demo(){if(!canWipeData())return deny('replace league data');if(S.db.matches.length||S.db.teams.length){if(!(await confirmSheet('Replace current data?','Loading the demo league replaces everything stored on this device. Export a backup first if you need it.',{ok:'Load demo',danger:true})))return}
   S.db=await demoDb();S.selected=S.db.matches.at(-1).id;save();location.hash='#/home';notice('Demo league loaded — explore every screen','ok')},
- async wipe(){if(!canWipeData())return deny('erase league data');if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db=blank();S.selected='';save();location.hash='#/home';notice('All data erased')}},
+ async wipe(){if(!canWipeData())return deny('erase league data');if(await confirmSheet('Erase all data?','Teams, players, matches and tournaments will be permanently removed from this device.',{ok:'Erase everything',danger:true})){S.db={...blank(),epoch:Date.now()};S.selected='';save();location.hash='#/home';notice('All data erased')}},
  async deleteunassigned(){
   if(!canWipeData())return deny('delete players');
   const unassigned=S.db.players.filter(p=>teamsOf(S.db,p.id).length===0);
@@ -1086,7 +1165,7 @@ const A={
  retrypub(){dispatchEvent(new CustomEvent('phccl:refresh'))},
  async cloudhist(){try{S.cloudHist=await listLeagueHistory()||[];render()}catch(err){notice(friendlyErr(err.message),'bad')}},
  async cloudrestore(el){if(!canWipeData())return deny('roll back the cloud copy (it replaces all league data)');if(!(await confirmSheet('Roll back to this cloud version?','The league on this device and in the cloud becomes the copy from '+el.dataset.label+'. The current copy is kept as another cloud version.',{ok:'Roll back',danger:true})))return;
-  try{await restoreLeagueHistory(+el.dataset.id);S.cloudHist=null;await hydrateLeague({announce:true});notice('Rolled back to the cloud copy from '+el.dataset.label,'ok')}catch(err){notice(friendlyErr(err.message),'bad')}},
+  try{await restoreLeagueHistory(+el.dataset.id);S.cloudHist=null;await hydrateLeague({announce:true,replace:true});notice('Rolled back to the cloud copy from '+el.dataset.label,'ok')}catch(err){notice(friendlyErr(err.message),'bad')}},
  async snaprestore(el){if(!canWipeData())return deny('restore a backup (it replaces all league data)');if(!(await confirmSheet('Restore this backup?','This replaces all data on this device with the automatic backup from '+el.dataset.label+'.',{ok:'Restore',danger:true})))return;const r=await getSnap(el.dataset.id);try{if(!r?.data)throw Error('Backup not found');applyBackup({format:'phccl-backup',data:r.data})}catch(err){notice(friendlyErr(err.message),'bad')}},
  async snapdl(el){const r=await getSnap(el.dataset.id);if(!r?.data)return notice('Backup not found','bad');const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date(r.at).toISOString(),data:r.data},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`backup-${r.id}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
  export(){const blob=new Blob([JSON.stringify({format:'phccl-backup',schemaVersion:2,generatedAt:new Date().toISOString(),data:S.db},null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`local-backup-${localDay()}.json`;a.click();markExported();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},
@@ -1258,8 +1337,7 @@ const A={
    // a match another device was scoring: pull its balls so nothing is lost
    if(!had||!m.innings.some(i=>i.events.length)){
     const rows=await C2.pullEvents(m.id,0).catch(()=>null);
-    if(rows?.length){const rb=applyOps(fromWire(rows));restoreInto(m,rb);m.qmSeq=rb.lastSeq;m.qmAck=Object.fromEntries(m.innings.flatMap(i=>i.events).filter(x=>x.id).map(x=>[x.id,fp(x)]));
-     notice(`Restored ${rb.innings.flat().length} events from the server`,'ok')}
+    if(rows?.length){const rb=reconcile(m,rows);takeServer(m,rb);notice(`Restored ${rb.rebuilt.innings.flat().length} events from the server`,'ok')}
    }
    S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
   catch(err){notice(err.message,'bad')}
@@ -1393,7 +1471,7 @@ else if(['signin','sendcode','verify','pin','resetsend','resetverify'].includes(
     location.hash=dest;hydrateLeague({announce:true})}
    finally{if(btn)btn.disabled=false}}
  }catch(err){notice(err.message,'bad');const c=document.querySelector('.gate-card');c?.classList.remove('shake');void c?.offsetWidth;c?.classList.add('shake')}});
-function applyBackup(x){if((x?.format!=='phccl-backup'&&x?.format!=='local-backup')||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data)};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}
+function applyBackup(x){if((x?.format!=='phccl-backup'&&x?.format!=='local-backup')||!Array.isArray(x.data?.teams)||!Array.isArray(x.data?.matches))throw Error('Unsupported backup file');S.db={...blank(),...migrateDb(x.data),epoch:Date.now()};S.selected=S.db.matches.at(-1)?.id||'';save();notice('Backup restored','ok')}
 async function restore(input){const f=input.files?.[0];if(!f)return;if(!canWipeData()){input.value='';return deny('restore a backup (it replaces all league data)')}if(!(await confirmSheet('Restore backup?','This replaces all data on this device with the backup file.',{ok:'Restore',danger:true})))return input.value='';
  try{applyBackup(JSON.parse(await f.text()))}catch(err){notice(friendlyErr(err.message),'bad')}input.value=''}
 S.snaps=[];let snapT;

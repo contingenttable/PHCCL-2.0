@@ -39,7 +39,8 @@ test('a non-scorer never reaches the server',async()=>{
 test('unpublish / delete use withdraw_score first, then fall back',async()=>{
  await signIn(['scorer']);
  await C.unpublish('m1');assert.deepEqual(calls.at(-1).body,{p_match_id:'m1',p_delete:false});
- await C.deletePublished('m1');assert.equal(calls.at(-1).body.p_delete,true);
+ fail['/rest/v1/rpc/phccl_delete_match']='Could not find the function';   // database without 018
+ await C.deletePublished('m1');assert.equal(calls.at(-2).body.p_delete,true);assert.match(calls.at(-1).p,/phccl_public_scores/,'asks the server whether the row is really gone');
  fail['/rest/v1/rpc/phccl_withdraw_score']='Could not find the function';calls=[];
  await C.unpublish('m1');assert.equal(calls.at(-1).method,'PATCH');
 });

@@ -100,7 +100,11 @@ export const HI2={
  /* buttons */
  'All':'सभी','All matches':'सभी मैच','All leaderboards':'सभी लीडरबोर्ड','Open':'खोलें','Edit':'बदलें','Edit team':'टीम बदलें','Edit profile':'प्रोफ़ाइल बदलें','Delete':'हटाएँ','Share':'शेयर करें','Export':'एक्सपोर्ट','Export CSV':'CSV एक्सपोर्ट','Restore':'रिस्टोर करें','Run':'चलाएँ',
  /* settings */
- 'Settings':'सेटिंग्स','General':'सामान्य','Account':'खाता','My account':'मेरा खाता','Security':'सुरक्षा','More actions':'और विकल्प','Theme colour':'थीम का रंग','Pick the accent colour used across the app. Saved on this device only.':'ऐप में इस्तेमाल होने वाला मुख्य रंग चुनें। यह सिर्फ़ इसी डिवाइस पर सेव रहता है।','Champagne Gold':'शैम्पेन गोल्ड','Royal Blue':'रॉयल ब्लू','Emerald':'एमरल्ड','Crimson':'क्रिमसन','Classic Lime':'क्लासिक लाइम','Appearance':'दिखावट','Your data':'आपका डेटा','Auto':'ऑटो','Dark':'डार्क','Light':'लाइट','System':'सिस्टम',
+ 'Settings':'सेटिंग्स','General':'सामान्य','Account':'खाता','My account':'मेरा खाता','Security':'सुरक्षा','Two devices disagree':'दो डिवाइस में अंतर है','Saved on this device':'इस डिवाइस पर सेव है','All balls sent':'सभी गेंदें भेज दी गईं','Choose':'चुनें','Keep the match':'मैच रखें','Waiting to delete':'हटाने की प्रतीक्षा','WAITING TO DELETE':'हटाने की प्रतीक्षा','NEEDS A CHOICE':'चुनाव ज़रूरी',
+ 'This match is removed as soon as the server confirms it.':'सर्वर की पुष्टि होते ही यह मैच हट जाएगा।','Two devices scored this match differently':'दो डिवाइस ने इस मैच को अलग-अलग स्कोर किया','Which balls are right?':'कौन-सी गेंदें सही हैं?','This device':'यह डिवाइस','The other device':'दूसरा डिवाइस','Match settled':'मैच का स्कोर तय हो गया','Remove from this device only':'केवल इस डिवाइस से हटाएँ',
+ 'The server did not delete this match':'सर्वर ने यह मैच नहीं हटाया','The server did not delete this team':'सर्वर ने यह टीम नहीं हटाई','Match deleted. The server confirmed it':'मैच हट गया। सर्वर ने पुष्टि की','Match deleted':'मैच हट गया','Team deleted':'टीम हट गई','The match will be kept':'मैच रखा जाएगा',
+ 'You are offline. The match will be deleted as soon as the server confirms it':'आप ऑफ़लाइन हैं। सर्वर की पुष्टि होते ही मैच हट जाएगा','You are offline. The team was not deleted; try again when you are connected':'आप ऑफ़लाइन हैं। टीम नहीं हटी; इंटरनेट आने पर फिर कोशिश करें','Joined with the changes from your other device':'दूसरे डिवाइस के बदलाव जोड़ दिए गए',
+ 'More actions':'और विकल्प','Theme colour':'थीम का रंग','Pick the accent colour used across the app. Saved on this device only.':'ऐप में इस्तेमाल होने वाला मुख्य रंग चुनें। यह सिर्फ़ इसी डिवाइस पर सेव रहता है।','Champagne Gold':'शैम्पेन गोल्ड','Royal Blue':'रॉयल ब्लू','Emerald':'एमरल्ड','Crimson':'क्रिमसन','Classic Lime':'क्लासिक लाइम','Appearance':'दिखावट','Your data':'आपका डेटा','Auto':'ऑटो','Dark':'डार्क','Light':'लाइट','System':'सिस्टम',
  'Teams & players':'टीमें और खिलाड़ी','Profile, security & settings':'प्रोफ़ाइल, सुरक्षा और सेटिंग्स','Advanced & danger zone':'एडवांस्ड और जोखिम क्षेत्र','Change PIN':'पिन बदलें','Health check':'हेल्थ चेक',
  'Export backup':'बैकअप एक्सपोर्ट करें','Download everything as a file':'सब कुछ फ़ाइल में डाउनलोड करें','Load a backup file':'बैकअप फ़ाइल लोड करें','Load demo league':'डेमो लीग लोड करें','Replaces data with sample teams':'डेटा को नमूना टीमों से बदल देता है',
  'Erase all data':'सारा डेटा मिटाएँ','Cannot be undone — export first':'वापस नहीं हो सकता — पहले एक्सपोर्ट करें','Delete unassigned players':'बिना टीम वाले खिलाड़ी हटाएँ','Locks the studio on this device':'इस डिवाइस पर स्टूडियो लॉक करता है',
@@ -184,6 +188,9 @@ export const PAT2=[
  [/^(\d+)\/(\d+) fixtures played$/,m=>`${m[1]}/${m[2]} मैच खेले गए`],
  [/^(\d+)\+ (matches|sixes|wickets|fours|catches)$/,m=>`${m[1]}+ ${{matches:'मैच',sixes:'छक्के',wickets:'विकेट',fours:'चौके',catches:'कैच'}[m[2]]}`],
  [/^(Running|Caught|Fours|Sixes|Stumped|Lbw|Bowled): (\d+)$/,m=>`${LBL[m[1]]}: ${m[2]}`],
+ [/^Sending (\d+)$/,m=>`${m[1]} भेजी जा रही हैं`],
+ [/^(\d+) waiting for internet$/,m=>`${m[1]} गेंदें इंटरनेट की प्रतीक्षा में`],
+ [/^This device has (\d+) and the other has (\d+) that the other does not\. Sending is paused until you choose\.$/,m=>`इस डिवाइस पर ${m[1]} और दूसरे पर ${m[2]} अलग गेंदें हैं। चुनने तक भेजना रुका है।`],
  [/^Need (\d+) from (\d+)$/,m=>`${m[2]} गेंद में ${m[1]} रन चाहिए`],
  [/^(.+) need (\d+) from (\d+) balls?$/,m=>`${m[1]} को ${m[3]} गेंद में ${m[2]} रन चाहिए`],
  [/^Release from (.+)$/,m=>`${m[1]} से रिलीज़ करें`],

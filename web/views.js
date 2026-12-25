@@ -11,6 +11,7 @@ import {manhattan,worm,donut} from './charts.js';
 import {tabs,tile,head,empty,tbl,pl,tl,ballChip,ballText,dismissal,matchCard,formChips,inningsLine,av} from './ui.js';
 import {standings} from './engine.js';
 import {playerMini,roleOf} from './playercard.js';
+import {contextBar,syncPill} from './score-context.js';
 import {boundaries,currentPartnership,chaseMeter} from './lux-math.js';
 
 const bpOf=m=>m.rules.ballsPerOver||6;
@@ -46,6 +47,8 @@ export function pointsTable(tid,compact=false,groupId=null){
 }
 
 /* ---------- LIVE SCORER ---------- */
+const conflictCard=m=>m.conflict?`<div class="banner bad">${icon('info')}<div><b>Two devices scored this match differently</b><small>This device has ${m.conflict.here} and the other has ${m.conflict.there} that the other does not. Sending is paused until you choose.</small></div><button class="btn primary" data-act="fixconflict" data-id="${esc(m.id)}">Choose</button></div>`:'';
+const pendingCard=m=>m.deletePending?`<div class="banner warn">${icon('clock')}<div><b>Waiting to delete</b><small>This match is removed as soon as the server confirms it.</small></div><button class="btn" data-act="delmatch" data-id="${esc(m.id)}">Keep the match</button></div>`:'';
 export function score(){
  const c=current();
  const sel=S.db.matches.length?`<select class="sel" data-change="selectMatch" aria-label="Choose match">${S.db.matches.slice().reverse().map(m=>`<option value="${esc(m.id)}"${m.id===S.selected?' selected':''}>${esc(name(m.teamA))} vs ${esc(name(m.teamB))} · ${esc(m.status)}</option>`).join('')}</select>`:'';
@@ -62,13 +65,14 @@ export function score(){
   if(m.isSuperOver)return `<div class="card so-card"><span class="eyebrow">Super Over${m.round>1?' #'+m.round:''}</span><p class="mini">${esc(name(pm.teamA))} vs ${esc(name(pm.teamB))} · match tied</p><button class="btn" data-act="openmain" data-id="${esc(pm.id)}">Back to main match</button></div>`;
   if(needsSO(pm)&&(pm.soPending||!pm.so))return `<div class="card so-card"><span class="eyebrow">Match tied</span><p class="mini">Scores are level. Decide it with a Super Over.</p><div class="row"><button class="btn primary" data-act="startso" data-id="${esc(pm.id)}">Start Super Over</button><button class="btn" data-act="keeptie" data-id="${esc(pm.id)}">Keep as tie</button></div></div>`;
   if(pm.so)return `<div class="card so-card"><span class="eyebrow">Super Over${pm.so.round>1?' #'+pm.so.round:''}</span><p class="mini">${soWinner(pm)?esc(name(soWinner(pm)))+' won the Super Over':'In progress'}</p><button class="btn" data-act="openso" data-id="${esc(pm.id)}">Open Super Over</button></div>`;return ''})();
- return `<div class="phead tight"><div class="pt"><h1>Live scoring</h1></div><div class="pactions">${sel}</div></div>
+ const warn=conflictCard(m)+pendingCard(m);
+ return `<div class="phead tight"><div class="pt"><h1>Live scoring</h1></div><div class="pactions">${sel}</div></div>${contextBar(m,inn)}${warn}
  <div class="scoregrid"><div class="col main">${soCard} <section class="board card" data-mid="${esc(m.id)}" data-ri="${m.innings.length-1}" data-lev="${(l=>!l?'':l.wicket?'wicket':l.wide?'run':isSix(l)?'six':isFour(l)?'four':'run')(p.recent.at(-1))}" data-live-board="${locked?0:1}"><div class="bd-top"><span class="chip ${done?'done':postponed?'warn':'live'}">${done?'RESULT':postponed?'POSTPONED':'LIVE'}</span>${p.freeHit?'<span class="chip warn">FREE HIT</span>':''}<small>${esc(m.venue||'')}${m.toss?` · ${esc(name(m.toss.winner))} won toss, chose to ${esc(m.toss.elected)}`:''}</small></div>
   <div class="bd-main"><div class="bd-team">${av(inn.batting,'lg')}<div><small class="muted">Batting</small><b>${esc(name(inn.batting))}</b></div></div><div class="bd-score"><span class="big" id="scoreTotal">${p.runs}<i>/</i>${p.wickets}</span><small>${p.overs} <em>/ ${oversFor(m,inn)} ov</em></small></div></div>
   ${prog}
   ${meter}
   <div class="sc-strip" aria-label="Innings snapshot"><span><b>${bdy.fours}</b><small>${bdy.fours===1?'Four':'Fours'}</small></span><span><b>${bdy.sixes}</b><small>${bdy.sixes===1?'Six':'Sixes'}</small></span><span><b>${part?part.runs:'—'}${part?`<em>(${part.balls})</em>`:''}</b><small>Partnership</small></span><span><b>${fx(p.runRate,2)}</b><small>Run rate</small></span></div>
-  <div class="thisover"><span class="to-l">${p.balls%bp===0&&p.balls>0?'Last over':'This over'}</span><div class="balls">${thisOver.map(x=>ballChip(x.e)).join('')||'<small class="muted">Waiting for first ball</small>'}</div></div>
+  <div class="thisover"><span class="to-l">${p.balls%bp===0&&p.balls>0?'Last over':'This over'}</span><div class="balls">${thisOver.map(x=>ballChip(x.e)).join('')||'<small class="muted">Waiting for first ball</small>'}</div>${syncPill(m)}</div>
   ${done?`<div class="banner ok">${icon('trophy')}<div><b>${esc(o?resultText(m,name):'Match complete')}</b>${pom?`<small>Player of the match: ${esc(name(pom.id))} · ${pom.total} pts</small>`:''}</div><a class="btn" href="#/match/${esc(m.id)}">Scorecard</a><button class="btn" data-act="share" data-id="${esc(m.id)}">${icon('share')}Share</button></div>`:''}
   ${postponed?`<div class="banner warn">${icon('clock')}<div><b>Match postponed</b><small>${esc(m.postponedReason||'')}</small></div><a class="btn" href="#/match/${esc(m.id)}">View scorecard</a></div>`:''}
  </section>

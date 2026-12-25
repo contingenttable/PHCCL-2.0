@@ -106,12 +106,14 @@ function paintAccount(){
 const badge=()=>{const n=VW.liveCount(),b=$('#liveBadge');if(b){b.hidden=!n;b.textContent=n||''}};
 
 /* ---------- viewer data (public, read-only): same polling rules as app.js ---------- */
-let pubBusy=false,pubCache=new Map();
+let pubFull=0,pubBusy=false,pubCache=new Map();
 async function refreshPub(){
  if(!cloudReady()||pubBusy)return;pubBusy=true;
  const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
  try{
-  const all=await syncPublic(pubCache);
+  const full=Date.now()-pubFull>60000;                          // whole season once a minute, newest rows in between
+  const all=await syncPublic(pubCache,{quick:!full,onPart:first?part=>{S.pub.rows=part.filter(r=>r.id!==SCHEDULE_ID);S.pub.schedule=scheduleOf(part);S.pub.at=Date.now();const r=route();if(r.mode==='viewer')paint(r)}:null});
+  if(full)pubFull=Date.now();
   if(all.some(r=>pubCache.get(r.id)?.updated_at!==r.updated_at))S.pub.changedAt=Date.now();
   pubCache=new Map(all.map(r=>[r.id,r]));
   S.pub.rows=all.filter(r=>r.id!==SCHEDULE_ID);

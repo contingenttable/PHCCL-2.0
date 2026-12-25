@@ -424,4 +424,26 @@ select.sel{padding-right:36px;background-image:linear-gradient(45deg,transparent
 .led-stats div,.led-pl{background:#141E30;border-color:transparent;border-radius:4px}
 .led-b{background:#24324D;border-radius:4px}
 .led-live{animation:none;border-radius:4px}
+
+/* score context: takes over from the scoreboard when it has scrolled away (phones) */
+.ctx{position:fixed;left:0;right:0;top:calc(var(--navtop,0px) + 56px + env(safe-area-inset-top,0px));z-index:39;background:var(--surface);border-bottom:1px solid var(--line-2);transform:translateY(-110%);visibility:hidden;transition:transform var(--t-fast) var(--ds-ease),visibility 0s var(--t-fast)}
+.ctx.on{transform:none;visibility:visible;transition:transform var(--t-fast) var(--ds-ease)}
+.ctx-in{max-width:var(--page-max);margin:0 auto;padding:6px 14px 8px;display:grid;gap:4px;font-variant-numeric:tabular-nums}
+.ctx-a{display:flex;align-items:baseline;gap:8px;min-width:0}
+.ctx-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+.ctx-a strong{font:800 22px/1 var(--font-display);letter-spacing:-.02em}
+.ctx-a small{color:var(--muted);font-size:12.5px}
+.ctx-need{margin-left:auto;white-space:nowrap;font-weight:700;font-size:13.5px;color:var(--acc-text)}
+.ctx-b{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.ctx-b b{color:var(--text)}
+.ctx-bowl{display:inline-flex;align-items:center;gap:4px}.ctx-bowl .ic{width:13px;height:13px}
+.ctx-c{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ctx .balls{display:flex;gap:4px;overflow:hidden}.ctx .ball{min-width:24px;height:24px;font-size:11.5px}
+.ballsync{display:inline-flex;align-items:center;gap:6px;margin-left:auto;white-space:nowrap;font-size:12px;font-weight:600;color:var(--muted)}
+.ballsync::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--dim)}
+.ballsync[data-tone=ok]::before{background:var(--ok)}.ballsync[data-tone=wait]::before{background:var(--warn)}.ballsync[data-tone=bad]{color:var(--danger)}.ballsync[data-tone=bad]::before{background:var(--danger)}
+.thisover{flex-wrap:wrap}
+.banner.bad{border-color:color-mix(in srgb,var(--wicket) 55%,transparent);background:var(--danger-soft)}
+.conflict-pick{display:block;width:100%;text-align:left;margin-top:var(--sp-2);min-height:64px}
+.conflict-pick small{display:block}
 }

@@ -109,19 +109,19 @@ export async function unpublish(id){
  catch(err){if(!missingFn(err))throw err}
  return unpublishLegacy(id);
 }
-/* Hard-delete a published score row from Supabase so it never reappears.
-   Falls back to unpublish() if the scorer doesn't have DELETE permission yet
-   (i.e. migrations 001–006 haven't all been run). */
+/* Delete a match from the server and PROVE it is gone. Resolves only when a fresh public read no longer returns the row;
+   every other outcome throws, so the caller never has to guess. */
 export async function deletePublished(id){
- if(!cloudReady()||!loggedIn())return;
- if(!await ensureAuthUser()||!isScorerRole())return;
- try{await api('/rest/v1/rpc/phccl_withdraw_score',{method:'POST',authenticated:true,body:{p_match_id:id,p_delete:true}});return}
- catch(err){if(!missingFn(err))throw err}
+ if(!cloudReady())return {local:true};
+ if(!loggedIn()||!await ensureAuthUser()||!isScorerRole())throw Error('Sign in as a scorer to delete this match from the server');
  try{
-  await api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',authenticated:true,headers:{Prefer:'return=minimal'}});
- }catch(err){
-  if(/42501|permission denied|not allowed|403/i.test(String(err?.message||'')))await unpublishLegacy(id);else throw err;
- }
+  try{await api('/rest/v1/rpc/phccl_delete_match',{method:'POST',authenticated:true,body:{p_match_id:id}})}                 // 018
+  catch(err){if(!missingFn(err))throw err;
+   try{await api('/rest/v1/rpc/phccl_withdraw_score',{method:'POST',authenticated:true,body:{p_match_id:id,p_delete:true}})}   // 010
+   catch(e2){if(!missingFn(e2))throw e2;await api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',authenticated:true,headers:{Prefer:'return=minimal'}})}}
+ }catch(err){if(!/^Not your match/i.test(String(err?.message))||await fetchPublicOne(id))throw err}   // never sent to the server: nothing to remove there
+ if(await fetchPublicOne(id))throw Error('The server still shows this match');
+ return {ok:true};
 }
 
 /* ---- Schedule publishing -----------------------------------------------
@@ -187,7 +187,9 @@ export async function pullLeague(){
  }catch(err){throw hint404(err)}
 }
 export const LEAGUE_MAX_BYTES=10e6;
-export async function pushLeague(db){
+/* `seen` is the cloud copy's stamp this device last read or wrote. The save only goes through if the cloud still has that copy; otherwise another
+   phone saved in between and the caller must join the two first ({conflict:true}). */
+export async function pushLeague(db,{seen=''}={}){
  if(!cloudReady()||!loggedIn())return {skipped:true};
  const uid=await ensureAuthUser();if(!uid||!isScorerRole())return {skipped:true};
  const updated_at=db.updatedAt||new Date().toISOString();
@@ -196,11 +198,19 @@ export async function pushLeague(db){
  // The database refuses a row of 12 MB or more, measured in BYTES of jsonb text (about 10 % more than this JSON; Hindi letters are 3 bytes each). Stop at 10 MB so the server never has to say no.
  const bytes=new Blob([JSON.stringify(db)]).size;
  if(bytes>LEAGUE_MAX_BYTES)throw Error(`League data is too large to sync (${(bytes/1e6).toFixed(1)} MB — limit is ~10 MB). Remove some player photos or export a backup and wipe old matches.`);
+ const row=`/rest/v1/phccl_league_state?user_id=eq.${encodeURIComponent(uid)}`;
  try{
-  await api('/rest/v1/phccl_league_state?on_conflict=user_id',{method:'POST',authenticated:true,
-   headers:{Prefer:'resolution=merge-duplicates,return=minimal'},
+  if(seen){
+   const r=await api(`${row}&updated_at=eq.${encodeURIComponent(seen)}&select=updated_at`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=representation'},body:{payload:db,updated_at}});
+   if(Array.isArray(r)&&r.length)return {ok:true,at:r[0].updated_at||updated_at};
+   return {conflict:true};
+  }
+  const cur=await api(`${row}&select=updated_at`,{authenticated:true});
+  if(Array.isArray(cur)&&cur.length)return {conflict:true};
+  const r=await api('/rest/v1/phccl_league_state?on_conflict=user_id',{method:'POST',authenticated:true,
+   headers:{Prefer:'resolution=merge-duplicates,return=representation'},
    body:{user_id:uid,payload:db,updated_at}});
-  return {ok:true,at:updated_at};
+  return {ok:true,at:(Array.isArray(r)&&r[0]?.updated_at)||updated_at};
  }catch(err){throw hint404(err)}
 }
 
@@ -213,15 +223,29 @@ export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_sn
 }).catch(()=>null);
 
 /* Light-weight viewer sync: ask only for ids + timestamps (tiny), then download full snapshots only for rows that changed.
-   Keeps data use small even with many viewers on a free plan. prev = Map(id -> row) from the last sync. */
-export async function syncPublic(prev=new Map()){
- const idx=await api('/rest/v1/phccl_public_scores?select=id,updated_at&published=eq.true&order=updated_at.desc&limit=150');
- if(!Array.isArray(idx))throw Error('Unexpected response');
- const need=idx.filter(r=>{const o=prev.get(r.id);return !o||o.updated_at!==r.updated_at}).map(r=>r.id).sort();
- let fresh=[];
- if(need.length)fresh=await api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=in.(${need.join(',')})`);
- const fm=new Map((fresh||[]).map(r=>[r.id,r]));
- return idx.map(r=>fm.get(r.id)||prev.get(r.id)).filter(Boolean);
+   Keeps data use small even with many viewers on a free plan. prev = Map(id -> row) from the last sync.
+   The whole season is listed, page by page; there is no "newest 150" cut-off. onPart(rows) is called while a long first download is still running.
+   With quick:true only the newest rows are listed (a cheap poll during a live match); older rows are kept as they were. */
+const PAGE=500,CHUNK=40,QUICK=40;
+export async function syncPublic(prev=new Map(),{quick=false,onPart=null}={}){
+ const list=(limit,offset)=>api(`/rest/v1/phccl_public_scores?select=id,updated_at&published=eq.true&order=updated_at.desc,id.asc&limit=${limit}${offset?`&offset=${offset}`:''}`);
+ let idx=[];
+ if(quick&&prev.size){
+  idx=await list(QUICK,0);if(!Array.isArray(idx))throw Error('Unexpected response');
+  if(idx.length===QUICK){const have=new Set(idx.map(r=>r.id)),oldest=idx.at(-1).updated_at;for(const r of prev.values())if(!have.has(r.id)&&r.updated_at<=oldest)idx.push({id:r.id,updated_at:r.updated_at})}
+ }else for(let off=0;off<20000;off+=PAGE){
+  const p=await list(PAGE,off);if(!Array.isArray(p))throw Error('Unexpected response');
+  idx.push(...p);if(p.length<PAGE)break;
+ }
+ {const seen=new Set();idx=idx.filter(r=>!seen.has(r.id)&&seen.add(r.id))}      // a row can move between pages while we read
+ const need=idx.filter(r=>{const o=prev.get(r.id);return !o||o.updated_at!==r.updated_at}).map(r=>r.id);
+ const fm=new Map(),out=()=>idx.map(r=>fm.get(r.id)||prev.get(r.id)).filter(Boolean);
+ for(let i=0;i<need.length;i+=CHUNK){
+  const ids=need.slice(i,i+CHUNK).sort();
+  for(const r of await api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=in.(${ids.join(',')})`)||[])fm.set(r.id,r);
+  if(onPart&&i+CHUNK<need.length)onPart(out());
+ }
+ return out();
 }
 export const scheduleOf=rows=>{const row=(rows||[]).find(r=>r.id===SCHEDULE_ID);if(!row)return null;const s=row.score_snapshot||{};if(s.type!=='schedule'||!Array.isArray(s.items))return null;const sn=(v,n=60)=>String(v==null?'':v).slice(0,n),arr=v=>Array.isArray(v)?v:[];
  return{items:s.items,updatedAt:row.updated_at||s.updatedAt,
@@ -235,6 +259,12 @@ export const listTeams=()=>api('/rest/v1/rpc/phccl_list_teams',{method:'POST',au
 export const leagueDirectory=()=>api('/rest/v1/rpc/phccl_league_directory',{method:'POST',authenticated:true,body:{}});
 /* Admin: copy teams that only live in the private league backup into the shared table so players can see them (migration 015). */
 export const syncTeams=teams=>api('/rest/v1/rpc/phccl_sync_teams',{method:'POST',authenticated:true,body:{p_teams:teams}});
+/* Admin: remove a team from the shared league (migration 018). Returns only after the server list no longer has it. */
+export async function deleteTeamRecord(teamId){
+ await api('/rest/v1/rpc/phccl_delete_team',{method:'POST',authenticated:true,body:{p_team_id:teamId}});
+ const left=await listTeams();if((left||[]).some(t=>t.id===teamId))throw Error('The server still lists this team');
+ return {ok:true};
+}
 export const createTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_create_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
 export const updateTeamRecord=(teamId,name,players)=>api('/rest/v1/rpc/phccl_update_team',{method:'POST',authenticated:true,body:{p_team_id:teamId,p_name:name,p_players:players}});
 /* Admin: make an account Team Admin of one team (it can already be Scorer elsewhere — rights are per team) */
