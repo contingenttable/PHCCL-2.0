@@ -3,7 +3,7 @@ import {esc,icon,oversStr,fx,dateStr,dayStr,nameplate,friendlyErr} from './util.
 import {S,name,teamById,matchById} from './state.js';
 import {leaderboards,records,teamProfile,playerProfile,statTables,teamResults,outcome,resultText,careerFor} from './insights.js';
 import {spark,ring,donut} from './charts.js';
-import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
+import {tabs,tile,head,backBar,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from './ui.js';
 import {pointsTable} from './views.js';
 import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournament.js';
 import {playerDirectory} from './directory.js';
@@ -46,9 +46,9 @@ function upcomingXi(db,t){
  return `<section class="card xi-up" aria-label="Upcoming matches"><div class="row between"><h3>Upcoming matches · Playing XI</h3><span class="chip chip-xs">${fx_.length}</span></div><div class="fxc-list">${fx_.map(f=>fixtureCard(f,{teamId:t.id,name,av,ok:!!xiOf(f,t.id),can:canDeclareXi(t,f)})).join('')}</div></section>`;
 }
 export function team(id){
- const db=S.db,p=teamProfile(db,id);if(!p&&S.dirState==='loading')return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+skelSquad(4);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
+ const db=S.db,p=teamProfile(db,id);if(!p&&S.dirState==='loading')return backBar('Team','#/teams')+skelSquad(4);if(!p)return head('Team',{back:'#/teams'})+empty('Team not found','This team no longer exists.');
  const t=p.team,tab=['overview','squad','stats'].includes(S.ui.teamTab)?S.ui.teamTab:'overview',canManage=canEditTeam(t);
- const banner=`<section class="banner-p card"><button type="button" class="icon-btn bp-qr" data-act="qrshow" data-k="team" data-v="${esc(t.name)}" data-l="${esc(t.name)}" aria-label="QR code">${icon('qr')}</button><div class="bp-bg" style="--h:${[...t.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${av(t.id,'xxl')}<div class="bp-t"><span class="eyebrow">Team</span><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.roster.length} players</span><span class="chip">${p.played.length} matches</span>${formChips(p.form)}</div></div><div class="bp-r">${ring(p.winPct,fx(p.winPct,0)+'%','Win rate')}</div></div>${canManage?`<div class="bp-actions"><button class="btn primary sm" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn sm" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>${p.played.length?'':`<button class="btn sm danger icon-only" data-act="delteam" data-id="${esc(t.id)}" aria-label="Delete team" title="Delete team">${icon('trash')}</button>`}</div>`:''}</section>`;
+ const banner=`<section class="banner-p card"><button type="button" class="icon-btn bp-qr" data-act="qrshow" data-k="team" data-v="${esc(t.name)}" data-l="${esc(t.name)}" aria-label="QR code">${icon('qr')}</button><div class="bp-bg" style="--h:${[...t.name].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0)}"></div><div class="bp-in">${av(t.id,'xxl')}<div class="bp-t"><h1>${esc(t.name)}</h1><div class="chips"><span class="chip">${t.roster.length} players</span><span class="chip">${p.played.length} matches</span>${formChips(p.form)}</div></div><div class="bp-r">${ring(p.winPct,fx(p.winPct,0)+'%','Win rate')}</div></div>${canManage?`<div class="bp-actions"><button class="btn primary sm" data-act="renameteam" data-id="${esc(t.id)}">${icon('edit')}Edit team</button><button class="btn sm" data-act="addplayer" data-id="${esc(t.id)}">${icon('plus')}Add player</button>${p.played.length?'':`<button class="btn sm danger icon-only" data-act="delteam" data-id="${esc(t.id)}" aria-label="Delete team" title="Delete team">${icon('trash')}</button>`}</div>`:''}</section>`;
  const tiles=`<div class="stat-strip">${tile('Played',p.res.length)}${tile('Won',p.won)}${tile('Lost',p.lost)}${tile('Tied',p.tied)}${tile('Avg score',fx(p.avg,0),`RR ${fx(p.rr,2)}`)}${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—')}</div>`;
  let body='';
  if(tab==='overview'){
@@ -58,7 +58,7 @@ export function team(id){
   const by=Object.fromEntries(careerFor(db).map(r=>[r.id,r])),sq=p.roster.slice().sort((x,y)=>y.runs+y.wickets*20-x.runs-x.wickets*20).map(r=>db.players.find(x=>x.id===r.id)).filter(Boolean).map(pl=>cardRow(db,pl,by)),tops={runs:Math.max(0,...sq.map(x=>x.r?.runs||0)),wkts:Math.max(0,...sq.map(x=>x.r?.wickets||0))};
   body=`<div class="row between"><h2>Squad <span class="chip chip-xs">${sq.length}</span></h2>${canManage&&canReleasePlayer(t)&&sq.length?`<button class="btn sm" data-act="releaseplayer" data-t="${esc(t.id)}">${icon('swap')}Release desk</button>`:''}</div>${sq.length?`<div class="pdir-grid sq-grid">${sq.map((x,i)=>`<div class="sq-item" style="--i:${Math.min(i,12)}">${playerCard(x,{i,tops,team:false})}${canReleasePlayer(t)?`<button class="sq-rel" data-act="releaseplayer" data-t="${esc(t.id)}" data-p="${esc(x.p.id)}" aria-label="Release ${esc(x.p.name)} from ${esc(t.name)}" title="Release from team">${icon('logout')}</button>`:''}</div>`).join('')}</div>`:empty('Empty squad','Add players to this team.')}${canReleasePlayer(t)&&releaseHistory(db,t.id,1).length?`<section class="card pad rl-card"><h3>Recently released</h3>${releaseLogHtml(t.id,{limit:5})}</section>`:''}`;
  }else body=`<div class="card"><h3>Head to head</h3>${p.h2h.length?tbl(['Opponent','P','W','L','T'],p.h2h.map(h=>[tl(h.opp),h.p,h.w,h.l,h.t])):'<p class="muted">Play a few matches to see records.</p>'}</div><div class="card"><h3>Batting</h3><div class="tiles2">${tile('Highest',p.hi?`${p.hi.runs}/${p.hi.wickets}`:'—',p.hi?`${p.hi.overs} ov`:'')}${tile('Lowest',p.lo?`${p.lo.runs}/${p.lo.wickets}`:'—')}${tile('Average',fx(p.avg,1))}${tile('Run rate',fx(p.rr,2))}</div></div>`;
- return `<a class="crumb" href="#/teams">${icon('back')}Teams</a>`+banner+tabs([['overview','Overview'],['squad','Squad'],['stats','Stats']],tab,'ttab','fit stick')+`<div class="mt stack">${body}</div>`;
+ return backBar('Team','#/teams')+banner+tabs([['overview','Overview'],['squad','Squad'],['stats','Stats']],tab,'ttab','fit stick')+`<div class="mt stack">${body}</div>`;
 }
 
 /* ---------- PLAYER PROFILE ---------- */
@@ -159,7 +159,7 @@ export function player(id){
  const inTeams=db.teams.filter(t=>t.roster.includes(id));
  const dupWarn=inTeams.length>1?`<div class="banner warn" style="margin:0 0 12px">${icon('info')}<div><b>Same record is in ${inTeams.length} teams: ${inTeams.map(t=>esc(t.name)).join(' & ')}</b><small>If these are two different people with the same name, split them so each team has its own stats.</small></div>${canEditPlayer(id)?`<button class="btn sm primary" data-act="splitplayer" data-id="${esc(id)}">Split players</button>`:''}</div>`:'';
  const loginLine=(isAdmin()||!cloudReady()||canLinkPlayer(id))&&db.players.find(x=>x.id===id)?.email?`<div class="banner" style="margin:0 0 12px">${icon('lock')}<div><b>Login e-mail: ${esc(db.players.find(x=>x.id===id).email)}</b><small>Private — never shown on the public scoreboard.</small></div></div>`:'';
- return `<a class="crumb" href="#/teams">${icon('back')}Teams & players</a><h1 class="sr">${esc(p.name)}</h1>`+banner+dupWarn+loginLine
+ return backBar('Player','#/teams',{h1:p.name})+banner+dupWarn+loginLine
   +tabs([['overview','Overview'],['batting','Batting'],['bowling','Bowling'],['fielding','Fielding'],['matches','Matches']],tab,'ptab','fit stick')
   +`<div class="mt stack">${body}</div>
   <div class="row c mt">
@@ -413,7 +413,7 @@ export function me(){
  const canSet=!cloudReady()||isAdmin()||isSuperAdmin(),mt=canSet&&S.ui.meTab==='settings'?'settings':'account';
  const mtabs=canSet?tabs([['account','Account'],['settings','Settings']],mt,'metab'):'';
  if(mt==='settings')return head('My account',{eyebrow:'Profile, security & settings'})+mtabs+settings({embedded:true});
- return head('My account',{eyebrow:'Profile & security'})+mtabs+accountHero()+securityCard()
+ return head('My account',{eyebrow:'Profile, security & settings'})+mtabs+accountHero()+securityCard()
  +`<section class="card pad"><h3>What your roles allow</h3><p class="muted">One account can hold several roles at once${both?' — here you are both a Team Admin and a Player':''}.</p>
   <ul class="muted" style="margin:12px 0 0;padding-left:18px">${rs.map(r=>`<li><b>${esc(info[r]?.[0]||r)}</b> — ${esc(info[r]?.[1]||'')}</li>`).join('')}</ul></section>`
  +(!isAdmin()&&hasRole('team_admin','scorer')&&cloudReady()&&loggedIn()?`<section class="card pad"><h3>Match assignments</h3><p class="muted">${hasRole('team_admin')?'See matches of your team(s), change who scores them, or hand your own match to another scorer.':'Hand a match you are scoring over to another scorer (phone dying, innings break).'}</p><button class="btn" data-act="listmatches">${icon('radio')}Open match assignments</button></section>`:'')

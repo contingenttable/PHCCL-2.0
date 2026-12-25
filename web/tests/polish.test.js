@@ -18,7 +18,7 @@ test('icon-only controls have accessible names',()=>{
 });
 test('hidden h1 on viewer match, player and studio home',()=>{
  assert.match(read('viewer.js'),/<h1>\$\{esc\(title\)\}<\/h1>/);   // public match centre now has a visible h1 in its header
- assert.match(read('views2.js'),/<h1 class="sr">\$\{esc\(p\.name\)\}/);assert.match(read('views.js'),/<h1 class="sr">Studio home/);
+ assert.match(read('ui.js'),/<h1 class="sr">\$\{esc\(h1\)\}/);assert.match(read('views2.js'),/backBar\('Player','#\/teams',\{h1:p\.name\}\)/);assert.match(read('views.js'),/<h1 class="sr">Studio home/);
 });
 test('search sheet: grouped results, safe highlight, keyboard nav',()=>{
  const s=read('sheets.js');

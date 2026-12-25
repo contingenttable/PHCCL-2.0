@@ -9,7 +9,7 @@ import {project,isFinal,isNR,canRedo,oversFor,ballsFor,isFour,isSix,needsSO,soWi
 import {assignedCard} from './assign-ui.js';
 import {overSeries,commentary,partnerships,runBreakdown,outcome,resultText,chase,projected,matchPoints,playerOfMatch,lastOver,leaderboards,battingOrder,teamResults,careerFor} from './insights.js';
 import {manhattan,worm,donut} from './charts.js';
-import {tabs,tile,head,empty,tbl,pl,tl,ballChip,ballText,dismissal,matchCard,formChips,inningsLine,av} from './ui.js';
+import {tabs,tile,head,backBar,empty,tbl,pl,tl,ballChip,ballText,dismissal,matchCard,formChips,inningsLine,av} from './ui.js';
 import {standings} from './engine.js';
 import {playerMini,roleOf} from './playercard.js';
 import {contextBar,syncPill} from './score-context.js';
@@ -168,5 +168,5 @@ export function match(id){
   const by=Object.fromEntries(careerFor(S.db).map(r=>[r.id,r]));
   body=`<div class="grid2">${[m.teamA,m.teamB].map(tid=>{const tm=teamById(tid),used=new Set(m.innings.flatMap(i=>[...(i.batting===tid?battingOrder(i):[]),...(i.bowling===tid?Object.keys(project(i,m.rules).bowlers):[])]));return `<div class="card sq-card"><div class="sq-h">${av(tid,'lg')}<h3>${tl(tid)}</h3><span class="chip chip-xs">${(tm?.roster||[]).length}</span></div><div class="stack pm-list">${(tm?.roster||[]).map(id=>{const pp=S.db.players.find(z=>z.id===id);return pp?playerMini({p:pp,role:roleOf(pp,by[id])},{tag:used.has(id)?'Played':'Squad',on:used.has(id)}):''}).join('')||'<p class="muted">No players in squad.</p>'}</div></div>`}).join('')}</div>`;
  }
- return head(`${name(m.teamA)} vs ${name(m.teamB)}`,{back:'#/matches',eyebrow:'Match centre'})+hero+t+`<div class="mt stack">${body}</div>`;
+ return backBar('Match centre','#/matches',{h1:`${name(m.teamA)} vs ${name(m.teamB)}`})+hero+t+`<div class="mt stack">${body}</div>`;
 }

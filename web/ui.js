@@ -16,6 +16,8 @@ if(typeof document!=='undefined'){
 }
 export const tile=(l,v,s='')=>`<div class="tile"><span class="tl">${esc(l)}</span><b class="tv">${esc(v)}</b>${s?`<small>${esc(s)}</small>`:''}</div>`;
 export const head=(title,{back='',actions='',sub='',eyebrow=''}={})=>`<div class="phead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div class="pt">${eyebrow?`<span class="eyebrow">${esc(eyebrow)}</span>`:''}<h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div><div class="pactions">${actions}</div></div>`;
+/* The bar above a match, team or player: back button, what this page is, and on public pages how fresh the score is. The name itself is in the card below, so here it is read out only. */
+export const backBar=(label,href,{h1='',right=''}={})=>`<div class="pbar"><a class="icon-btn" href="${href}" aria-label="Back">${icon('back')}</a><span class="pbar-t">${esc(label)}</span>${h1?`<h1 class="sr">${esc(h1)}</h1>`:''}${right}</div>`;
 export const empty=(title,msg,cta='')=>`<div class="card emptycard"><div class="eic">${icon('ball')}</div><h3>${esc(title)}</h3><p class="muted">${esc(msg)}</p>${cta?`<div class="row c">${cta}</div>`:''}</div>`;
 export const tbl=(heads,rows,cls='')=>`<div class="tscroll"><table class="tbl ${cls}"><thead><tr>${heads.map((h,i)=>`<th${i?' class="n"':''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="n"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 export const pl=id=>`<a class="pl" href="#/player/${esc(id)}">${esc(name(id))}</a>`;

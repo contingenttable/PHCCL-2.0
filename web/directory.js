@@ -35,7 +35,7 @@ const noTeam=rows.filter(x=>!x.ts.length).length;
   :!shown.length?`<div class="card emptycard"><div class="eic">${icon('search')}</div><h3>No players match</h3><p class="muted">Try a different name, team or role.</p><div class="row c"><button class="btn" data-act="pclear">Clear filters</button></div></div>`
   :view==='list'?`<div class="pdir-list" role="list">${shown.map(li).join('')}</div>`:`<div class="pdir-grid">${shown.map(card).join('')}</div>`;
 
- return `<section class="pdir"><div class="pdir-top"><div><span class="eyebrow">Everyone in the league</span><h2>Player directory <span class="chip chip-xs">${shown.length}${shown.length!==db.players.length?` / ${db.players.length}`:''}</span></h2></div>
+ return `<section class="pdir"><div class="pdir-top"><div><span class="eyebrow">Everyone in the league</span><h2>Players <span class="chip chip-xs">${shown.length}${shown.length!==db.players.length?` / ${db.players.length}`:''}</span></h2></div>
   <label class="pdir-search">${icon('search')}<input class="search" data-input="playerQ" type="search" placeholder="Search name, nickname, team or role" value="${esc(S.ui.playerQ||'')}" aria-label="Search players" maxlength="60" autocomplete="off"></label></div>
   <div class="pdir-tools"><div class="pchips" role="group" aria-label="Filter by team">${teamChips}</div></div>
   <div class="pdir-tools"><div class="pdir-ctl">${tabs(Object.entries(SORTS),sort,'psort')}</div></div>
