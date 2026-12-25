@@ -1,0 +1,63 @@
+/* The 3D show over the LED board (led-show.js), the board controls (led-panel.js) and the gallery (led-lab.js). The picture takes the screen down to a bar
+   that always carries the score, so nothing in the picture is ever drawn over and the score never goes away. */
+@layer base{
+.led-show{--u:min(1vw,1.7778vh);--sb-acc:#D6BC8E;--sb-lite:#F1E2C2;--sb-deep:#A5854D;--sb-mut:#A9B4C6;--sb-line:rgba(255,255,255,.14);--sb-red:#DC2626;--sb-panel:#141E30;--ease:cubic-bezier(.16,1,.3,1);
+ position:fixed;inset:0;z-index:2001;pointer-events:none;overflow:hidden;color:#F7F6F2;font-family:Manrope,"Noto Sans Devanagari",system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+.led-show.test{pointer-events:auto}.led-show.test:not(:has(.ls-box:not([hidden]),.ls-lite>*)){pointer-events:none}
+.led-show [hidden]{display:none!important}
+.ls-box{--bar:15.5vh;position:absolute;inset:0;background:#070B14}
+.ls-gl{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--bar));max-width:none}
+/* the match opening has the whole screen; the bar comes up at its end. Not quite solid: over a canvas some browsers cut the wrong strip out behind a solid moving layer */
+.ls-box.full>.ls-gl{height:100%}.ls-box.full>.ls-bar{opacity:.999;transition:transform .7s var(--ease)}.ls-box.full:not(.told)>.ls-bar{transform:translateY(102%)}
+/* the bar: who and what on the left, the score on the right */
+.ls-bar{position:absolute;inset:auto 0 0;height:var(--bar);display:flex;align-items:stretch;background:var(--sb-bg);color:var(--sb-ink);border-top:calc(.35*var(--u)) solid var(--sb-acc)}
+.ls-cap{flex:1;min-width:0;display:flex;align-items:center;gap:calc(3.4*var(--u));padding:0 calc(3*var(--u))}
+.ls-cap>*{animation:lsup .6s var(--ease) backwards}.ls-cap>:nth-child(2){animation-delay:.12s}.ls-cap>:nth-child(n+3){animation-delay:.22s}
+@keyframes lsup{from{opacity:0;transform:translateY(60%)}}
+.ls-who{min-width:0}.ls-who strong{display:block;font-size:calc(3.5*var(--u));line-height:1.26;font-weight:800;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-s{font-size:calc(1.9*var(--u));color:var(--sb-mut);font-weight:700}.ls-who .ls-s{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ls-fact{flex:none}.ls-fact b{font-size:calc(3.5*var(--u));font-weight:800;color:var(--sb-lite);font-variant-numeric:tabular-nums}
+.ls-bug{flex:none;display:flex;align-items:center;gap:calc(1.4*var(--u));max-width:46%;padding:0 calc(3*var(--u));background:var(--sb-panel);font-weight:800}
+.ls-t{max-width:calc(17*var(--u));font-size:calc(1.75*var(--u));line-height:1.15;text-align:right;text-transform:uppercase;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ls-bug b{font-size:calc(5.4*var(--u));line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.ls-bug .ls-s{font-size:calc(2.3*var(--u));white-space:nowrap}
+/* wide, no ball, free hit: a strip at the foot; the big score above stays in sight */
+.ls-box.band{top:auto;height:36vh;border-top:calc(.35*var(--u)) solid var(--sb-acc)}
+.band>.ls-gl{width:70%;height:100%}.band>.ls-bar{inset:0 0 0 70%;height:auto;border:0;background:var(--sb-bg)}.band .ls-bug{display:none}
+.band .ls-cap{padding:0 calc(2.6*var(--u))}.band .ls-who strong{font-size:calc(5*var(--u));white-space:normal;overflow-wrap:anywhere}.band .ls-who .ls-s{font-size:calc(2.1*var(--u));white-space:normal}
+/* the playing eleven beside the crest */
+.ls-xi{position:absolute;top:0;right:0;width:56%;height:calc(100% - var(--bar));display:grid;align-items:center;padding:calc(2*var(--u)) calc(5*var(--u)) calc(2*var(--u)) 0}
+.ls-xi ol{list-style:none;margin:0;padding:0}
+.ls-xi li{display:flex;align-items:baseline;gap:calc(1.4*var(--u));padding:calc(.42*var(--u)) 0;border-bottom:1px solid var(--sb-line);font-size:calc(2.5*var(--u));line-height:1.2;font-weight:700;text-shadow:0 0 calc(.6*var(--u)) #000;animation:lsname .6s calc(1.1s + var(--i)*.13s) var(--ease) backwards}
+@keyframes lsname{from{opacity:0;transform:translateX(12%)}}
+.ls-xi li b{flex:none;width:2em;color:var(--sb-acc);font-variant-numeric:tabular-nums}.ls-xi li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ls-xi em{font-style:normal;font-size:.62em;font-weight:800;color:var(--sb-on);background:var(--sb-acc);padding:.1em .5em;border-radius:3px}
+/* one slanted sheet of navy with gold edges crosses the screen; the picture changes behind it */
+.ls-clip{position:absolute;inset:0;overflow:hidden}.led-show.band .ls-clip{top:auto;height:36vh}
+.ls-wipe{--sl:21vh;position:absolute;top:0;bottom:0;left:calc(-1.1*var(--sl));width:calc(100% + 2.2*var(--sl));background:var(--sb-bg);clip-path:polygon(var(--sl) 0,100% 0,calc(100% - var(--sl)) 100%,0 100%);will-change:transform}
+.ls-wipe:before,.ls-wipe:after{content:"";position:absolute;top:0;bottom:0;width:calc(var(--sl) + 2.4*var(--u));background:var(--sb-acc);clip-path:polygon(var(--sl) 0,100% 0,calc(100% - var(--sl)) 100%,0 100%)}.ls-wipe:before{left:0}.ls-wipe:after{right:0}
+.led-show.band .ls-wipe{--sl:8vh}
+.ls-lite{--sb-acc:#D6BC8E;--sb-lite:#F1E2C2;--sb-deep:#A5854D;--sb-mut:#A9B4C6;--sb-panel:#141E30;position:absolute;inset:0;pointer-events:none}
+
+/* ---------- board controls ---------- */
+.led-set{position:absolute;top:calc(1.2*var(--u));right:calc(1.6*var(--u) + 2*max(36px,2.8*var(--u)) + 16px);z-index:4;display:grid;place-items:center;width:max(36px,2.8*var(--u));height:max(36px,2.8*var(--u));border-radius:var(--r-sm);border:1px solid var(--sb-line);background:var(--sb-bg);color:var(--sb-ink);cursor:pointer;opacity:.6;transition:opacity .2s}
+.led-set:is(:hover,:focus-visible){opacity:1}.led-set .ic{width:58%;height:58%}:fullscreen .led-set{opacity:0}:fullscreen .led-set:is(:hover,:focus-visible){opacity:1}
+.lp{position:fixed;inset:0 0 0 auto;z-index:2003;width:min(400px,100vw);display:flex;flex-direction:column;background:#0F1829;color:#F1F3F7;border-left:3px solid #D6BC8E;font:600 14px/1.4 Manrope,"Noto Sans Devanagari",system-ui,sans-serif}
+.lp header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid rgba(255,255,255,.12)}.lp h2{margin:0;font-size:18px;color:inherit}.lp h3{margin:0 0 6px;font-size:15px;color:#F1E2C2}
+.lp-x{width:44px;height:44px;border:0;background:none;color:inherit;font-size:28px;line-height:1;cursor:pointer}
+.lp-in{overflow:auto;overscroll-behavior:contain;padding:4px 16px 20px}.lp section{padding:14px 0;border-bottom:1px solid rgba(255,255,255,.1)}.lp section:last-child{border:0}.lp p{margin:0 0 8px;color:#A9B4C6;font-weight:500}.lp .lp-note{margin:8px 0 0;font-size:13px}
+.lp-row{margin:0!important;display:grid;grid-template-columns:1fr 130px 30px;align-items:center;gap:10px;min-height:40px}.lp-row output{text-align:right;font-variant-numeric:tabular-nums;opacity:.8}.lp-row input[type=range]{width:100%;padding:0!important;accent-color:#D6BC8E;min-height:32px}
+.lp-row>span,.ll-h h3{font:inherit;font-weight:600;color:inherit;text-transform:none;letter-spacing:0;opacity:1}.lp :is(.lp-row>span,output){color:#F1F3F7;opacity:1}.lp-tg{grid-template-columns:1fr auto}.lp-tg input{width:22px;height:22px;accent-color:#D6BC8E}.lp-row select{grid-column:2/-1;min-height:40px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.25);background:#0B1120;color:inherit;font:inherit}
+.lp-bt{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.lp-bt :is(button,a){display:inline-flex;align-items:center;min-height:40px;padding:0 13px;border:1px solid var(--bd,rgba(255,255,255,.22));border-radius:6px;background:none;color:inherit;font:inherit;font-weight:700;text-decoration:none;cursor:pointer}
+.lp-bt :is(button,a):hover{border-color:#D6BC8E}
+/* ---------- the gallery ---------- */
+.ledlab{--bd:var(--line,rgba(128,128,128,.4));display:grid;gap:28px;padding-block:12px 40px}.ledlab h1{margin:0;font-size:28px}.ledlab h2{margin:0 0 12px;font-size:19px}.ll-top p{margin:6px 0 0}
+.ll-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:20px 18px}
+.ll-c{min-width:0}.ll-p{display:block;width:100%;padding:0;border:0;border-radius:6px;overflow:hidden;background:#0B1120;aspect-ratio:16/9;cursor:pointer}.ll-p img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .5s cubic-bezier(.16,1,.3,1)}.ll-p:hover img{transform:scale(1.04)}.ll-p.strip img{object-fit:contain}
+.ll-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-top:8px}.ll-h h3{margin:0;font-size:16px}.ll-h span{opacity:.7;font-variant-numeric:tabular-nums}.ll-c .lp-row{grid-template-columns:auto 1fr 30px}
+@media (max-aspect-ratio:1/1){
+ .led-show{--u:min(1.9vw,1.1vh)}.ls-box:not(.band){--bar:25vh}.ls-box:not(.band) .ls-bar{flex-direction:column}.ls-box:not(.band) .ls-bug{max-width:none;justify-content:flex-end;padding-block:calc(1*var(--u))}
+ .ls-xi{width:100%;padding:0 calc(6*var(--u));background:rgba(11,17,32,.84)}.ls-xi li{font-size:calc(2.1*var(--u))}
+ .band>.ls-gl{width:100%;height:68%}.band>.ls-bar{inset:68% 0 0}.band .ls-who strong{font-size:calc(3.6*var(--u))}
+}
+@media (prefers-reduced-motion:reduce){.ll-p img{transition:none}.ll-p:hover img{transform:none}}
+}

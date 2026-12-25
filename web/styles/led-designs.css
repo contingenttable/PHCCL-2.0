@@ -1,0 +1,132 @@
+/* The looks of the LED board (led-designs.js). Each block gives colours, a face for the big type, and its own layout while play is on.
+   Without a block a board is Midnight, the look in led.css. */
+@layer base{
+@font-face{font-family:'Barlow Condensed';font-weight:700;font-display:swap;src:url('../fonts/led-barlow-condensed.woff2') format('woff2')}
+@font-face{font-family:'Cinzel';font-weight:700;font-display:swap;src:url('../fonts/led-cinzel.woff2') format('woff2')}
+:is(.led-root,.led-show,.ldm){--sb-bg:#0B1120;--sb-ink:#F7F6F2;--sb-soft:#C3CCDA;--sb-on:#17120A;--sb-track:#2B3548;--sb-chip:#26344F;--sb-dim:#5B677C;--sb-big:Manrope,"Noto Sans Devanagari",system-ui,sans-serif}
+.ldm{--sb-acc:#D6BC8E;--sb-panel:#141E30;--sb-deep:#A5854D}
+
+[data-design=blackout]{--sb-bg:#000;--sb-panel:#000;--sb-ink:#fff;--sb-soft:#D8DADF;--sb-mut:#A6ABB5;--sb-acc:#E3C88F;--sb-lite:#F3E4C3;--sb-deep:#9C7E48;--sb-track:#26282D;--sb-chip:#23262C;--sb-dim:#6A6F79;--sb-line:rgba(255,255,255,.2);--sb-big:"Barlow Condensed","Noto Sans Devanagari",sans-serif}
+[data-design=plaque]{--sb-bg:#0A1226;--sb-panel:#121D38;--sb-big:Cinzel,"Noto Sans Devanagari",serif}
+[data-design=pavilion]{--sb-bg:#0A2A21;--sb-panel:#0F382C;--sb-ink:#F6F4EA;--sb-soft:#D5DDD2;--sb-mut:#A9BFB2;--sb-acc:#E9DDB8;--sb-lite:#F6EFD9;--sb-deep:#A8996A;--sb-on:#0A2A21;--sb-track:#1C4B3D;--sb-chip:#04140F;--sb-dim:#6F8B7E;--sb-line:rgba(246,244,234,.2);--sb-big:"Barlow Condensed","Noto Sans Devanagari",sans-serif}
+[data-design=colours]{--sb-bg:#0B0E15;--sb-panel:#141924;--sb-ink:#fff;--sb-soft:#E3E6EC;--sb-mut:#B4BAC6;--sb-acc:#fff;--sb-lite:#fff;--sb-deep:#8D94A3;--sb-on:#0B0E15;--sb-track:rgba(255,255,255,.22);--sb-chip:#2A3140;--sb-dim:rgba(255,255,255,.5);--sb-big:"Barlow Condensed","Noto Sans Devanagari",sans-serif}
+[data-design=daylight]{--sb-bg:#E4E9F0;--sb-panel:#fff;--sb-ink:#0C1730;--sb-soft:#2C3A55;--sb-mut:#4E5B73;--sb-acc:#0F2347;--sb-lite:#7A5A1E;--sb-deep:#8F6C2A;--sb-on:#fff;--sb-track:#D3DAE4;--sb-chip:#D9E0EA;--sb-dim:#8A94A6;--sb-line:rgba(12,23,48,.22)}
+
+:is(.led-tn,.led-sc,.led-status,.led-stats b,.led-big,.led-count b,.led-plus,.led-scene h1),:is(.ls-who strong,.ls-bug b,.ls-t,.ls-fact b){font-family:var(--sb-big)}
+/* the narrow face carries more in the same width, so it is set larger */
+:is([data-design=blackout],[data-design=pavilion],[data-design=colours]) .led-tn{font-size:max(21px,3.6*var(--u));font-weight:700;letter-spacing:.01em}
+:is([data-design=blackout],[data-design=pavilion],[data-design=colours]) .led-status{font-size:max(20px,3.5*var(--u));font-weight:700;padding:.24em .8em}
+:is([data-design=blackout],[data-design=pavilion],[data-design=colours]) .led-stats b{font-size:max(22px,3.7*var(--u));font-weight:700;line-height:1}
+:is([data-design=blackout],[data-design=pavilion],[data-design=colours]) .led-sc{font-weight:700;letter-spacing:-.01em;--fs:min(12.5*var(--u),40*var(--u)/var(--w,2.4))}
+:is([data-design=blackout],[data-design=pavilion],[data-design=colours])[data-state=done] .led-team .av{--s:calc(6*var(--u))}
+[data-design=plaque] .led-sc{letter-spacing:-.01em;font-weight:700}[data-design=plaque] :is(.led-tn,.led-status,.led-stats b){font-weight:700}
+[data-design=daylight] .led-top{color:var(--sb-ink)}[data-design=daylight] .led-brand{color:var(--sb-deep)}[data-design=daylight] .led-p.str:before,[data-design=daylight] .led-bar i{background:var(--sb-deep)}
+[data-design=daylight] .led-team:is(.on,.win){border-top-color:var(--sb-deep)}[data-design=daylight] :is(.led-plus,.led-b.six,.led-fh){background:#C79A45;color:#17120A}
+[data-design=daylight] :is(.led-scene h1,.led-count b){color:var(--sb-lite)}
+
+/* Blackout: nothing is lit but the figures. One score runs right across the wall; the other side is a line under it */
+[data-design=blackout] :is(.led-team,.led-stats div,.led-pl){background:none}
+[data-design=blackout] .led-status{background:none;color:var(--sb-acc);border-radius:0;border-block:max(1px,.16*var(--u)) solid var(--sb-deep)}
+[data-design=blackout][data-clutch] .led-status{background:#B91C1C;color:#fff;border-color:#B91C1C}
+[data-design=blackout] .led-team:is(.on,.win){border-top-color:transparent}
+[data-design=colours] :is(.led-team,.led-status,.led-stats div,.led-pl),[data-design=daylight] .led-status{border-radius:0}
+
+/* Team colours: each side's own colour, edge to edge */
+[data-design=colours] .led-team{background:hsl(var(--h,215) 38% 15%)}[data-design=colours][data-state=soon] .led-team,[data-design=colours] .led-team:is(.on,.win){background:hsl(var(--h,215) 58% 27%);border-top-color:transparent}
+[data-design=colours] .led-team{--sb-mut:rgba(255,255,255,.8);--sb-deep:rgba(255,255,255,.55)}[data-design=colours] .led-seam{display:none}
+
+/* Pavilion: the painted board of an old ground, white figures on black number plates */
+[data-design=pavilion] .led-sc{padding:0 .12em;background:var(--sb-chip);line-height:1.02}
+[data-design=pavilion] .led-stats div{background:none;padding-block:0}[data-design=pavilion] .led-stats b{min-width:100%;padding:.06em .4em;background:var(--sb-chip)}
+[data-design=pavilion] .led-status{background:var(--sb-ink);color:var(--sb-on)}[data-design=pavilion][data-clutch] .led-status{background:#B91C1C;color:#fff}
+
+@media (min-aspect-ratio:1/1){
+ .led-root[data-design=blackout][data-state=live]{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto;row-gap:calc(1*var(--u))}
+ .led-root[data-design=blackout][data-state=live] .led-team.on{grid-column:1/-1;grid-row:2;grid-template-columns:minmax(0,30fr) minmax(0,66fr);grid-template-rows:1fr auto auto 1fr auto;gap:calc(.5*var(--u)) calc(2*var(--u));padding:0}
+ [data-design=blackout][data-state=live] .led-team.on .av{--s:calc(5.8*var(--u));grid-area:1/1;align-self:end}
+ [data-design=blackout][data-state=live] .led-team.on .led-tn{grid-area:2/1;font-size:calc(4*var(--u));line-height:1}
+ .led-root[data-design=blackout][data-state=live] .led-team.on .led-ov{grid-area:3/1;justify-self:start;--sz:calc(3*var(--u))}
+ .led-root[data-design=blackout][data-state=live] .led-team.on .led-sc{grid-area:1/2/5/3;justify-self:end;--fs:min(25*var(--u),78*var(--u)/var(--w,2.4));line-height:.86}
+ .led-root[data-design=blackout][data-state=live] .led-team.on .led-bar{grid-area:5/1/6/3;margin:0;height:calc(.4*var(--u))}
+ .led-root[data-design=blackout][data-state=live] .led-status{grid-row:3}
+ .led-root[data-design=blackout][data-state=live] .led-team:not(.on){grid-column:1;grid-row:4;display:flex;flex-direction:row;justify-content:flex-start;gap:calc(1.6*var(--u));padding:0}
+ .led-root[data-design=blackout][data-state=live] .led-team:not(.on) .led-tn{font-size:calc(2.7*var(--u));text-align:left}
+ .led-root[data-design=blackout][data-state=live] .led-team:not(.on) .led-sc{--fs:calc(5.4*var(--u));margin-left:auto;order:3}.led-root[data-design=blackout][data-state=live] .led-team:not(.on) .led-ov{order:2;white-space:nowrap}
+ .led-root[data-design=blackout][data-state=live] .led-stats{grid-column:2;grid-row:4}.led-root[data-design=blackout][data-state=live] .led-stats div{padding-block:0}
+ .led-root[data-design=blackout][data-state=live] .led-pl{padding-inline:0}.led-root[data-design=blackout][data-state=live] .led-bot{gap:calc(5*var(--u))}.led-root[data-design=blackout][data-state=live] .led-p.str{padding-left:calc(1.4*var(--u))}.led-root[data-design=blackout][data-state=live] .led-p.str:before{left:0}
+ .led-root[data-design=blackout][data-state=live] .led-plus{right:0;top:0}
+
+ /* Gold plaque: the innings is cut into a sheet of champagne gold, and stands on the right */
+ .led-root[data-design=plaque][data-state=live]{grid-template-columns:minmax(0,1fr) minmax(0,1.9fr)}
+ .led-root[data-design=plaque][data-state=live] .led-team.on{--sb-ink:#1C1408;--sb-mut:#4A3A18;--sb-deep:#7D6434;--sb-acc:#1C1408;--sb-on:#F1E2C2;--sb-track:#B79B63;grid-column:2;background:#D9C08D;color:#1C1408;border-top-color:#F3E5C6;justify-items:center;grid-template:auto minmax(0,1fr) auto auto/1fr auto auto 1fr;padding-inline:calc(2.4*var(--u))}
+ .led-root[data-design=plaque][data-state=live] .led-team.on .led-sc{grid-area:2/1/3/5;--fs:min(22*var(--u),48*var(--u)/var(--w,2.4));justify-self:center}
+ .led-root[data-design=plaque][data-state=live] .led-team.on .led-ov{grid-column:1/-1;grid-row:3;padding-bottom:calc(1.2*var(--u))}
+ .led-root[data-design=plaque][data-state=live] .led-team.on .led-bar{grid-row:4;justify-self:stretch}
+ .led-root[data-design=plaque][data-state=live] .led-team.on .av{grid-area:1/2}.led-root[data-design=plaque][data-state=live] .led-team.on .led-tn{grid-area:1/3}
+ .led-root[data-design=plaque][data-state=live] :is(.led-team:not(.on),.led-stats){grid-column:1}
+ .led-root[data-design=plaque][data-state=live] .led-status{background:none;color:var(--sb-lite);border-radius:0;border-block:max(1px,.16*var(--u)) solid var(--sb-deep)}
+ .led-root[data-design=plaque][data-state=live][data-clutch] .led-status{background:#B91C1C;color:#fff;border-color:#B91C1C}
+
+ /* Pavilion: both sides stand level, as on a painted board */
+ .led-root[data-design=pavilion][data-state=live]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .led-root[data-design=pavilion][data-state=live] .led-team:is(.on,:not(.on)){display:grid;grid-row:2;grid-template:auto minmax(0,1fr) auto/auto minmax(0,1fr) auto;place-items:center;gap:calc(.4*var(--u)) calc(1.2*var(--u));padding:calc(.8*var(--u)) calc(1.6*var(--u)) 0}
+ .led-root[data-design=pavilion][data-state=live] .led-team.on{grid-column:1;border-top-color:var(--sb-acc)}.led-root[data-design=pavilion][data-state=live] .led-team:not(.on){grid-column:2}
+ .led-root[data-design=pavilion][data-state=live] .led-team:is(.on,:not(.on)) .led-sc{grid-area:2/1/3/4;--fs:min(15*var(--u),60*var(--u)/var(--w,2.4));padding:0 .3em}
+ .led-root[data-design=pavilion][data-state=live] .led-team:is(.on,:not(.on)) .led-tn{grid-area:1/2;justify-self:start;text-align:left;font-size:calc(3.6*var(--u))}
+ .led-root[data-design=pavilion][data-state=live] .led-team:is(.on,:not(.on)) .led-ov{grid-area:1/3;--sz:calc(2.3*var(--u))}.led-root[data-design=pavilion][data-state=live] .led-team:is(.on,:not(.on)) .av{grid-area:1/1;--s:calc(4.8*var(--u))}
+ .led-root[data-design=pavilion][data-state=live] .led-team.on .led-bar{grid-area:3/1/4/4;width:auto;justify-self:stretch;margin:0 calc(-1.6*var(--u))}
+ .led-root[data-design=pavilion][data-state=live] .led-status{grid-row:3}.led-root[data-design=pavilion][data-state=live] .led-stats{grid-column:1/-1;grid-row:4}
+ .led-root[data-design=pavilion][data-state=live] .led-plus{right:calc(1.5*var(--u))}
+
+ .led-root[data-design=colours]{padding:0;gap:0}.led-root[data-design=colours] .led-top{padding-block:calc(1.2*var(--u))}.led-root[data-design=colours] :is(.led-teams,.led-stats,.led-bot){gap:0}
+ .led-root[data-design=colours] .led-foot{gap:0;background:var(--sb-panel)}.led-root[data-design=colours] .led-qr{padding:calc(.8*var(--u)) calc(1.2*var(--u))}.led-root[data-design=colours]:not([data-state=live]) .led-vs{width:0;z-index:1;display:grid;justify-items:center}
+ .led-root[data-design=colours][data-state=live] .led-team.on{grid-template-columns:auto minmax(0,1fr) auto;padding:calc(1.6*var(--u)) calc(3*var(--u)) 0}
+ .led-root[data-design=colours][data-state=live] .led-team.on .av{--s:calc(7*var(--u))}.led-root[data-design=colours][data-state=live] .led-team.on .led-tn{font-size:calc(4.2*var(--u))}
+ .led-root[data-design=colours][data-state=live] .led-team.on .led-ov{--sz:calc(3*var(--u))}
+ .led-root[data-design=colours][data-state=live] .led-team.on .led-sc{--fs:min(26*var(--u),72*var(--u)/var(--w,2.4));justify-self:start;line-height:.86}
+ .led-root[data-design=colours][data-state=live] .led-team.on .led-bar{margin:0 calc(-3*var(--u))}
+ .led-root[data-design=colours][data-state=live] .led-team:not(.on) .led-sc{--fs:min(11*var(--u),36*var(--u)/var(--w,2.4))}.led-root[data-design=colours][data-state=live] .led-team:not(.on) .led-tn{font-size:calc(2.8*var(--u))}
+ .led-root[data-design=colours] .led-pl{padding-block:calc(1.2*var(--u))}
+
+ /* Daylight: a bright board for the afternoon and for a sunlit wall. Who is batting and bowling stands beside the score */
+ .led-root[data-design=daylight][data-state=live]{grid-template-rows:auto minmax(0,1fr) auto auto}
+ .led-root[data-design=daylight][data-state=live] .led-team.on{grid-row:2}
+ .led-root[data-design=daylight][data-state=live] .led-team:not(.on){grid-row:2;grid-column:2}
+ .led-root[data-design=daylight][data-state=live] .led-status{grid-column:1;grid-row:3;display:grid;place-items:center}
+ .led-root[data-design=daylight][data-state=live] .led-stats{grid-column:1;grid-row:4}
+ .led-root[data-design=daylight][data-state=live] .led-foot{grid-column:2;grid-row:3/5}
+ .led-root[data-design=daylight][data-state=live] .led-bot{grid-template-columns:1fr}
+}
+/* a phone on its side: the small print keeps its size, so the big type gives way */
+@media (min-aspect-ratio:1/1) and (max-height:480px){
+ .led-root{gap:6px;padding:6px 10px}.led-root .led-top{min-height:36px;padding-bottom:4px}.led-root .led-team{gap:2px;padding-block:4px}.led-root .led-team .av.team-mark{--s:24px!important}.led-root .led-team .led-tn{font-size:16px}
+ .led-root .led-stats div{padding-block:2px}.led-root .led-foot .led-qr{display:none}.led-root .led-pl{padding-block:4px}.led-root .led-over{min-height:24px}.led-root .led-b{height:24px;min-width:24px}.led-root .led-status{font-size:17px!important;padding-block:.15em}
+}
+/* upright phone */
+@media (max-aspect-ratio:1/1){
+ [data-design=colours] .led-sc,[data-design=blackout] .led-sc,[data-design=pavilion] .led-sc{--fs:min(18vw,42vw/var(--w,2.4))}
+ .led-root .led-top{padding:46px 0 10px;flex-wrap:wrap;row-gap:4px}.led-root[data-design] .led-tn{font-size:clamp(16px,4.3vw,40px);overflow-wrap:normal}
+ .led-root:is([data-design=blackout],[data-design=pavilion],[data-design=colours]) .led-tn{font-size:clamp(19px,5.6vw,48px)}
+ .led-root[data-design=plaque] .led-team.on{--sb-ink:#1C1408;--sb-mut:#4A3A18;--sb-deep:#7D6434;--sb-acc:#1C1408;--sb-on:#F1E2C2;--sb-track:#B79B63;background:#D9C08D;color:#1C1408}
+}
+
+/* ---------- the button and the tray ---------- */
+.led-dsn{position:absolute;top:calc(1.2*var(--u));left:calc(1.6*var(--u) + max(36px,2.8*var(--u)) + 8px);z-index:4;display:inline-flex;align-items:center;gap:7px;height:max(36px,2.8*var(--u));padding:0 12px 0 10px;border-radius:var(--r-sm);border:1px solid var(--sb-line);background:var(--sb-bg);color:var(--sb-ink);font:700 max(13px,1.15*var(--u))/1 Manrope,"Noto Sans Devanagari",sans-serif;cursor:pointer;opacity:.75;transition:opacity .2s}
+.led-dsn:is(:hover,:focus-visible){opacity:1}.led-dsn .ic{width:max(18px,1.5*var(--u));height:max(18px,1.5*var(--u))}:fullscreen .led-dsn{opacity:0}:fullscreen .led-dsn:is(:hover,:focus-visible){opacity:1}
+.ldp{position:fixed;inset:auto 0 0;z-index:2002;padding:12px max(16px,calc(50vw - 660px)) max(16px,env(safe-area-inset-bottom));background:#0F1829;color:#F1F3F7;border-top:3px solid #D6BC8E;font:600 14px/1.4 Manrope,"Noto Sans Devanagari",system-ui,sans-serif}
+.ldp header{display:flex;align-items:center;gap:14px}.ldp h2{margin:0;font-size:18px;color:inherit}.ldp header p{margin:0;color:#A9B4C6}.ldp .lp-x{margin-left:auto}
+.ldp-g{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px}
+.ldp-b{display:grid;gap:8px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;min-width:0}
+.ldp-n{display:flex;align-items:center;gap:7px;font-weight:700}.ldp-n:before{content:"";flex:none;width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,255,255,.4)}
+.ldp-b[aria-pressed=true] .ldp-n{color:#F1E2C2}.ldp-b[aria-pressed=true] .ldp-n:before{border:4px solid #D6BC8E}
+.ldp-b:focus-visible{outline:0}.ldp-b:focus-visible .ldm{outline:3px solid #F1E2C2;outline-offset:3px}
+.ldm{container-type:inline-size;display:grid;grid-template:"t t" 7% "a b" 1fr "a g" 12% "s s" 11% "f f" 16%/1.72fr 1fr;gap:3cqw;aspect-ratio:16/9;padding:4%;border-radius:4px;overflow:hidden;background:var(--sb-bg);color:var(--sb-ink)}
+.ldm{gap:4px}.ldm i{display:grid;place-items:center;font-style:normal;min-width:0;min-height:0;background:var(--sb-panel)}.ldm b{font:700 21cqw/1 var(--sb-big);letter-spacing:-.02em}
+.ldm .t{grid-area:t;width:40%;height:60%;justify-self:center;background:var(--sb-deep)}.ldm .a{grid-area:a}.ldm .b{grid-area:b}.ldm .b b{font-size:10cqw;color:var(--sb-soft)}.ldm .s{grid-area:s;background:var(--sb-acc)}.ldm .f{grid-area:f}.ldm .g{grid-area:g}
+.ldm[data-design=blackout]{grid-template:"t t" 7% "a a" 1fr "s s" 5% "b g" 17%/1.5fr 1fr}.ldm[data-design=blackout] .a{justify-items:end}.ldm[data-design=blackout] .a b{font-size:36cqw}.ldm[data-design=blackout] .b{justify-items:end}.ldm[data-design=blackout] .f{display:none}.ldm[data-design=blackout] .g{background:var(--sb-chip)}
+.ldm[data-design=plaque]{grid-template-areas:"t t" "b a" "g a" "s s" "f f";grid-template-columns:1fr 1.9fr}.ldm[data-design=plaque] .a{background:#D9C08D;color:#1C1408}
+.ldm[data-design=pavilion]{grid-template:"t t" 7% "a b" 1fr "s s" 11% "g f" 14%/1fr 1fr}.ldm[data-design=pavilion] :is(.a,.b) b{padding:.05em .14em;background:var(--sb-chip);font-size:17cqw;color:var(--sb-ink)}
+.ldm[data-design=colours]{padding:0;gap:0;grid-template-rows:12% 1fr 14% 13% 20%}.ldm[data-design=colours] .a{background:hsl(215 58% 30%)}.ldm[data-design=colours] .a b{font-size:28cqw}.ldm[data-design=colours] .b{background:hsl(12 45% 19%)}.ldm[data-design=colours] .t{width:30%;height:30%;align-self:center}
+.ldm[data-design=daylight]{grid-template:"t t" 7% "a b" 1fr "s f" 14% "g f" 20%/1.72fr 1fr}
+@media (max-width:800px){.ldp-g{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}.ldp-n{font-size:13px;gap:5px}.led-dsn span{display:none}.led-dsn{padding:0;width:36px;justify-content:center}}
+}

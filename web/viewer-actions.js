@@ -20,6 +20,8 @@ export function makeViewerActions({notice,swapTab}){
   vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
   vbtab(el){S.pub.bTab=el.dataset.v;swapTab(el)},    /* Teams | Players */
   ledsnd(){return toggleSound()},                                                                    /* LED board: sound on or off, remembered on this device */
+  async ledlook(){(await import('./led-designs.js')).toggleDesigns()},                                /* LED board: pick a look for this screen */
+  async ledset(){(await import('./led-panel.js')).togglePanel()},
   async ledfs(){try{if(document.fullscreenElement){await document.exitFullscreen()}else{await document.documentElement.requestFullscreen?.();try{await navigator.wakeLock?.request('screen')}catch{}}}catch{}},   /* LED board: full screen + keep the screen on */
   vftab(el){S.pub.fTab=el.dataset.v;swapTab(el)},   /* pre-match page: Info | Squads | Head to head */
   vptab(el){S.pub.pTab=el.dataset.v;swapTab(el)},   /* player page: Overview | Batting | Bowling | Matches */
