@@ -1,4 +1,5 @@
-"""Makes every sound of the LED board from nothing: no recordings, no samples, so there is nothing to license.
+"""Makes the knocks, chimes and drums of the LED board from nothing: no recordings, no samples. The crowd is real and comes from make-led-crowd.py;
+the synthetic crowd and themes below are not written any more.
 Wood, felt and metal are sums of ringing modes; the crowd is some hundreds of separate synthetic voices with vowels; the applause is separate pairs of hands.
 Run: python3 scripts/make-led-sounds.py   (needs numpy, scipy and ffmpeg). Writes led3d/audio/*.mp3. The result is the same every time."""
 import numpy as np, subprocess, os, sys
@@ -38,6 +39,7 @@ def hall(x,wet=.25,rt=1.9,pre=.028,dark=4200):
     for c in (0,1): y[p:p+len(x)+n-1,c]+=wet*fftconvolve(x[:,c],ir[:,c])
     return y
 def save(name,x,peak=.89,rate='112k',trim=None,fade=.12):
+    if name in('roar','cheer','applause','ooh','achieve','triumph','opening'):return   # real recordings: make-led-crowd.py
     if x.ndim==1:x=np.stack([x,x],1)
     if trim:x=x[:n_(trim)]
     f=n_(fade);x=x.copy();x[-f:]*=np.linspace(1,0,f)[:,None]**1.5

@@ -1,6 +1,5 @@
 """Cuts the real clips into the films of the LED board: python3 cut.py CLIPS OUT [id ...]
-   CLIPS holds <number>.mp4 of pexels.com/video/<number> (free licence, not kept in the repository): 37317943 bowler, 36188658 and 32543231 batters.
-   A frame is the picture with an empty third under it, the place where led-film.js looks for shirt masks: real shirts are never recoloured."""
+   CLIPS holds <number>.mp4 of pexels.com/video/<number> (free licence, not kept in the repository): 37317943 bowler, 36188658 and 32543231 batters."""
 import subprocess,sys,os
 V=sys.argv.pop(1)+'/';B='37317943';S='36188658';G='32543231'
 # grade per source: bring three cameras to one warm daylight look
@@ -24,9 +23,11 @@ def make(out,id):
         a+=['-ss',f'{t}','-t',f'{d*sp+.3}','-i',V+s+'.mp4']
         mi=''
         f.append(f'[{i}:v]crop={w}:{h}:{x}:{y},{mi}setpts=(PTS-STARTPTS)/{sp},fps=25,trim=0:{d},setpts=PTS-STARTPTS,scale=1280:720:flags=lanczos,setsar=1,{GR[s]},unsharp=5:5:.5[v{i}]')
-    n=len(C[id]);f.append(''.join(f'[v{i}]' for i in range(n))+f'concat=n={n}:v=1:a=0,pad=1280:1080:0:0:black,format=yuv420p,split[p][q]')
+    n=len(C[id]);f.append(''.join(f'[v{i}]' for i in range(n))+f'concat=n={n}:v=1:a=0,format=yuv420p,split[p][q]')
     a+=['-filter_complex',';'.join(f)]
     a+=['-map','[p]','-c:v','libx264','-preset','slow','-crf','29','-profile:v','high','-g','50','-movflags','+faststart',f'{out}/{id}.mp4','-map','[q]','-c:v','libvpx-vp9','-crf','40','-b:v','0','-row-mt','1','-cpu-used','4','-g','50',f'{out}/{id}.webm']
-    subprocess.run(a,check=True);print(id,os.path.getsize(f'{out}/{id}.mp4')//1024,'KB',subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'{out}/{id}.mp4'],capture_output=True,text=True).stdout.strip())
+    subprocess.run(a,check=True);
+    if id=='face':subprocess.run(['ffmpeg','-loglevel','error','-y','-sseof','-0.1','-i',f'{out}/face.mp4','-frames:v','1','-c:v','libwebp','-quality','80',f'{out}/face-end.webp'],check=True)
+    print(id,os.path.getsize(f'{out}/{id}.mp4')//1024,'KB',subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',f'{out}/{id}.mp4'],capture_output=True,text=True).stdout.strip())
 out=sys.argv[1]
 for i in sys.argv[2:] or C:make(out,i)

@@ -1,7 +1,6 @@
-/* Filmed moments of the LED board: a bowler and a batter in tennis-ball kit on a ground in daylight, the same pictures on every screen.
-   The films are made ahead (scripts/led-film/). Each frame holds the picture and, under it, two masks of the players' shirts and caps:
-   left the batting side, right the fielding side. This file multiplies the white kit with each team's own colour while it plays and lays the
-   crests, names and words over it, so one film serves every match. Without WebGL the kit stays white; without video the last frame is shown. */
+/* Filmed moments of the LED board: real tennis-ball cricket, the same pictures on every screen. The films are cut ahead from free clips
+   (scripts/led-film/cut.py). The crests, names and words of the two teams lie over them in the colour of each side, so one film serves every match.
+   A machine that plays no video shows the last frame of the opening. */
 import {FILMS} from './led3d/manifest.js';
 import {esc} from './util.js';
 
@@ -18,14 +17,13 @@ const SRC={
 const END=new URL('./led3d/film/face-end.webp',import.meta.url);
 export const fileOf=id=>FILMS[id]?.file||id;
 
-/* ---------- the two kits ---------- */
-/* a team's own hue, deep enough to look like cloth in the sun. Two teams of nearly the same hue: the second wears the light shade. */
+/* ---------- the two colours ---------- */
+/* a team's own hue, deep enough to stand beside a picture in daylight. Two teams of nearly the same hue: the second wears the light shade. */
 export function kits(a,b){
  const d=Math.abs(((a-b)%360+540)%360-180),A={h:a,s:66,l:36},B={h:b,s:66,l:36};
  if(d<34)Object.assign(B,{s:58,l:68});
  return[A,B];
 }
-export const css=c=>`hsl(${c.h}, ${c.s}%, ${c.l}%)`;
 /* the strap behind white letters is always dark enough to read them */
 export const strap=c=>`hsl(${c.h}, ${Math.min(62,c.s)}%, ${Math.min(26,c.l)}%)`;
 export function rgb({h,s,l}){s/=100;l/=100;const f=n=>{const k=(n+h/30)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};return[f(0),f(8),f(4)]}
@@ -44,18 +42,12 @@ export function fetchFilm(id){
  got.set(f,p);return p;
 }
 /* the opening first when the match has not begun, then the moments that come most often */
-export const ORDER=['four','six','bowled','caught','wide','nb','fh','run_out','lbw','stumped','hit_wicket','fifty','other','hattrick'];
+export const ORDER=['four','six','wicket','wide','nb','fh','fifty'];
 export function fetchAll(soon){if(navigator.connection?.saveData)return soon?fetchFilm('face'):Promise.resolve(false);let p;for(const id of soon?['face',...ORDER]:ORDER)p=fetchFilm(id);return p}
 
 /* ---------- drawing ---------- */
 const VS='attribute vec2 p;uniform vec3 s;varying vec2 v;void main(){v=vec2(.5,s.z)+p*.5*s.xy;gl_Position=vec4(p,0.,1.);}';
-/* the frame is 3 parts high: 2 of picture, 1 of masks. v.y runs upwards. Colours are multiplied as light, not as code values. */
-const FS=`precision mediump float;varying vec2 v;uniform sampler2D t;uniform vec3 a,b;
-vec3 lin(vec3 c){return pow(c,vec3(2.2));}
-void main(){vec2 q=vec2(v.x,1.-v.y);vec3 c=lin(texture2D(t,vec2(q.x,clamp(q.y,.001,.998)*.6666667)).rgb);
- vec2 m=vec2(clamp(q.x,.004,.996)*.5,.6666667+clamp(q.y,.004,.996)*.3333333);
- float A=smoothstep(.04,.56,texture2D(t,m).r),B=smoothstep(.04,.56,texture2D(t,m+vec2(.5,0.)).r);
- c*=mix(vec3(1.),a,A)*mix(vec3(1.),b,B);gl_FragColor=vec4(pow(c,vec3(.4545455)),1.);}`;
+const FS='precision mediump float;varying vec2 v;uniform sampler2D t;void main(){gl_FragColor=vec4(texture2D(t,vec2(v.x,1.-v.y)).rgb,1.);}';
 export class Film{
  constructor(canvas){
   this.c=canvas;this.v=document.createElement('video');Object.assign(this.v,{muted:true,playsInline:true,preload:'auto'});this.v.setAttribute('playsinline','');this.gl=null;this.id='';this.pic=null;
@@ -64,7 +56,7 @@ export class Film{
   gl.attachShader(P,sh(gl.VERTEX_SHADER,VS));gl.attachShader(P,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(P);gl.useProgram(P);
   gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(P,0,'p');gl.vertexAttribPointer(gl.getAttribLocation(P,'p'),2,gl.FLOAT,false,0,0);
   gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());for(const [k,x] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,x);
-  this.u=Object.fromEntries(['s','a','b'].map(k=>[k,gl.getUniformLocation(P,k)]));this.gl=gl;
+  this.u=gl.getUniformLocation(P,'s');this.gl=gl;
  }
  /* true once the first frame is there. The opening has its last frame as a picture for machines that play no video. */
  async load(id){
@@ -76,7 +68,6 @@ export class Film{
   return id==='face'?this.still():false;
  }
  async still(){const im=new Image();im.src=END;try{await im.decode()}catch{return false}this.id='face';this.pic=im;this.len=0;this.last=-1;return true}
- tint(a,b){this.kit=[rgb(a),rgb(b)].map(c=>c.map(x=>x**2.2));this.last=-1}
  play(){if(!this.pic)return this.v.play().catch(()=>{})}
  stop(){this.v.pause()}
  /* t: seconds since the moment began. A wall wider than the film cuts more off the grass than off the heads (up: 1 = keep the top, 0 = the foot).
@@ -84,9 +75,9 @@ export class Film{
  draw(t){
   const s=this.pic||this.v,{gl,c,d}=this,w=c.width,h=c.height,z=1+.013*Math.max(0,t-this.len),A=w/h/(16/9),x=(A<1?A:1)/z,y=(A>1?1/A:1)/z,m=.5+(1-y)*((FILMS[this.id]?.up??.72)-.5);
   if(!this.pic&&this.v.readyState<2)return;const now=this.pic?0:this.v.currentTime,fresh=now!==this.last;this.last=now;
-  if(!gl){const W=s.videoWidth||s.naturalWidth,H=(s.videoHeight||s.naturalHeight)*2/3;d.drawImage(s,W*(1-x)/2,H*(1-m-y/2),W*x,H*y,0,0,w,h);return}
+  if(!gl){const W=s.videoWidth||s.naturalWidth,H=s.videoHeight||s.naturalHeight;d.drawImage(s,W*(1-x)/2,H*(1-m-y/2),W*x,H*y,0,0,w,h);return}
   if(fresh)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,s);
-  gl.viewport(0,0,w,h);gl.uniform3f(this.u.s,x,y,m);gl.uniform3fv(this.u.a,this.kit[0]);gl.uniform3fv(this.u.b,this.kit[1]);gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.viewport(0,0,w,h);gl.uniform3f(this.u,x,y,m);gl.drawArrays(gl.TRIANGLES,0,3);
  }
  seek(t){return new Promise(ok=>{if(this.pic)return ok();const v=this.v,to=Math.min(t,this.len-.03);if(Math.abs(v.currentTime-to)<.005)return ok();v.onseeked=()=>{v.onseeked=null;ok()};v.pause();v.currentTime=to})}
  dispose(){this.id='';this.v.pause();this.v.removeAttribute('src');this.gl?.getExtension('WEBGL_lose_context')?.loseContext()}

@@ -61,7 +61,7 @@ const badge=n=>{const t=ctx?.teams?.find(x=>x.name===n)||{name:n};const l=logoOf
 const dataOf=e=>{const [a,b]=(ctx?.teams||[]).map(t=>t.name),side=e.side||a;return{a:badge(side),b:badge(side===a?b:a),count:e.count,word:e.word==='Maximum'?'MAXIMUM':''}};
 /* the two sides of a film: a bats, b bowls. The opening keeps the order of the board */
 const sides=e=>{const T=(ctx?.teams||[]).map(t=>badge(t.name)),n=e.id==='face'?'':e.total?.[0]||ctx?.bug?.name;let [a,b]=T;if(b&&n===b.name)[a,b]=[b,a];a||=badge('');b||=badge('');
- const [ka,kb]=kits(a.hue,b.hue),pic=t=>{const l=logoOf(ctx?.teams?.find(x=>x.name===t.name)?.logo);return{src:l?.src||'',round:!!l?.round}};return[{...a,...pic(a),kit:ka,strap:strap(ka)},{...b,...pic(b),kit:kb,strap:strap(kb)}]};
+ const [ka,kb]=kits(a.hue,b.hue),pic=t=>{const l=logoOf(ctx?.teams?.find(x=>x.name===t.name)?.logo);return{src:l?.src||'',round:!!l?.round}};return[{...a,...pic(a),strap:strap(ka)},{...b,...pic(b),strap:strap(kb)}]};
 const factHtml=e=>[...(e.facts||[]),...(e.pips&&e.id!=='maiden'?[['4','fours'],['6','sixes']].map(([p,l])=>[e.pips.filter(x=>x===p).length,l]).filter(([n])=>n):[])].map(([v,l])=>`<span class="ls-fact"><b>${esc(v)}</b>${l?` <span class="ls-s">${esc(l)}</span>`:''}</span>`).join('');
 const capHtml=e=>`<div class="ls-who"><strong>${esc(e.name||e.word)}</strong>${e.note?`<span class="ls-s">${esc(e.note)}</span>`:''}</div>${factHtml(e)}`;
 const bugHtml=b=>b?`${b.score?`<span class="ls-t">${esc(b.name)}</span><b>${esc(b.score)}</b><span class="ls-s">${esc(b.sub||'')}</span>`:`<span class="ls-t">${esc(b.name||'PHCCL')}</span>`}`:'';
@@ -112,7 +112,7 @@ function showFilm(e,def){
   const [a,b]=sides(e),box=el('.ls-box'),cap=el('.ls-cap'),over_=el('.fm-over');box.hidden=false;box.classList.toggle('band',def.band);box.classList.toggle('full',!!def.full);box.classList.remove('told');box.classList.add('film');cap.innerHTML='';el('.ls-xi').hidden=true;el('.ls-film').hidden=false;
   const w=FILMS[e.id].word,by=def.group==='wicket'||def.band&&e.id!=='fh'?b:a;
   over_.hidden=false;over_.innerHTML=e.id==='face'?openingHtml(a,b):w?wordHtml(e.word||String(e.count||def.label),by,w):'';
-  if(!shown)bug(true);fit();film.tint(a.kit,b.kit);film.play();
+  if(!shown)bug(true);fit();film.play();
   const t0=c.t0=performance.now();c.began=Date.now()-COVER*2;play(e.id,0,false,true);
   later(def.cap,()=>{c.told=true;box.classList.add('told');cap.innerHTML=capHtml(e);bug(true)});later(c.ms,over);
   const loop=n=>{if(!film||cur!==c)return;if(!held)film.draw((n-t0)/1000);raf=requestAnimationFrame(loop)};film.draw(0);raf=requestAnimationFrame(loop);

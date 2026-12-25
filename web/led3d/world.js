@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import {seeded,PAL} from './kit.js';
 
-/* What lies round the field: sky, trees, pavilion, canopies and boards of the same ground as in the films, one picture made with them (scripts/led-film/).
+/* What lies round the field: sky, trees, pavilion, canopies and boards of a ground in daylight, one picture.
    The rows of the picture are closer together near the horizon, where the camera looks. It moves with the camera, so it always stays far away. */
 export function surround(){
  const t=new THREE.TextureLoader().load(new URL('./ground/day.webp',import.meta.url).href);t.wrapS=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;

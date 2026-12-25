@@ -37,7 +37,7 @@ test('a logo on a plain background is cut free; a full picture is left alone; a 
  assert.equal(cutOut(pic((x,y)=>[x*6,y*6,120,255]),W,W),null);
  assert.ok(cutOut(pic((x,y)=>disc(x,y)?[20,90,200,255]:[0,0,0,0]),W,W).box[0]>=9);
 });
-test('the match opening keeps the beat of its music',()=>{
- const o=HIT.open,at=cuesOf('face',false,true);for(const k of['ball','bat','a','b','clash'])assert.ok(at.some(c=>Math.abs(c.at-o[k]/1000)<.03),k);
+test('the match opening: the bat is heard as it hits, the cuts and names keep their beat',()=>{
+ const o=HIT.open,at=cuesOf('face',false,true);for(const k of['bat'])assert.ok(at.some(c=>Math.abs(c.at-o[k]/1000)<.03),k);
  for(const t of[...o.cuts,o.run,o.ball,o.bat,o.a,o.b,o.clash])assert.equal(t%300,0);assert.ok(EVENTS.face.cap>o.clash&&EVENTS.face.ms>EVENTS.face.cap);
 });

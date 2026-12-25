@@ -13,8 +13,8 @@ export const LITE_HIT={six:1550,four:1600,bowled:1350,run_out:1350,stumped:1250,
 
 export const GROUPS={boundary:'Fours and sixes',wicket:'Wickets',milestone:'Milestones',extra:'Extras',match:'Match and ceremony'};
 
-/* Sound files, led3d/audio/<name>.mp3. All made by scripts/make-led-sounds.py. */
-export const SOUNDS={bat:'Bat on tennis ball',batbig:'Full-blooded hit',bounce:'Ball bounce',grass:'Ball through grass',stumps:'Stumps knocked over',bails:'Bails off',pad:'Ball on pad',catch:'Ball into hands',step:'Shoe on the crease',coin:'Coin toss',whoosh:'Short whoosh',rise:'Rising air',boom:'Deep impact',metal:'Metal set down',clash:'Two crests meet',gleam:'Light over metal',tick:'Countdown beat',tension:'Heartbeat',roll:'Timpani roll',roar:'Stadium roar',cheer:'Short cheer',ooh:'Crowd gasp',applause:'Applause',achieve:'Achievement theme',triumph:'Trophy theme',opening:'Match opening score'};
+/* Sound files, led3d/audio/<name>.mp3. The crowd is real (scripts/make-led-crowd.py), the rest is made by scripts/make-led-sounds.py. */
+export const SOUNDS={bat:'Bat on tennis ball',batbig:'Full-blooded hit',bounce:'Ball bounce',grass:'Ball through grass',stumps:'Stumps knocked over',bails:'Bails off',pad:'Ball on pad',catch:'Ball into hands',step:'Shoe on the crease',coin:'Coin toss',whoosh:'Short whoosh',rise:'Rising air',boom:'Deep impact',metal:'Metal set down',clash:'Two crests meet',gleam:'Light over metal',tick:'Countdown beat',tension:'Heartbeat',roll:'Timpani roll',roar:'Stadium roar',cheer:'Short cheer',ooh:'Crowd gasp',applause:'Applause',achieve:'Crowd celebrating',triumph:'Crowd at the trophy',opening:'Crowd at the match opening'};
 
 /* id: [title, length ms, caption ms, priority 1-9, group, cues].  A cue is [sound, anchor, seconds from it, loudness]; anchor 0 = start, 's' = the strike, 'h' = the hit. */
 const rows={
