@@ -1,5 +1,5 @@
-/* Sound for the LED board: plays the files of led3d/audio on the time line that manifest.js gives for each event. The files are our own
-   (scripts/make-led-sounds.py). Off until someone presses the speaker button on the board; browsers ask for that press too.
+/* Sound for the LED board: plays the files of led3d/audio on the time line that manifest.js gives for each event. The crowd is recorded in
+   stadiums (scripts/make-led-crowd.py), the rest is our own (scripts/make-led-sounds.py). Off until someone presses the speaker button on the board; browsers ask for that press too.
    Only the LED board plays these, so the scorer's screen stays silent. One event sounds at a time: a new one fades the last. */
 import {cuesOf,SOUNDS} from './led3d/manifest.js';
 import {led,setLed,volumeOf} from './led-settings.js';
