@@ -31,7 +31,7 @@ test('tournament screen shows groups, placeholders for unknown knockout teams, a
  S.ui.tourTab={[t.id]:'matches'};
  const html=V2.tournaments();
  assert.match(html,/Group A/);assert.match(html,/Group B/);assert.match(html,/2 groups/);
- assert.match(html,/Winner of Semi-final 1/);assert.match(html,/Qualifier 1/);assert.match(html,/Semi-final 2/);
+ assert.match(html,/Winner of Semi-final 1/);assert.match(html,/Winner of Group A/);assert.match(html,/Semi-final 2/);
  assert.match(html,/data-act="autosched"/);assert.match(html,/data-act="clashes"/);assert.match(html,/data-act="makeko"|data-act="updatebracket"/);
  const doc=new JSDOM('<body>'+html+'</body>').window.document,rows=[...doc.querySelectorAll('.fxrow')];
  const ko=rows.filter(r=>/Semi-final|Final/.test(r.textContent)),grp=rows.filter(r=>/Group [AB] · Round/.test(r.textContent));
@@ -62,7 +62,7 @@ test('tournament screen stays safe with hostile group names, labels and venues',
 test('public schedule names unresolved knockout sides instead of leaving them blank',()=>{
  const {db}=world(),items=buildScheduleSnapshot(db).items,ko=items.filter(i=>/Semi-final|Final/.test(i.tournament));
  assert.equal(ko.length,3);
- const sf1=ko.find(i=>/Semi-final 1/.test(i.tournament));assert.equal(sf1.home,'Qualifier 1');assert.equal(sf1.away,'Qualifier 4');
+ const sf1=ko.find(i=>/Semi-final 1/.test(i.tournament));assert.equal(sf1.home,'Winner of Group A');assert.equal(sf1.away,'Runner-up of Group B');
  const fin=ko.find(i=>/Final$/.test(i.tournament));assert.equal(fin.home,'Winner of Semi-final 1');
  assert.ok(items.every(i=>i.home&&i.away));
 });

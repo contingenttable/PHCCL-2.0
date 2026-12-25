@@ -878,17 +878,19 @@ const chancesBtn=g=>planOf(g.name)?.left?.length?`<div class="row c"><button cla
 export function chancesOf(tname){
  const g=tourModel().by.get(tname),pl=planOf(tname);if(!g||!pl)return null;
  const P=pl.points||{},part=(rows,names,label)=>{const set=names.length?new Set(names):null,left=pl.left.filter(([a,b])=>!set||set.has(a)&&set.has(b)),all=set?names:[...new Set(left.flat())];
-  const t=pointsTable(rows,all).map(z=>({id:z.name,name:z.name,p:z.p,w:z.w,l:z.l,t:z.t,nr:z.nr,pts:z.w*(P.win??2)+z.t*(P.tie??1)+z.nr*(P.noResult??1),for:z.rf,against:z.ra,ballsFor:z.of*6,ballsAgainst:z.oa*6,bp:6,nrr:z.nrr}));
+  const t=pointsTable(rows,all,{walkovers:pl.wo}).map(z=>({id:z.name,name:z.name,p:z.p,w:z.w,l:z.l,t:z.t,nr:z.nr,pts:z.w*(P.win??2)+z.t*(P.tie??1)+z.nr*(P.noResult??1),for:z.rf,against:z.ra,ballsFor:z.of*6,ballsAgainst:z.oa*6,bp:6,nrr:z.nrr}));
   return{name:label,rows:t,left,spots:pl.spots||Math.max(1,Math.min(4,Math.floor(t.length/2)))}};
  return{title:tname,points:P,order:pl.order,groups:pl.groups.length?pl.groups.map(x=>{const set=new Set(x.teams);return part(g.rows.filter(r=>set.has(r.snap.teamA)&&set.has(r.snap.teamB)),x.teams,x.name)}):[part(g.rows,[],'')]};
 }
 /* Points table(s) of one tournament: one table per group when groups are published, else a single table. */
 function pointsBody(g,sg){
+  const pl=planOf(g.name),wo=pl?.wo||[],P=pl?.points||{},pw=P.win??2,pt=P.tie??1,pn=P.noResult??1;
   const heads=['Team','P','W','L','Pts','NRR'],line=(r,k)=>[`<span class="vt-n"><em>${k+1}</em><a class="plink" href="#/v/team/${encodeURIComponent(r.name)}"><b>${shortOnPhone(r.name)}</b></a></span>`,r.p,r.w,r.l,`<b>${r.pts}</b>`,(r.nrr>=0?'+':'')+r.nrr.toFixed(2)],
-   one=(rows,names)=>`<div class="vcard vtable">${tbl(heads,pointsTable(rows,names).map(line),'vtbl vpts')}</div>`;
-  /* Group-wise: one table per group (a match counts for a group only when both teams belong to it, so knockout games never leak in). */
+   one=(rows,names)=>`<div class="vcard vtable">${tbl(heads,pointsTable(rows,names,{points:P,walkovers:wo}).map(line),'vtbl vpts')}</div>`;
+  /* Group-wise: one table per group (a match counts for a group only when both teams belong to it, and knockout games are left out by the table itself). */
   return (sg.length?sg.map(gr=>{const set=new Set(gr.teams);return `<h3 class="pl-h">${esc(gr.name)}</h3>${one(g.rows.filter(x=>set.has(x.snap.teamA)&&set.has(x.snap.teamB)),gr.teams)}`}).join(''):one(g.rows,[]))
-   +chancesBtn(g)+`<p class="muted c">Win 2 · tie or no result 1 · ties broken by wins, then net run rate · from published matches.</p>`;
+   +(wo.length?`<p class="muted c">${wo.map(([w,l])=>`Walkover: ${esc(w)} beat ${esc(l)}`).join('<br>')}</p>`:'')
+   +chancesBtn(g)+`<p class="muted c">${pt===pn?`Win ${pw} · tie or no result ${pt}`:`Win ${pw} · tie ${pt} · no result ${pn}`} · ties broken by wins, then net run rate · from published matches.</p>`;
 }
 export function tournament(name){
  const back='#/v/tournaments';

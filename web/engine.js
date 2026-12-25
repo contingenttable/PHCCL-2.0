@@ -183,13 +183,20 @@ export function standings(db,tournamentId,groupId=null){
   const a=project(m.innings[0],m.rules),b=project(m.innings[1],m.rules),x=tab[m.innings[0].batting],y=tab[m.innings[1].batting];
   if(!x||!y)continue;
   const bp=m.rules.ballsPerOver||6;x.bp=y.bp=bp;
-  const ba=(a.wickets>=m.rules.maxWickets?m.overs*bp:a.balls),bb=(b.wickets>=m.rules.maxWickets?oversFor(m,m.innings[1])*bp:b.balls);
+  /* a side that ran out of batters (fewer players than the other) is all out too: its full overs count */
+  const ba=(a.wickets>=m.rules.maxWickets||m.innings[0].allOut?m.overs*bp:a.balls),bb=(b.wickets>=m.rules.maxWickets||m.innings[1].allOut&&b.runs<=a.runs?oversFor(m,m.innings[1])*bp:b.balls);
   x.p++;y.p++;x.for+=a.runs;x.against+=b.runs;x.ballsFor+=ba;x.ballsAgainst+=bb;y.for+=b.runs;y.against+=a.runs;y.ballsFor+=bb;y.ballsAgainst+=ba;
   const res=chaseResult(m,a,b);
   const sw=res==='tie'?soWinner(m):null;
   if(res==='tie'&&!sw){x.t++;y.t++;x.pts+=P.tie;y.pts+=P.tie}
   else if(sw){const win=sw===x.id?x:y,lose=win===x?y:x;win.w++;win.pts+=P.win;lose.l++;beat(win.id,lose.id)}
   else{const win=res==='defend'?x:y,lose=win===x?y:x;win.w++;win.pts+=P.win;lose.l++;beat(win.id,lose.id)}
+ }
+ /* A walkover: played, points for a win to the side that was there, and nothing for run rate. */
+ for(const f of db.fixtures||[]){
+  if(f.tournamentId!==tournamentId||!f.walkover||!f.winner||(f.stage&&f.stage!=='group'))continue;
+  const win=tab[f.winner],lose=tab[f.winner===f.home?f.away:f.home];if(!win||!lose)continue;
+  win.p++;lose.p++;win.w++;win.pts+=P.win;lose.l++;beat(win.id,lose.id);
  }
  return rankRows(Object.values(tab).map(z=>({...z,nrr:z.ballsFor&&z.ballsAgainst?(z.for*(z.bp||6)/z.ballsFor-z.against*(z.bp||6)/z.ballsAgainst):0})),h2h,normalizeTieBreakers(t.tieBreakers));
 }
@@ -339,7 +346,7 @@ export function undoBall(db,m,reason){
  correct(db,m.id,ix,last.id,reason);
  let reopened=false;
  if(ix<m.innings.length-1)m.innings.splice(ix+1);
- inn.status='live';
+ inn.status='live';delete inn.allOut;
  if(isFinal(m)){m.status='live';m.result='';reopened=true}
  REDO.set(m,{innNo:ix,at,event:last,sig:sig(inn)});
  return {event:last,innNo:ix,reopened};

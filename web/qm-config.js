@@ -12,6 +12,9 @@ export const DEFAULT_PERMS=Object.freeze({
  editPastBalls:'any',overrideUmpire:'off',retireHurt:true,retireOut:true,outOfOrderBowler:'warn'});
 
 export const PERM_LEVELS={editPastBalls:['off','over','any'],overrideUmpire:['off','reason'],outOfOrderBowler:['off','warn']};
+/* Only what the scoring screen obeys is offered. The other two stay valid in stored matches: the same bowler is never offered two overs running, and an umpire's
+   change is made with Undo or ball correction. */
+export const PERMS_SHOWN=['editPastBalls'];
 export const PERM_LABELS={
  editPastBalls:{label:'Edit past balls',off:'Not allowed',over:'Current over only',any:'Any ball, with a reason'},
  overrideUmpire:{label:'Override an umpire decision',off:'Ask a Coordinator',reason:'Allowed, with a reason'},
@@ -85,10 +88,8 @@ export function clampPerms(p,ceiling){
 export function summarizeRules(rules){
  const r=normalizeRules(rules),bits=[`${r.overs} over${r.overs>1?'s':''}`,`${r.maxWickets} wicket${r.maxWickets>1?'s':''}`];
  if(r.maxOversPerBowler)bits.push(`${r.maxOversPerBowler} per bowler`);
- if(r.powerplay.length)bits.push('powerplay '+r.powerplay.map(p=>p.from===p.to?`over ${p.from}`:`overs ${p.from}–${p.to}`).join(', '));
  bits.push(r.wideRuns===r.noBallRuns?`wide and no-ball ${r.wideRuns} run${r.wideRuns>1?'s':''}`:`wide ${r.wideRuns}, no-ball ${r.noBallRuns}`);
  bits.push(r.freeHit?'free hit on':'free hit off');
- if(r.superOver.enabled)bits.push('super over on');
  return bits.join(', ');
 }
 

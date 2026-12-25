@@ -52,11 +52,20 @@ export const seedOrder=p=>{let o=[1,2];while(o.length<p){const n=o.length*2+1;o=
 const STAGE_BY_TEAMS={2:'final',4:'sf',8:'qf',16:'r16'};
 export const STAGE_LABEL={group:'Group',r16:'Round of 16',qf:'Quarter-final',sf:'Semi-final',third:'Third place',final:'Final'};
 
+/* First round when the places come from groups: no two teams of one group meet, and the winners are kept apart. [[group, rank], [group, rank]] per match,
+   in bracket order. Other shapes go by overall seeding. */
+const CROSS={'2/4':[[[0,1],[1,2]],[[1,1],[0,2]]],'2/8':[[[0,1],[1,4]],[[1,2],[0,3]],[[1,1],[0,4]],[[0,2],[1,3]]],'4/8':[[[0,1],[2,2]],[[1,1],[3,2]],[[2,1],[0,2]],[[3,1],[1,2]]]};
+const RANK_NAME=['','Winner','Runner-up','Third','Fourth'];
+const rankSource=(g,rank)=>({type:'rank',groupId:g.id,rank,label:`${RANK_NAME[rank]} of ${g.name}`});
+function crossOf(t,size){
+ const g=t.groups||[],c=CROSS[`${g.length}/${size}`];
+ return c&&c.flat().every(([i,rank])=>(g[i].teamIds||[]).length>=rank)?c.flat().map(([i,rank])=>rankSource(g[i],rank)):null;
+}
 /* size = number of teams that qualify (2 to 16). Top seeds get byes when size is not a power of two. */
 export function buildKnockout(t,{size=4,thirdPlace=false}={}){
  const N=Number(size);if(!Number.isInteger(N)||N<2||N>16)throw Error('A knockout needs 2 to 16 teams');
  let p=2;while(p<N)p*=2;
- let entrants=seedOrder(p).map(s=>s<=N?{type:'seed',seed:s}:null);
+ let entrants=crossOf(t,N)||seedOrder(p).map(s=>s<=N?{type:'seed',seed:s}:null);
  const out=[];let round=0,semis=[];
  while(entrants.length>1){
   round++;const teams=entrants.length,stage=STAGE_BY_TEAMS[teams]||`r${teams}`,next=[],made=[];
@@ -79,7 +88,7 @@ export const isKnockout=f=>!!f.stage&&f.stage!=='group';
    semi-finals, a third-place match and the Final = 28 + 8 = 36 matches. Teams are just "Team A v Team B" — no home / visitor. */
 export const CUSTOM_FORMATS={
  league17:{label:'17 teams · 4 groups, then QF, SF, 3rd place & Final',teams:17,groupSizes:[4,4,4,5],
-  qf:[[[0,1],[2,2]],[[1,1],[3,2]],[[2,1],[0,2]],[[3,1],[1,2]]]}   // [[groupIndex, rank], [groupIndex, rank]]
+  qf:CROSS['4/8']}
 };
 export function buildCustomFormat(key,t,teamIds){
  const c=CUSTOM_FORMATS[key];if(!c)throw Error('Unknown tournament format');
@@ -87,7 +96,7 @@ export function buildCustomFormat(key,t,teamIds){
  if(new Set(teamIds).size!==teamIds.length)throw Error('A team is listed twice');
  let i=0;const groups=c.groupSizes.map((n,gi)=>{const g={id:uid(),name:`Group ${String.fromCharCode(65+gi)}`,teamIds:teamIds.slice(i,i+n)};i+=n;return g});
  t.groups=groups;
- const league=groupFixtures(t),src=([gi,rank])=>({type:'rank',groupId:groups[gi].id,rank,label:`${rank===1?'Winner':'Runner-up'} of ${groups[gi].name}`});
+ const league=groupFixtures(t),src=([gi,rank])=>rankSource(groups[gi],rank);
  const qf=c.qf.map(([a,b],k)=>newFixture(t,{stage:'qf',round:1,slot:k+1,label:`Quarter-final ${k+1}`,homeFrom:src(a),awayFrom:src(b)}));
  const sf=[0,1].map(k=>newFixture(t,{stage:'sf',round:2,slot:k+1,label:`Semi-final ${k+1}`,homeFrom:{type:'winner',fixtureId:qf[2*k].id},awayFrom:{type:'winner',fixtureId:qf[2*k+1].id}}));
  const third=newFixture(t,{stage:'third',round:3,slot:1,label:STAGE_LABEL.third,homeFrom:{type:'loser',fixtureId:sf[0].id},awayFrom:{type:'loser',fixtureId:sf[1].id}});
@@ -115,8 +124,8 @@ export function fixtureResult(db,f){
  const m=f.matchId&&db.matches.find(x=>x.id===f.matchId);if(!m||m.status!=='completed')return null;
  const o=outcome(m);return o&&!o.tie?{winner:o.winner,loser:o.loser,decided:'match'}:null;
 }
-/* Knockout fixtures whose match finished level and nobody has been named the winner yet. */
-export const pendingTies=(db,t)=>db.fixtures.filter(f=>f.tournamentId===t.id&&isKnockout(f)&&f.matchId&&!fixtureResult(db,f)&&db.matches.find(m=>m.id===f.matchId)?.status==='completed');
+/* Knockout fixtures whose match finished level, or was washed out, and nobody has been named the winner yet. */
+export const pendingTies=(db,t)=>db.fixtures.filter(f=>f.tournamentId===t.id&&isKnockout(f)&&f.matchId&&!fixtureResult(db,f)&&['completed','no_result','abandoned'].includes(db.matches.find(m=>m.id===f.matchId)?.status));
 export function setKnockoutWinner(db,fixtureId,teamId,reason){
  const f=db.fixtures.find(x=>x.id===fixtureId);if(!f)throw Error('Fixture not found');
  if(!f.home||!f.away)throw Error('Both teams must be known first');
@@ -128,20 +137,46 @@ export function setKnockoutWinner(db,fixtureId,teamId,reason){
  return f;
 }
 
+/* One side did not turn up. Only before the match has been started; the fixture then counts as played, with a winner and no score. */
+export function setWalkover(db,fixtureId,teamId,reason){
+ const f=db.fixtures.find(x=>x.id===fixtureId);if(!f)throw Error('Fixture not found');
+ if(!f.home||!f.away)throw Error('Both teams must be known first');
+ if(f.matchId||!['scheduled','postponed'].includes(f.status))throw Error('A walkover can only be given before the match starts');
+ if(![f.home,f.away].includes(teamId))throw Error('The winner must be one of the two teams');
+ const r=String(reason||'').trim().slice(0,150);if(!r)throw Error('Reason is required');
+ (f.history??=[]).push({at:nowIso(),reason:'Walkover: '+r,old:{status:f.status,winner:null}});
+ f.winner=teamId;f.walkover=true;f.status='played';
+ db.audit?.push({id:uid(),fixtureId:f.id,action:'walkover',reason:r,at:nowIso()});
+ return f;
+}
+/* Take a walkover back. Teams it had sent on are taken out of the next round again; refused once that match has started. */
+export function undoWalkover(db,fixtureId){
+ const f=db.fixtures.find(x=>x.id===fixtureId);if(!f?.walkover)throw Error('This is not a walkover');
+ if(db.fixtures.some(x=>(x.matchId||x.winner)&&['home','away'].some(s=>x[s+'From']?.fixtureId===f.id)))throw Error('The next round match has already started');
+ const {home,away}=f,out=changingResult(db,()=>{
+  f.status='scheduled';delete f.winner;delete f.walkover;
+  (f.history??=[]).push({at:nowIso(),reason:'Walkover removed',old:{status:'played'}});
+  db.audit?.push({id:uid(),fixtureId:f.id,action:'walkover_removed',reason:'Walkover removed',at:nowIso()});
+ });
+ f.home=home;f.away=away;return out;
+}
+/* Do something that takes a result away, and take the teams it had sent on out of the later rounds */
+export function changingResult(db,fn){const before=bracketSides(db);fn();return followCorrection(db,before)}
+
 /* Fill the home / away of knockout fixtures from the league table and earlier results. Idempotent. Fixtures whose match has started are never touched.
    Returns the changes made: [{fixtureId, side, teamId}]. */
 /* A corrected result can send a different team through. Take bracketSides() before the correction and followCorrection() after it:
-   places that were filled from a result or a table are filled again, matches that have already started are left alone and returned. */
+   places that were filled from a result or a table are filled again, matches that have already started, and walkovers, are left alone and returned. */
 const autoSides=db=>{
- const c={...db,fixtures:db.fixtures.map(f=>f.matchId||!isKnockout(f)?f:{...f,...(f.homeFrom?{home:''}:{}),...(f.awayFrom?{away:''}:{})})};
+ const c={...db,fixtures:db.fixtures.map(f=>f.matchId||f.walkover||!isKnockout(f)?f:{...f,...(f.homeFrom?{home:''}:{}),...(f.awayFrom?{away:''}:{})})};
  for(const t of db.tournaments)if(c.fixtures.some(f=>f.tournamentId===t.id&&isKnockout(f)))resolveBracket(c,t);
  return new Map(c.fixtures.map(f=>[f.id,{home:f.home,away:f.away}]));
 };
-const playedWrong=db=>new Set(db.fixtures.filter(f=>f.matchId&&['home','away'].some(s=>{const q=f[s+'From'];if(!['winner','loser'].includes(q?.type))return false;const r=fixtureResult(db,db.fixtures.find(x=>x.id===q.fixtureId));return r&&r[q.type]!==f[s]})).map(f=>f.id));
+const playedWrong=db=>new Set(db.fixtures.filter(f=>(f.matchId||f.walkover)&&['home','away'].some(s=>{const q=f[s+'From'];if(!['winner','loser'].includes(q?.type))return false;const r=fixtureResult(db,db.fixtures.find(x=>x.id===q.fixtureId));return r&&r[q.type]!==f[s]})).map(f=>f.id));
 export const bracketSides=db=>({auto:autoSides(db),wrong:playedWrong(db)});
 export function followCorrection(db,before){
  const now=autoSides(db),changed=[];
- for(const f of db.fixtures){if(f.matchId)continue;for(const s of['home','away']){const a=before.auto.get(f.id)?.[s],b=now.get(f.id)?.[s];if(f[s+'From']&&a!==b&&f[s]===a){f[s]=b||'';changed.push(f.id)}}}
+ for(const f of db.fixtures){if(f.matchId||f.walkover)continue;for(const s of['home','away']){const a=before.auto.get(f.id)?.[s],b=now.get(f.id)?.[s];if(f[s+'From']&&a!==b&&f[s]===a){f[s]=b||'';changed.push(f.id)}}}
  return {changed,started:[...playedWrong(db)].filter(id=>!before.wrong.has(id))};
 }
 export function resolveBracket(db,t){
@@ -240,7 +275,7 @@ export function scheduleFixtures(fixtures,opts={}){
   let earliest=-Infinity,blocked='';
   for(const from of [f.homeFrom,f.awayFrom]){
    if(!from)continue;
-   if(from.type==='seed'){   // qualifiers are only known when the whole league stage is over
+   if(from.type==='seed'||from.type==='rank'){   // qualifiers are only known when the whole league stage is over
     for(const lf of fixtures.filter(x=>x.tournamentId===f.tournamentId&&!isKnockout(x)&&live(x))){
      if(endOf.has(lf.id))earliest=Math.max(earliest,endOf.get(lf.id)+rest);
      else if(moving.has(lf.id))blocked='The league matches could not all be scheduled';

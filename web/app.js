@@ -12,6 +12,7 @@ import {makeViewerActions,startReminders} from './viewer-actions.js';
 import {snapLineHi} from './hindi-commentary.js';
 HOOKS.commentary=snapLineHi;   /* Hindi ball-by-ball lines in the viewer's Commentary tab */
 import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow,rememberPlace,KEY,diskIsOurs,followOtherTab} from './state.js';
+import {buildSnapshot,normalizeRow} from './snapshot.js';
 import {LAST_PAGE} from './route-mode.js';
 import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {fixHeadings} from './a11y.js';
@@ -63,7 +64,7 @@ import {diffOps,ackOps,batches,toWire,reconcile,takeServer} from './qm-events.js
 import {qrSvg} from './qm-ui.js';
 import {mountQr} from './qr-share.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
-import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
+import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,changingResult,setKnockoutWinner,setWalkover,undoWalkover,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
@@ -494,13 +495,13 @@ async function mergeServerTeams(){
    changed=true;
   }
   {
-   if(t.name!==r.name){try{updateTeam(S.db,t.id,{name:r.name});changed=true}catch{}}
+   if(t.name!==r.name){try{updateTeam(S.db,t.id,{name:r.name});markRenamed(m=>m.teamA===t.id||m.teamB===t.id);changed=true}catch{}}
    if(Array.isArray(r.players)){
     const mine=t.roster.map(id=>S.db.players.find(p=>p.id===id)).filter(Boolean);
     const roster=squad.map(q=>{                                  // the id decides who it is; the name only when the server has no id for this player
      let p=q.id&&(S.db.players.find(x=>x.id===q.id||x.cid===q.id))||mine.find(x=>norm(x.name)===norm(q.name))||S.db.players.find(x=>x.id===player(S.db,q.name,t.id));
      if(q.id&&p.id!==q.id&&p.cid!==q.id){p.cid=q.id;changed=true}
-     if(norm(p.name)!==norm(q.name)){p.name=q.name;changed=true}
+     if(norm(p.name)!==norm(q.name)){p.name=q.name;markRenamed(m=>JSON.stringify(m.innings).includes(JSON.stringify(p.id)));changed=true}
      return p.id});
     if(roster.length!==t.roster.length||roster.some((id,i)=>id!==t.roster[i])){t.roster=[...new Set(roster)];changed=true}
    }
@@ -624,7 +625,16 @@ const fixCtx={notice,pickRole,
   if(route().page==='score'&&current()?.m===m&&!isFinal(m))await ensurePlayers();
  }};
 /* Only a match that is already public is published again: a correction must not make a private match public. */
-async function republish(m){if(await fetchPublicOne(m.id))await publish(m,S.db,project);delete m.pubStale;persist({touch:false})}
+async function republish(m){
+ const pub=await fetchPublicOne(m.id),renamed=m.pubStale==='name';
+ /* after a new name only the names may differ: if the public score is not the one on this device, leave it alone */
+ const same=()=>{const a=normalizeRow(pub).snap.innings,b=buildSnapshot(m,S.db,project).innings;return a.length===b.length&&a.every((x,i)=>x.runs===b[i].runs&&x.wickets===b[i].wickets&&x.balls===b[i].balls)};
+ if(pub&&(!renamed||same()))await publish(m,S.db,project);
+ delete m.pubStale;persist({touch:renamed});
+}
+/* A published match carries the names it was played under. After a team, player or tournament gets a new name its finished matches are published again,
+   or the public table and statistics would count the old and the new name as two. The server lets only an Admin do that, so the mark waits for one. */
+function markRenamed(test){for(const m of S.db.matches)if(!m.pubStale&&m.innings.some(i=>i.events.some(e=>e.type==='ball'))&&test(m))m.pubStale='name'}
 
 /* ---------- actions ---------- */
 
@@ -683,7 +693,7 @@ async function syncEvents(){
  if(evBusy)return queueEventSync();evBusy=true;let again=0;
  try{
   for(const m of [...S.db.matches]){
-   if(m.pubStale&&!m.deletePending)try{await republish(m)}catch(err){if(isNetErr(err))again=15000;else{delete m.pubStale;persist({touch:false});notice('The public page still shows the old score: '+classify(err).text,'bad')}}
+   if(m.pubStale&&!m.deletePending&&(m.pubStale!=='name'||isAdmin()&&isFinal(m)&&m.id!==bcId))try{await republish(m)}catch(err){if(isNetErr(err))again=15000;else{delete m.pubStale;persist({touch:false});notice('The public page still shows the old score: '+classify(err).text,'bad')}}
    if(!m.scorerEmail||m.conflict||m.deletePending||isFinal(m)&&m.qmSynced)continue;
    try{for(let i=0;i<4;i++)if(await sendBalls(m)!=='again')break}
    catch(err){                                                       // one match the server refuses must not hold back the others
@@ -727,7 +737,7 @@ function removeMatch(id){
  if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
  if(S.pub.rows)S.pub.rows=S.pub.rows.filter(r=>r.id!==id);pubCache.delete(id);
  S.db.matches=S.db.matches.filter(x=>x.id!==id);removeForGood(S.db,id);
- for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
+ for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled';delete f.winner}
  if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
  save();if(leagueTimer)pushLeagueNow();                       // at once: a live match would otherwise hold the save back for 20 s
 }
@@ -810,7 +820,13 @@ const A={
   await addBall(wicketEvent(c.m.rules,r,fid));
  },
  swap(){const c=current();if(c&&c.inn.status==='live'&&!isFinal(c.m)){c.inn.events.push({id:uid(),type:'swap'});save()}},
- async endinn(){const c=current();if(!c)return;const last=c.m.innings.length>1;if(await confirmSheet(last?'End the match?':'End this innings?',last?'The result will be calculated from the current scores.':`${name(c.inn.batting)} will stop batting and ${name(c.inn.bowling)} will chase.`,{ok:last?'End match':'End innings'}))closeInnings()},
+ async endinn(){
+  const c=current();if(!c)return;const{m,inn}=c,last=m.innings.length>1,p=project(inn,m.rules);
+  /* A side with fewer players is out of batters before the match's wicket limit. That is all out, which matters for net run rate. */
+  const short=p.wickets>0&&p.wickets>=squadFor(S.db,m,inn.batting).length-1;
+  const v=await formSheet(last?'End the match?':'End this innings?',[{name:'why',label:'Why is it ending now?',type:'select',value:short?'out':'other',options:[['other','Other reason'],['out',`${name(inn.batting)} have no batters left (all out)`]]}],{submit:last?'End match':'End innings',danger:true,note:last?'The result will be calculated from the current scores.':`${name(inn.batting)} will stop batting and ${name(inn.bowling)} will chase.`});
+  if(!v)return;if(v.why==='out')inn.allOut=true;else delete inn.allOut;closeInnings();
+ },
  async undo(){
   const c=current();if(!c)return;const{m}=c;let ix=c.idx,inn=c.inn;
   if(!inn.events.some(e=>e.type==='ball')&&ix>0){ix--;inn=m.innings[ix]}
@@ -922,6 +938,7 @@ const A={
   const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;const {openChances}=await import('./chances-ui.js');
   const open=S.db.fixtures.filter(f=>f.tournamentId===t.id&&(!f.stage||f.stage==='group')&&f.home&&f.away&&['scheduled','postponed','live'].includes(f.status)).map(f=>[f.home,f.away]);
   const h2h={};for(const m of S.db.matches)if(m.tournamentId===t.id&&(!m.stage||m.stage==='group')&&m.status==='completed'){const w=outcome(m)?.winner;if(w)(h2h[w]??={})[w===m.teamA?m.teamB:m.teamA]=(h2h[w]?.[w===m.teamA?m.teamB:m.teamA]||0)+1}
+  for(const f of S.db.fixtures)if(f.tournamentId===t.id&&f.walkover&&f.winner&&(!f.stage||f.stage==='group')){const l=f.winner===f.home?f.away:f.home;(h2h[f.winner]??={})[l]=(h2h[f.winner][l]||0)+1}
   const part=(g,ids)=>{const rows=standings(S.db,t.id,g?.id||null).map(z=>({...z,name:name(z.id)})),set=new Set(ids);return{name:g?.name||'',rows,left:open.filter(([a,b])=>set.has(a)&&set.has(b)),h2h,spots:(g?t.knockout?.perGroup:t.knockout?.size)||Math.max(1,Math.min(4,Math.floor(rows.length/2)))}};
   openChances({title:t.name,points:t.points,order:t.tieBreakers,groups:t.groups?.length?t.groups.map(g=>part(g,g.teamIds)):[part(null,t.teamIds)]});
  },
@@ -943,7 +960,8 @@ const A={
   if(!await confirmSheet('Reopen this match?','The no-result mark will be removed and the match goes back to live scoring. Points table will update.',{ok:'Reopen'}))return;
   m.status='live';m.result='';delete m.noResultAt;
   S.db.audit.push({id:uid(),matchId:id,action:'reopen',reason:'No-result mark removed',at:new Date().toISOString()});
-  for(const f of S.db.fixtures)if(f.matchId===id)f.status='live';
+  /* someone may already have been named to go through: the match decides again */
+  changingResult(S.db,()=>{for(const f of S.db.fixtures)if(f.matchId===id){f.status='live';delete f.winner}});
   save();notice('Match reopened','ok')
  },
  async postponematch(el){
@@ -955,7 +973,7 @@ const A={
   if(v.d)m.scheduledAt=v.d;
   S.db.audit.push({id:uid(),matchId:id,action:'postpone',reason:v.r,at:new Date().toISOString()});
   // Reset linked fixture back to scheduled so it can be re-started
-  for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='postponed';f.history.push({at:new Date().toISOString(),reason:v.r,old:{status:'live'}})}
+  for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='postponed';delete f.winner;f.history.push({at:new Date().toISOString(),reason:v.r,old:{status:'live'}})}
   if(S.selected===id)S.selected='';
   save();notice('Match postponed','ok')
  },
@@ -967,7 +985,7 @@ const A={
   const r=await pickPlayer('Add to '+t.name,cands,{hint:'Same name as someone in another team? Type it under "Not listed" to create a separate person.'});if(!r)return;
   if(r.id){const other=S.db.teams.filter(x=>x.id!==t.id&&x.roster.includes(r.id));if(other.length&&!(await confirmSheet('Already in another team',`${name(r.id)} already plays for ${other.map(x=>x.name).join(', ')}. Add the SAME person to ${t.name} too? If it is a different person with the same name, cancel and type the name under "Not listed".`,{ok:'Same person — add'})))return}
   const id=r.newName?player(S.db,r.newName,t.id):r.id;addToRoster(t.id,id);S.ui.teamTab='squad';save();await syncTeamRecord(t);notice('Player added','ok')},
- async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when cloud sync is on.'});if(!v||!v.n)return;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
+ async renameteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('edit this team');const v=await formSheet('Edit team',[{name:'n',label:'Team name',value:t.name,required:true,maxlength:60},{name:'logo',label:'Team logo',type:'file',current:t.logo||'',previewName:t.name}],{submit:'Save team',note:'Team name and squad changes are shared with assigned league accounts when cloud sync is on.'});if(!v||!v.n)return;const was=t.name;try{updateTeam(S.db,t.id,{name:v.n,...(v.logo!==undefined?{logo:v.logo}:{})});if(t.name!==was)markRenamed(m=>m.teamA===t.id||m.teamB===t.id);save();await syncTeamRecord(t)}catch(err){notice(err.message,'bad')}},
  async delteam(el){const t=teamById(el.dataset.id);if(!canEditTeam(t))return deny('delete this team');if(S.db.tournaments.some(x=>x.teamIds.includes(t.id)))return notice('Remove the team from tournaments first','bad');
   const played=S.db.matches.filter(m=>m.teamA===t.id||m.teamB===t.id).length;if(played)return notice(`${t.name} has ${played} ${played===1?'match':'matches'} in the season history, so it cannot be deleted`,'bad');
   if(!await confirmSheet('Delete team?',`${t.name} will be removed. Players stay in the directory.`,{ok:'Delete',danger:true}))return;
@@ -999,7 +1017,8 @@ const A={
   if(!v)return;
   const before=p.email||'',requested=String(v.email||'').trim().toLowerCase(),lt=linkTeamOf(p.id);
   const remoteLink=cloudReady()&&loggedIn()&&!!lt&&requested!==before;
-  try{updatePlayer(S.db,p.id,{...v,email:remoteLink?before:requested})}catch(err){return notice(err.message,'bad')}
+  const was=p.name;try{updatePlayer(S.db,p.id,{...v,email:remoteLink?before:requested})}catch(err){return notice(err.message,'bad')}
+  if(p.name!==was)markRenamed(m=>JSON.stringify(m.innings).includes(JSON.stringify(p.id)));
   save();await Promise.all(teamsOf(S.db,p.id).map(t=>syncTeamRecord(t)));notice('Profile updated','ok');
   // Migration 009 performs relinking in one database transaction; keep the old e-mail locally until it succeeds.
   if(remoteLink){
@@ -1130,6 +1149,7 @@ const A={
   ],{submit:'Save tournament'});
   if(!v||!v.n)return;
   if(v.ids.length<2)return notice('Choose at least 2 teams','bad');
+  if(t.name!==v.n.trim())markRenamed(m=>m.tournamentId===t.id);
   t.name=v.n.trim();t.teamIds=v.ids;
   t.defaultRules={overs:+v.overs||10,players:+v.players||11,...(v.maxb?{maxOversPerBowler:+v.maxb}:{})};
   if(v.tb&&TIEBREAK_PRESETS[v.tb])t.tieBreakers=[...TIEBREAK_PRESETS[v.tb].order];
@@ -1177,9 +1197,19 @@ const A={
   const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;
   const n=resolveBracket(S.db,t).length;save();notice(n?`${n} team${n===1?'':'s'} placed in the bracket`:'Nothing new to place yet — the league or an earlier round is still open');
  },
+ async walkover(el){
+  const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f?.home||!f.away)return;
+  const v=await formSheet('Walkover',[{name:'w',label:'Which team was there (gets the win)?',type:'select',options:[['','Choose the team'],[f.home,name(f.home)],[f.away,name(f.away)]],required:true},{name:'r',label:'Reason (kept in audit log)',required:true,maxlength:150,value:'Other team did not turn up'}],{submit:'Give walkover',note:'The team gets the points for a win. Net run rate does not change. You can remove the walkover later from the same menu.'});
+  if(!v)return;if(!v.w)return notice('Choose the team that gets the win','bad');
+  try{setWalkover(S.db,f.id,v.w,v.r);const t=S.db.tournaments.find(x=>x.id===f.tournamentId);if(t)resolveBracket(S.db,t);save();notice(`Walkover · ${name(v.w)} won`,'ok')}catch(err){notice(err.message,'bad')}
+ },
+ async walkoverundo(el){
+  if(!await confirmSheet('Remove this walkover?','The points are taken back and the match is scheduled again.',{ok:'Remove'}))return;
+  try{undoWalkover(S.db,el.dataset.id);save();notice('Walkover removed','ok')}catch(err){notice(err.message,'bad')}
+ },
  async kowinner(el){
-  const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f||!f.home||!f.away)return;
-  const v=await formSheet(`Who won ${fxName(f)}?`,[{name:'w',label:'Winner',type:'select',options:[[f.home,name(f.home)],[f.away,name(f.away)]],required:true},{name:'r',label:'How was it decided?',value:'Super over',required:true,maxlength:150}],{submit:'Confirm winner',note:'The match was level. Your answer is kept in the audit log.'});
+  const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f||!f.home||!f.away)return;const km=matchById(f.matchId),washed=!!km&&isNR(km);
+  const v=await formSheet(`Who won ${fxName(f)}?`,[{name:'w',label:'Winner',type:'select',options:[[f.home,name(f.home)],[f.away,name(f.away)]],required:true},{name:'r',label:'How was it decided?',value:washed?'Higher place in the league table':'Super over',required:true,maxlength:150}],{submit:'Confirm winner',note:washed?'The match had no result. Choose who goes through; your answer is kept in the audit log.':'The match was level. Your answer is kept in the audit log.'});
   if(!v)return;
   try{setKnockoutWinner(S.db,f.id,v.w,v.r);const t=S.db.tournaments.find(x=>x.id===f.tournamentId);if(t)resolveBracket(S.db,t);save();notice('Winner recorded','ok')}catch(err){notice(err.message,'bad')}
  },

@@ -10,7 +10,7 @@ export const config={runtime:'edge'};
 
 const SCHEDULE='00000000-0000-0000-0000-000000000002',UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /* logos (up to 120 KB each) stay in the database: only these parts of a published score are read */
-const KEYS=['teamA','teamB','overs','bp','mw','status','result','so','venue','scheduledAt','startedAt','tournament','winner','tie','toss','pom','innings'];
+const KEYS=['teamA','teamB','overs','bp','mw','status','result','nr','ko','so','venue','scheduledAt','startedAt','tournament','winner','tie','toss','pom','innings'];
 const COLS='id,updated_at,'+KEYS.map(k=>`${k}:score_snapshot->${k}`).join(',');
 const limit=limiter();
 class Problem extends Error{constructor(status,code,message){super(message);this.status=status;this.code=code}}
