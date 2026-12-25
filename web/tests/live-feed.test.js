@@ -18,13 +18,15 @@ test('the pace: quick for a few people, slower for many, idle off the match, min
  assert.equal(paceMs({hot:true,online:5,mode:'slow'}),SLOW_MS);assert.equal(paceMs({hot:true,online:5,mode:'off'}),OFF_MS);
  assert.equal(paceMs({hot:true,online:5,since:0}),10000,'right after a ball there is nothing to ask');assert.equal(paceMs({hot:true,online:5,since:9000}),5000);
  assert.equal(paceMs({hot:true,online:5,since:600000}),20000,'a break');assert.equal(paceMs({hot:true,led:true,online:80}),5000);assert.equal(paceMs({loaded:false}),3000);
+ assert.equal(paceMs({hot:true,led:true,online:3,since:0}),2000,'a board does not wait after a ball');assert.equal(paceMs({hot:true,led:true,ground:true,online:900,mode:'slow'}),2000,'the board at the ground is never slowed');
+ assert.equal(paceMs({hot:true,led:true,online:3,mode:'off'}),OFF_MS);assert.equal(paceMs({hot:true,led:true,online:3,mode:'slow'}),SLOW_MS);assert.equal(paceMs({led:true,online:3}),10000,'the first ball');
  assert.equal(stepFor(null),5000);assert.equal(cleanMode('x'),'auto');assert.ok(perHour(10)>perHour(500)&&perHour(500)>perHour(500,'off'));
  assert.ok(WATCH_MS<45000,'the database forgets a spectator after 45 seconds');assert.match(readFileSync(new URL('../live-pace.js',import.meta.url),'utf8'),new RegExp('HEARTBEAT_MS='+WATCH_MS));
 });
 test('one answer holds the list, the full live score and the setting; only the public key is used',async()=>{
  rows=[{id:M1,updated_at:ago(5000),score_snapshot:{r:1}},{id:M2,updated_at:ago(864e5),score_snapshot:{r:9}},{id:CONTROL,updated_at:ago(1000),score_snapshot:{type:'schedule'}}];
  const {r,b}=await ask();assert.equal(b.mode,'auto');assert.deepEqual(b.rows.map(x=>x.id),[M1,M2,CONTROL]);assert.deepEqual(b.live.map(x=>x.id),[M1],'old matches and the schedule are not sent again and again');
- assert.equal(r.headers.get('cache-control'),'public, max-age=0, s-maxage=2, stale-while-revalidate=2');assert.ok(calls.every(c=>c.h.apikey==='SERVER-KEY'));assert.equal((await ask('POST')).r.status,405);
+ assert.equal(r.headers.get('cache-control'),'public, max-age=0, s-maxage=1, stale-while-revalidate=1');assert.ok(calls.every(c=>c.h.apikey==='SERVER-KEY'));assert.equal((await ask('POST')).r.status,405);
 });
 test('many requests share one read, and an unchanged score is not read again',async()=>{
  skew+=60000;calls=[];rows[0].updated_at=ago(60000);await Promise.all(Array.from({length:50},()=>ask()));const n=calls.length;assert.ok(n<=3,n+' reads for 50 requests');

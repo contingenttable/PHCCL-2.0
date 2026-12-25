@@ -324,7 +324,7 @@ setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickC
 let lastPoll=0;
 const hot=r=>r.page==='live'||r.page==='led'||r.page==='match'&&VW.isLiveId(r.arg);
 setInterval(()=>{if(document.hidden||!navigator.onLine||route().mode!=='viewer')return;const r=route();
- const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',online:P.online,since:Date.now()-(S.pub.changedAt||0)});
+ const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',ground:loggedIn()&&isScorerRole(),online:P.online,since:Date.now()-(S.pub.changedAt||0)});
  if(Date.now()-lastPoll<want-400)return;refreshPub()},1000);
 setInterval(()=>{if(document.hidden||route().mode!=='scorer'||document.querySelector('#sheetRoot .sheet-wrap'))return;if(['home','score'].includes(route().page)&&cloudReady()&&loggedIn()&&isScorerRole())refreshAssigned().catch(()=>{})},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});

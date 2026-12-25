@@ -947,7 +947,7 @@ export const TITLES={compare:'Compare players',season:'Season archive',fixture:'
 /* In-place update used by polling: rolls slide to the new value, changed blocks swap, and cards flash on gains / wickets. */
 export function patch(page,arg,prev){
  const root=document.getElementById('view'),tmp=document.createElement('div');tmp.innerHTML=PAGES[page](arg);
- const olds=[...root.querySelectorAll('[data-k]')],news=[...tmp.querySelectorAll('[data-k]')];
+ const K='[data-k]:not([data-act])',olds=[...root.querySelectorAll(K)],news=[...tmp.querySelectorAll(K)];      // a button's data-k is its argument, not a block of the page
  if(!olds.length||olds.length!==news.length||olds.some((o,i)=>o.dataset.k!==news[i].dataset.k))return false;
  news.forEach((n,i)=>{const o=olds[i];
   if(o.dataset.roll!=null){if(o.dataset.roll!==n.dataset.roll)setRoll(o,n.dataset.roll)}
