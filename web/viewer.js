@@ -16,7 +16,6 @@ import {ledPhoto} from './ledcard.js';
 import {ledStatus} from './api/_led.js';
 import {ledEvents,putFeed,simRow} from './led-events.js';
 import {led as ledSet} from './led-settings.js';
-import {faceHtml} from './led-face.js';
 import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
@@ -500,13 +499,13 @@ function tabSquads(id,s){
    Built from the same published snapshot as the match page, so it updates itself like every other viewer page.
    Before the match goes live it still opens: both teams and "Match not started yet" (never an error). */
 const fixtureLink=id=>pubUrl('fixture',id);
-function ledShell({state,top,live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
+function ledShell({state,top,vs='',live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
  const exit=`<a class="led-x" href="#/v/${state==='soon'?'fixture':'match'}/${encodeURIComponent(id)}" aria-label="Back to match">${icon('back')}</a>`;
  const fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('expand')}</button>`;
  const dsn=`<button type="button" class="led-dsn" data-act="ledlook" aria-label="Board design">${icon('swatches')}<span>Design</span></button>`;
  const set=`<button type="button" class="led-set" data-act="ledset" aria-label="Board controls">${icon('sliders')}</button>`;
  const snd=`<button type="button" class="led-snd" data-act="ledsnd" aria-label="Turn sound on">${icon('sound')}</button>`;
- const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small></div>`:'';
+ const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small><button type="button" class="led-qrb" data-act="qrshow" data-k="${state==='soon'?'fixture':'match'}" data-v="${esc(id)}" data-l="${esc(vs)}" aria-label="Share this match"></button></div>`:'';
  return `<div class="led-root" data-design="${ledSet().design}" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${dsn}${set}${snd}${fs}
   <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?`<em class="led-live">${S.pub.paused?'PAUSED':'LIVE'}</em>`:''}<i class="led-seam"></i></div>
   <div class="led-teams">${teams}</div>
@@ -543,11 +542,10 @@ function ledSoon(it,id,toss,extra="",snap=null){
  const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
  const side=(n,logo)=>`<div class="led-team" style="--h:${hue(n)}">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
  const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
- const r=rivalryOf(h2hRows(),it.home,it.away),foe=(n,logo,wins)=>({name:n,wins,crest:teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')});
- const face=pp||!it.home||!it.away?'':faceHtml({a:foe(it.home,it.homeLogo,r.aWins),b:foe(it.away,it.awayLogo,r.bWins),played:r.played,ties:r.ties});
+ const r=rivalryOf(h2hRows(),it.home,it.away),face=!pp&&!!it.home&&!!it.away;
  const logo=(n,l)=>l||S.db.teams.find(t=>t.name===n)?.logo||'',record=!r.played?'First meeting':`${it.home} ${r.aWins}, ${it.away} ${r.bWins}${r.ties?`, ${r.ties} tied`:''}`;
  putFeed({id,state:'soon',teams:[{name:it.home,logo:logo(it.home,it.homeLogo)},{name:it.away,logo:logo(it.away,it.awayLogo)}],face,record,snap,startsAt:pp?0:new Date(String(it.startsAt||'').replace(' ','T')).getTime()||0,bug:{name:it.tournament||'PHCCL'},...(snap?ledEvents(id,snap):{})});
- return ledShell({id,extra,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
+ return ledShell({id,extra,vs:`${it.home} v ${it.away}`,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
   teams:`${side(it.home,it.homeLogo)}<span class="led-vs">VS</span>${side(it.away,it.awayLogo)}`,
   status:pp?'Match postponed':'Match not started yet',
   bot:`<div class="led-bot led-pre">${pp?'':ledCount(it.startsAt)}<div class="led-stats">${ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt)}</div></div>`,qrUrl:fixtureLink(id)});
@@ -574,7 +572,7 @@ export function led(id){
  putFeed({id,state:done?'done':'live',teams:[A,B].map((t,x)=>({name:t,logo:x?s.teamBLogo:s.teamALogo,crest:matchTeamAvatar(s,t,'xl')})),snap:s,bug:bugOf&&!done?{name:bugOf.batting,score:`${bugOf.runs}/${bugOf.wickets}`,sub:`${bugOf.overs} ov`}:{name:s.tournament||'PHCCL'},...ledEvents(id,s)});
  return ledShell({id,state:done?'done':live?'live':'soon',live,top:`${esc(s.tournament||'Friendly')}${s.venue?` · ${esc(s.venue)}`:''}`,
   clutch,extra:ledScene(s,cur,done),
-  teams:(t=>`${side(t)}<span class="led-vs">VS</span>${side(t===A?B:A)}`)(live&&cur?cur.batting:A),status,stats,bot,qrUrl:shareUrl(id)});
+  teams:(t=>`${side(t)}<span class="led-vs">VS</span>${side(t===A?B:A)}`)(live&&cur?cur.batting:A),vs:`${A} v ${B}`,status,stats,bot,qrUrl:shareUrl(id)});
 }
 
 /* ---------- MATCH NOT STARTED (pre-match centre) ----------

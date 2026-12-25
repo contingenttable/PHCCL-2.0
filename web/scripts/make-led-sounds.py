@@ -190,17 +190,7 @@ def score(parts,s,hits):
     return x
 save('achieve',hall(score([(0,1.1,[43,50,55,59,62],1100),(.85,1.2,[48,55,60,64,67],1500),(1.75,3.2,[43,50,55,62,67,71,74],2300)],5.2,((0,98,.7),(.85,65.4,.7),(1.62,98,.4),(1.75,98,1))),.32,2.6),trim=6.2,rate='128k',peak=.8,fade=1.2)
 save('triumph',hall(score([(0,1.3,[41,48,53,57,60],1300),(1.1,1.3,[43,50,55,59,62],1500),(2.2,1.3,[45,52,57,60,64],1700),(3.2,1.2,[41,53,57,60,65],2000),(4.2,4.6,[36,48,55,60,64,67,72,76],2700)],9.4,((0,87.3,.7),(1.1,98,.7),(2.2,110,.7),(3.2,87.3,.6),(3.7,98,.4),(3.95,98,.5),(4.2,65.4,1.2),(6.2,65.4,.4))),.34,2.8),trim=10,rate='128k',peak=.82,fade=1.6)
-save('duel',hall(score([(0,2.4,[38,45,50],700),(2.1,2.4,[36,43,51,55],900)],5,((0,73.4,1),(1.05,73.4,.5),(1.4,73.4,.6),(2.1,65.4,1),(3.1,65.4,.4))),.3,2.4),trim=5.4,peak=.78,fade=1)
 # ---------- the match opening: 17.6 s on a beat of .6 s. War drums, a low engine of strings and brass, air pulled in before each blow. ----------
-def lamp():
-    """a big switch thrown far up a mast, and the hum that follows"""
-    x=st(1.5);put(x,modes(.6,[71,143,388,911],[.16,.1,.05,.02],[1.2,.8,.5,.35],bend=2),0);put(x,felt(.07,3200,.008),0,1.6);t=t_(1.3);h=np.tanh(3*np.sin(2*np.pi*100*t))*np.exp(-t/.4);put(x,band(h,90,2400),.02,.16);return x
-save('lamp',hall(lamp(),.45,2.6),trim=2.4)
-def flame():
-    s=1.7;x=st(s);t=t_(s);e=np.minimum(1,t/.035)*np.where(t<.7,1,np.exp(-(t-.7)/.2))
-    for p in (-.6,.6): put(x,(band(noise(s),45,420)*1.5+band(noise(s),420,2600)*.4*(1+.5*band(noise(s),hi=18)*6))*e,0,.6,p)
-    return x
-save('flame',hall(flame(),.2,1.5),trim=2.4,peak=.8)
 def drum(f=62,g=1):
     x=np.zeros(n_(1.3));a=modes(1.2,[f,f*1.59,f*2.14,f*2.65],[.34,.2,.13,.09],[1.5,.7,.42,.25],bend=2.5);x[:len(a)]+=a;b=felt(.12,1500,.02);x[:len(b)]+=b*1.5;return x*g
 def braam(ns,s):

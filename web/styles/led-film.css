@@ -1,0 +1,56 @@
+/* Lettering over the filmed moments of the LED board (led-film.js): both sides in their own colour. Everything starts with the film and keeps its time
+   by --at or the beats of the opening (HIT.open in led3d/manifest.js). */
+@layer base{
+.ls-film{position:absolute;left:0;top:0;width:100%;height:calc(100% - var(--bar));max-width:none}
+.ls-box.full>.ls-film{height:100%}.ls-box.film>.ls-gl{visibility:hidden}
+.fm-over{--sl:12%;position:absolute;inset:0 0 var(--bar);overflow:hidden;font-family:var(--sb-big);font-weight:800;line-height:1;color:#fff}
+.ls-box.full>.fm-over{bottom:0}
+.fm-crest{flex:none;display:grid;place-items:center;width:var(--cr);height:var(--cr)}
+.fm-crest img{width:100%;height:100%;object-fit:contain}.fm-crest.round img{border-radius:50%;object-fit:cover}
+/* a team without a logo stands there with its initials, plain letters */
+.fm-crest.ini{font-size:calc(var(--cr)*.5);letter-spacing:-.04em}
+.fm-name{display:block;text-wrap:balance;letter-spacing:-.015em;font-size:min(var(--fs),var(--w)/(var(--n)*.68))}
+
+/* the opening, 7.8 s and 9.6 s: one side at a time, a sheet of its colour beside the player */
+.fm-hero{position:absolute;inset:0;width:47%;display:grid;place-items:center;text-align:center;background:var(--team)}
+.fm-hero>div{display:grid;justify-items:center;gap:calc(2.6*var(--u));--cr:calc(23*var(--u));--fs:calc(6.4*var(--u));--w:calc(35*var(--u))}
+.fm-hero.a{clip-path:polygon(0 0,100% 0,88% 100%,0 100%);padding-right:4%;animation:fminl .5s 7.62s cubic-bezier(.3,0,.1,1) backwards,fmoutl .32s 9.38s cubic-bezier(.7,0,1,.6) forwards}
+.fm-hero.b{left:auto;clip-path:polygon(12% 0,100% 0,100% 100%,0 100%);padding-left:4%;animation:fminr .5s 9.42s cubic-bezier(.3,0,.1,1) backwards,fmoutr .32s 11.68s cubic-bezier(.7,0,1,.6) forwards}
+.fm-hero:after{content:"";position:absolute;inset:0;background:var(--sb-acc)}
+.fm-hero.a:after{clip-path:polygon(98.6% 0,100% 0,88% 100%,86.6% 100%)}.fm-hero.b:after{clip-path:polygon(12% 0,13.4% 0,1.4% 100%,0 100%)}
+.fm-hero .fm-crest{animation:fmland .42s cubic-bezier(.2,.9,.3,1) backwards}.fm-hero .fm-name{animation:fmup .5s var(--ease) backwards}
+.fm-hero.a .fm-crest{animation-delay:7.72s}.fm-hero.a .fm-name{animation-delay:7.92s}.fm-hero.b .fm-crest{animation-delay:9.52s}.fm-hero.b .fm-name{animation-delay:9.72s}
+@keyframes fminl{from{transform:translateX(-102%)}}@keyframes fminr{from{transform:translateX(102%)}}@keyframes fmoutl{to{transform:translateX(-102%)}}@keyframes fmoutr{to{transform:translateX(102%)}}
+@keyframes fmland{from{opacity:0;transform:scale(1.7)}}@keyframes fmup{from{opacity:0;transform:translateY(70%)}}
+
+/* 12.6 s: both, under the two players */
+.fm-duel{position:absolute;inset:auto 0 0;height:31vh;transition:transform .7s var(--ease)}
+.told>.fm-over .fm-duel{transform:translateY(calc(var(--bar)*-1))}.told.film.full .fm-duel{height:24vh}
+.film.full .ls-who strong{font-size:calc(2.9*var(--u));white-space:normal;text-wrap:balance}
+.fm-half{position:absolute;inset:0;display:flex;align-items:center;gap:calc(2.4*var(--u));background:var(--team);--cr:calc(12.5*var(--u));--fs:calc(4.6*var(--u));--w:calc(26*var(--u))}
+.fm-half.a{right:calc(50% - 2*var(--u));padding:0 calc(9*var(--u)) 0 calc(3*var(--u));clip-path:polygon(0 0,100% 0,calc(100% - 4*var(--u)) 100%,0 100%);animation:fminl .34s 12.28s cubic-bezier(.6,0,.9,.5) backwards}
+.fm-half.b{left:calc(50% - 2*var(--u));flex-direction:row-reverse;text-align:right;padding:0 calc(3*var(--u)) 0 calc(9*var(--u));clip-path:polygon(calc(4*var(--u)) 0,100% 0,100% 100%,0 100%);animation:fminr .34s 12.28s cubic-bezier(.6,0,.9,.5) backwards}
+.fm-duel:before{content:"";position:absolute;inset:calc(-.35*var(--u)) 0 auto;height:calc(.35*var(--u));background:var(--sb-acc);animation:fmline .4s 12.6s var(--ease) backwards}
+@keyframes fmline{from{transform:scaleX(0)}}
+.fm-vs{position:absolute;left:50%;top:50%;width:calc(13*var(--u));margin-left:calc(-6.5*var(--u));transform:translateY(-50%);text-align:center;font-size:calc(7*var(--u));letter-spacing:-.03em;padding:calc(1.3*var(--u)) 0;background:var(--sb-acc);color:#17120A;clip-path:polygon(18% 0,100% 0,82% 100%,0 100%);animation:fmvs .32s 12.5s cubic-bezier(.2,1.2,.4,1) backwards}
+@keyframes fmvs{from{opacity:0;transform:translateY(-50%) scale(2.6)}}
+
+/* four, six, the wickets, fifty: the word on a strap in the colour of the side that did it */
+.fm-word{position:absolute;left:0;bottom:calc(3.4*var(--u));display:flex;align-items:center;gap:calc(2.2*var(--u));max-width:94%;padding:calc(1.5*var(--u)) calc(7.4*var(--u)) calc(1.5*var(--u)) calc(3*var(--u));background:var(--team);--cr:calc(9.5*var(--u));
+ clip-path:polygon(0 0,100% 0,calc(100% - 4.6*var(--u)) 100%,0 100%);animation:fminl .42s calc(var(--at) - .2s) cubic-bezier(.3,0,.1,1) backwards}
+.fm-word:after{content:"";position:absolute;inset:0;background:var(--sb-acc);clip-path:polygon(calc(100% - .9*var(--u)) 0,100% 0,calc(100% - 4.6*var(--u)) 100%,calc(100% - 5.5*var(--u)) 100%)}
+.fm-word b{font-size:min(12.5*var(--u),66*var(--u)/(var(--n)*.66));letter-spacing:-.02em;text-transform:uppercase;white-space:nowrap;animation:fmup .4s calc(var(--at) + .02s) var(--ease) backwards}
+.fm-word .fm-crest{animation:fmland .4s var(--at) cubic-bezier(.2,.9,.3,1) backwards}
+/* the strip for wide, no ball and free hit */
+.band>.ls-film{width:70%;height:100%}.band>.fm-over{inset:0 30% 0 0}
+.band .fm-word{bottom:0;padding:calc(.9*var(--u)) calc(5*var(--u)) calc(.9*var(--u)) calc(2*var(--u));--cr:calc(5.4*var(--u));gap:calc(1.2*var(--u))}.band .fm-word b{font-size:calc(6.4*var(--u))}
+@media (max-aspect-ratio:1/1){
+ /* upright phones: the film keeps its shape at the top, the names stand under it */
+ .ls-box:not(.band)>.ls-film{height:56.25vw;top:14vh}.ls-box:not(.band)>.fm-over{top:14vh;bottom:auto;height:calc(56.25vw + 34vh)}
+ .fm-hero{inset:56.25vw 0 0;width:100%!important;clip-path:none!important;padding:0!important}.fm-hero:after{display:none}.fm-hero>div{--cr:calc(16*var(--u))}
+ .fm-duel{inset:56.25vw 0 0!important;height:auto!important;transform:none!important}.fm-half{--cr:calc(9*var(--u));--fs:calc(3.6*var(--u));--w:calc(15*var(--u));flex-direction:column!important;justify-content:center;text-align:center!important;padding:0 calc(6*var(--u)) 0 calc(2*var(--u))!important}.fm-half.b{padding:0 calc(2*var(--u)) 0 calc(6*var(--u))!important}
+ .fm-word{bottom:auto;top:calc(56.25vw + 3vh)}
+ .band>.ls-film{width:100%;height:68%}.band>.fm-over{inset:0 0 32%}.band .fm-word{top:auto;bottom:0}
+}
+@media (prefers-reduced-motion:reduce){.fm-hero{display:none}.fm-over *,.fm-over :before{animation:none!important}}
+}

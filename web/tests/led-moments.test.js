@@ -1,4 +1,4 @@
-/* The light version of the LED moments, the board's own movement, the face-off, and the rule that the scorer's screen stays calm. Events: led-events.test.js. */
+/* The light version of the LED moments, the board's own movement, and the rule that the scorer's screen stays calm. Events: led-events.test.js. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
@@ -10,7 +10,6 @@ for(const k of['window','document','navigator'])try{Object.defineProperty(global
 const {liteHtml,momentHtml,MOMENT_MS}=await import('../led-moments.js');
 const {rollDigits}=await import('../led-motion.js');
 const {wicketArt}=await import('../led-art.js');
-const {faceHtml}=await import('../led-face.js');
 const {demoDb}=await import('../demo.js');
 const {project}=await import('../engine.js');
 const {buildSnapshot,normalizeRow}=await import('../snapshot.js');
@@ -65,9 +64,4 @@ test('the public snapshot says when the next ball is a free hit, and drops anyth
  const fh=()=>normalizeRow({id:'x',score_snapshot:JSON.parse(JSON.stringify(buildSnapshot(m,db,project)))}).snap.innings.at(-1).fh;
  assert.equal(fh(),undefined);add({noBall:1});assert.equal(fh(),true);add({wide:1});assert.equal(fh(),true);add({});assert.equal(fh(),undefined);
  assert.equal(normalizeRow({id:'x',score_snapshot:{innings:[{fh:'<b>'}]}}).snap.innings[0].fh,undefined);
-});
-test('face-off: both names and their record, escaped; teams that never met say so',()=>{
- const t=(name,wins)=>({name,wins,crest:''});
- const h=faceHtml({a:t('Al<b>pha',2),b:t('Bravo',1),played:3});assert.match(h,/Al&lt;b&gt;pha/);assert.match(h,/<strong>2<\/strong> wins/);assert.match(h,/<strong>1<\/strong> win</);assert.match(h,/Met 3 times/);
- assert.match(faceHtml({a:t('A',0),b:t('B',0)}),/First meeting/);
 });

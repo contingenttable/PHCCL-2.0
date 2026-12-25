@@ -3,7 +3,7 @@
    Times that the sound must meet are in manifest.js (HIT); both read the same numbers. */
 import {HIT} from './manifest.js';
 import {thrown} from './props.js';
-import {spray,leaf,trail,pyro,beams} from './world.js';
+import {spray,leaf,trail} from './world.js';
 import {clamp,lerp,smooth} from './kit.js';
 
 const V=(T,a)=>new T.Vector3(...a);
@@ -164,62 +164,14 @@ function lastOver(k){
  cut(0,{x:.13,y:.05,z:.24,tx:0,ty:.04,tz:0,fov:30});move(0,1,{x:.16,y:.055,z:.3},'none');move(.9,1.3,{x:.18,y:.2,z:1.5,tx:0,ty:.2,tz:-.35,fov:40},'power3.inOut');tl.fromTo(k.V,{exp:.3},{exp:1.12,duration:1.3},.1);
  return{dur:4.6,update(t){ball.position.set(0,.034,0);ball.turn(.3,.4+t*1.1,.1);st.light([0,.08,0],.5,{key:2.4,a:4.6,b:4})}};
 }
-/* two crests, one light: the face-off, a tie, a super over */
+/* two crests, one light: a tie, a super over */
 const medal=(k,c,x)=>{const o=k.P.crest(k.M,c||{initials:'?',color:'#1b2b4d'});o.position.set(x,1.35,0);o.scale.setScalar(.72);k.g.add(o);return o};
-/* The match opening, cut like a television title: the lights come on bank by bank, the ball comes down the strip, stumps fly, a bat swings through,
-   both sides are slammed on to the screen, and then they meet. Its times sit on a beat of .6 s that the music (audio/opening.mp3) keeps. */
-const nameOf=(d,x)=>{const w=String(d?.name||'').toUpperCase().replace(/[^A-Z0-9\-+&/.'! ]/g,' ').replace(/-(?= |$)/g,' ').trim().split(/\s+/).filter(Boolean);if(!w.length)return d?.initials||x;const t=w.join(' ');if(t.length<11||w.length<2)return t;let b=1,m=1e9;for(let i=1;i<w.length;i++){const n=Math.max(w.slice(0,i).join(' ').length,w.slice(i).join(' ').length);if(n<m){m=n;b=i}}return w.slice(0,b).join(' ')+'|'+w.slice(b).join(' ')};
-function face(k){
- const {g,T,st,cut,move,tl,data,V:v,M,P,ball,C}=k,O=HIT.open,s=x=>x/1000,LAMP=O.lamps.map(s),RUN=s(O.run),HS=s(O.stumps),HB=s(O.bat),A=s(O.a),B=s(O.b),X=s(O.clash);
- const part=()=>{const o=new T.Group();g.add(o);return o},S1=part(),S3=part(),S4=part(),SA=part(),SB=part(),SX=part(),tint=d=>new T.Color().setHSL((d?.hue??215)/360,.75,.56);
- /* 1: the stumps against the dark */
- const w1=P.wicket(M);S1.add(w1);
- /* 3: stumps hit; the pieces come at the camera */
- const w3=P.wicket(M),f3=fall(k,w3,{mid:1,lean:[.2,0,.26]}),wood=spray({n:120,kind:'wood',power:4.2,up:1.6,dir:[0,.5,-1],cone:1.3,life:1.1,seed:12}),spk=spray({n:130,kind:'spark',power:5,up:1.4,dir:[0,.4,-1],cone:1.7,life:.8,size:1.3,seed:4});S3.add(w3,wood,spk);
- const in3=u=>u<0?[0,.41-u*.5,.055-22*u]:[-.5*u,.41+1.1*u-2.6*u*u,.055-3.1*u];
- /* 4: the bat goes through it */
- const bat=P.bat(M),pv=new T.Group();pv.position.set(.16,1.1,0);bat.position.y=.13;pv.add(bat);S4.add(pv);const felt=spray({n:70,kind:'felt',power:3,up:.8,dir:[0,.4,1],cone:1.3,life:.8}),sp4=spray({n:54,kind:'spark',power:6,up:1,dir:[-.3,.2,1],cone:1.8,life:.5,size:1,seed:9});S4.add(felt,sp4);
- const in4=t=>t<HB?[.02,lerp(.78,.42,clamp((t-RUN)/(HB-RUN))),.085+(HB-t)*18]:[.02-1.5*(t-HB),.42-.2*(t-HB),.085+6.1*(t-HB)];
- /* 5, 6: one side, its name in metal, flames either side, searchlights in its colour */
- const side=(G,d,at,m)=>{const c=P.crest(M,d||{initials:'?',color:'#1b2b4d'}),n=nameOf(d,'HOME'),two=n.includes('|'),o=title(k,n,'gold',{at:[0,two?.3:.42,.35],h:two?.5:.66,max:4.5,lead:1.2,depth:.34}),fl=pyro([[-2.75,.02,-.9],[2.75,.02,-.9]]),bm=beams([[-4.4,0,-7],[-2.2,0,-8],[2.2,0,-8],[4.4,0,-7]],{color:tint(d),power:.42}),sp=spray({n:150,kind:'spark',power:6,up:2,dir:[0,.6,1],cone:2.4,life:.9,size:1.7,seed:at*10|0});
-  G.add(c,o,fl,bm,sp);c.scale.setScalar(.92);tl.fromTo(c.position,{x:m*1.2,y:3.4,z:7},{x:0,y:2.28,z:0,duration:.3,ease:'power3.in'},at-.3).fromTo(c.rotation,{y:m*2.6,z:m*.5},{y:0,z:0,duration:.3,ease:'power2.in'},at-.3).to(c.position,{z:-.22,duration:.06},at).to(c.position,{z:0,duration:.4},at+.06).to(c.rotation,{y:m*-.3,duration:1.8,ease:'none'},at+.1);
-  o.letters.forEach((l,i)=>{const t=at+.12+i*.028;tl.fromTo(l.position,{z:6,y:1.2},{z:0,y:0,duration:.26,ease:'power4.in'},t).fromTo(l.scale,{x:.001,y:.001,z:.001},{x:1,y:1,z:1,duration:.02},t)});shine(k,at+.45,1.4,m*-1.6,m*1.2);
-  return t=>{fl.at(t-at,st.h);bm.at(t,(i,u)=>[-.42+.1*Math.sin(u*2.1+i),(i-1.5)*-.2+.2*Math.sin(u*1.9+i*1.7)]);sp.at(t-at,[0,2.2,.2])}};
- const upA=side(SA,data.a,A,-1),upB=side(SB,data.b,B,1);
- /* 7: they meet */
- k.g=SX;podium(k);k.g=g;const mk=d=>{const o=P.crest(M,d||{initials:'?',color:'#1b2b4d'});SX.add(o);return o},a=mk(data.a),b=mk(data.b),vs=title(k,'VS','gold',{at:[0,.86,.1],h:1,depth:.36}),x1=spray({n:300,kind:'spark',power:9,up:2,dir:[0,.5,1],cone:2.7,life:1.2,size:2.1,seed:5}),x2=spray({n:120,kind:'gold',power:6,up:3.4,dir:[0,1,.2],cone:1.2,life:2.4,size:2}),flX=pyro([[-3.6,.02,-1.6],[-2.5,.02,-2.1],[2.5,.02,-2.1],[3.6,.02,-1.6]],{h:4,on:1.1}),bX=beams([[-6,0,-7],[-3.6,0,-8.4],[-1.2,0,-9],[1.2,0,-9],[3.6,0,-8.4],[6,0,-7]],{power:.34});SX.add(vs,x1,x2,flX,bX);
- for(const [o,d] of [[a,-1],[b,1]]){o.scale.setScalar(.86);tl.fromTo(o.position,{x:d*8.4,y:1.6},{x:d*2.5,duration:.55,ease:'power3.out'},X-1.2).fromTo(o.rotation,{y:d*3,z:0},{y:d*.5,z:d*-.14,duration:.55,ease:'power3.out'},X-1.2).to(o.position,{x:d*3.1,duration:.35,ease:'sine.inOut'},X-.65).to(o.position,{x:d*.84,duration:.28,ease:'power4.in'},X-.28).to(o.rotation,{y:0,z:0,duration:.28,ease:'power3.in'},X-.28).to(o.position,{x:d*2.35,y:1.62,duration:1.1,ease:'expo.out'},X+.02).to(o.rotation,{y:d*-.26,duration:1.3,ease:'power2.out'},X+.02)}
- tl.fromTo(vs.scale,{x:.001,y:.001,z:.001},{x:vs.size,y:vs.size,z:vs.size,duration:.36,ease:'back.out(2.4)'},X+.14).fromTo(vs.position,{z:3.4},{z:.1,duration:.34,ease:'power3.in'},X+.14);shine(k,X+.5,4,-1.4,1.3);
- /* cameras */
- const A2=LAMP[2];cut(0,{x:.42,y:.13,z:-1.25,tx:-.1,ty:.95,tz:4,fov:46,roll:.05});move(0,A2,{x:.12,y:.2,z:-1.5,tx:0,roll:-.02},'none');
- cut(A2,{x:-16,y:30,z:-74,tx:0,ty:4,tz:10,fov:52,roll:-.12});move(A2,RUN-A2,{x:0,y:2.2,z:-9,tx:0,ty:1,tz:8,roll:0},'power2.in');
- cut(RUN,{x:-.3,y:.2,z:16,tx:0,ty:.3,tz:18,fov:58,roll:.1});
- cut(HS-.12,{x:.34,y:.26,z:-1.55,tx:0,ty:.47,tz:.1,fov:44,roll:-.06});move(HS,1.2,{x:.16,z:-1.9,y:.34,roll:.02},'power2.out');
- cut(HB-.6,{x:-.75,y:.3,z:1.75,tx:.06,ty:.62,tz:0,fov:40,roll:-.05});move(HB-.6,.6,{x:-.6,z:1.6},'none');move(HB,.6,{x:-.42,y:.24,z:1.86,ty:.7},'power2.out');
- for(const [t,m] of [[A,-1],[B,1]]){cut(t-.3,{x:m*1.7,y:.42,z:7.2,tx:0,ty:1.62,tz:0,fov:36,roll:m*.05});move(t-.3,.3,{z:6.9},'none');move(t,1.6,{x:m*-.3,y:.6,z:6.3,roll:m*-.015},'power1.out')}
- cut(X-1.2,{x:0,y:.5,z:8.3,tx:0,ty:1.5,tz:0,fov:32,roll:0});move(X-1.2,1.2,{z:7.2,y:.7},'power1.in');move(X,1.2,{y:1,z:7.9,ty:1.32},'expo.out');move(X+1.2,4.2,{x:-.6,z:7.2,y:1.2},'sine.inOut');
- /* exposure: black, up with the lights, and a flash on each blow */
- tl.fromTo(v,{exp:.9},{exp:1.12,duration:.1},0);for(const t of [HS,HB,A,B,X])tl.fromTo(v,{exp:t===X?3.4:2.3},{exp:1.12,duration:.32,ease:'power2.out',immediateRender:false},t);
- const blows=[...LAMP.map(t=>[t,.012]),[HS,.05],[HB,.05],[A,.11],[B,.11],[X,.2]],dark={key:0,a:0,b:0};
- return{dur:17.6,update(t){
-  const i=t<RUN?0:t<HS-.12?1:t<HB-.6?2:t<A-.3?3:t<B-.3?4:t<X-1.2?5:6;[S1,null,S3,S4,SA,SB,SX].forEach((o,n)=>{if(o)o.visible=n===i});ball.visible=i>0&&i<4;ball.scale.setScalar(1);ball.press.scale.setScalar(1);vs.visible=t>X+.13;
-  let jx=0,jy=0;for(const [h,p] of blows){const u=t-h;if(u>0&&u<.7){const e=p*Math.exp(-u*7);jx+=e*Math.sin(u*71);jy+=e*Math.cos(u*83)}}st.jolt=[jx,jy];
-  const bank=[LAMP[2],LAMP[0],LAMP[1],LAMP[2],LAMP[3],LAMP[4],LAMP[4],LAMP[3]],lit=n=>{const u=t-bank[n];return u<0?0:Math.min(1,u<.09?1:u<.15?.35:.55+.45*clamp((u-.15)/.2))};st.arena.power(lit);
-  const on=[0,1,2,3,4,5,6,7].reduce((q,n)=>q+lit(n),0)/8;v.envK=lerp(.03,i>3?.62:.8,on);st.rimA.color.set(0xb7ccff);st.arena.shade(i>3?.22:.6);
-  if(i===0){t<LAMP[2]?st.light([0,.4,0],1,{key:.05,a:4*lit(1),b:4*lit(2),from:[-1,3,-2]}):st.light([0,0,0],6,{key:2.4*on,a:3*on,b:3*on});st.rimA.position.set(43,54,103);st.rimB.position.set(-43,54,103);if(t<LAMP[2]){st.field.pool.value.set(0,0,.2+2*on,2+22*on)}else st.field.pool.value.set(0,8,10+30*on,20+60*on)}
-  else if(i===1){const u=(t-RUN)/(HS-.12-RUN),f=q=>{const e=(q-RUN)/(HS-.12-RUN);return[.02,.2+.12*Math.sin(e*Math.PI),lerp(19,1.4,e)]},p=f(t);ball.position.set(...p);ball.blur(speed(T,f,t).multiplyScalar(.2),.8);ball.turn(t*15,.5+t*.7,.3);Object.assign(C,{x:lerp(-.2,.1,u),y:p[1]+lerp(-.07,.03,u),z:p[2]-lerp(.36,.17,smooth(0,1,u)),tx:p[0]+.03,ty:p[1]+.03,tz:p[2]+.2,fov:58,roll:lerp(.16,-.1,u)});st.light(p,1,{key:3.2,a:5,b:4,from:[-2,3,-2.6]})}
-  else if(i===2){const q=t-HS,u=q<.05?q:.05+(q-.05)*.3;f3(u);wood.at(u*1.2,[0,.42,0]);spk.at(u*1.5,[0,.42,0]);ball.position.set(...in3(u));ball.blur(speed(T,in3,u).multiplyScalar(q<0?1:.25));ball.squash(V(T,[0,0,1]),.45*(1-clamp(Math.abs(q)/.05)));ball.turn(-u*30,.3,.3);st.light([0,.45,-.2],1.2,{key:2.6,a:6,b:5,from:[-1.6,2.6,-2.8]});st.rimA.position.set(3,2.6,4);st.rimB.position.set(-3,1.8,4)}
-  else if(i===3){const q=t-HB,u=HB+(q<.04?q:.04+(q-.04)*.3);pv.rotation.set(-(u<HB?lerp(-1.9,.1,clamp((u-HB+.55)/.55)**2.3):lerp(.1,2.2,1-(1-clamp((u-HB)/.34))**2)),0,.16);const p=in4(u);ball.position.set(...p);ball.squash(V(T,[0,.5,1]),.5*(1-clamp(Math.abs(q)/.06)));ball.blur(speed(T,in4,u).multiplyScalar(q<0?1:.35));ball.turn(-u*14,.4,.2);felt.at((u-HB)*1.4,[.02,.42,.1]);sp4.at((u-HB)*1.8,[.02,.42,.1]);st.light([0,.5,.2],1.1,{key:3,a:6,b:5})}
-  else if(i<6){const d=i===4?data.a:data.b,at=i===4?A:B;(i===4?upA:upB)(t);st.light([0,1.5,0],2.1,{key:2.4,a:6,b:5});st.rimA.color.copy(tint(d)).lerp(new T.Color(1,1,1),.25);st.field.pool.value.set(0,-1,2.4,13+10*clamp(1-(t-at)*1.2))}
-  else{st.light([0,1.3,0],2.3,{key:2.5,a:6,b:5.4});x1.at(t-X,[0,1.6,.2]);x2.at(t-X-.05,[0,.9,0]);flX.at(t-X-.05,st.h);bX.at(t,(n,u)=>[-.4+.12*Math.sin(u*1.7+n),(n-2.5)*-.16+.18*Math.sin(u*1.5+n*1.3)]);st.field.pool.value.set(0,-1,3,17)}
- }};
-}
 const duo=(text,style,dur)=>k=>{
  const {st,cut,move,tl,data}=k;podium(k);const a=medal(k,data.a,-2.12),b=medal(k,data.b,2.12),o=title(k,text,style,{at:[0,text.includes('|')?.92:1.12,-.1],h:.6,max:2.45,lead:1.3});for(const [m,d] of [[a,-1],[b,1]]){tl.fromTo(m.position,{y:4.6},{y:1.45,duration:.9,ease:'bounce.out'},.35+(d>0?.14:0)).fromTo(m.rotation,{y:d*4},{y:d*-.25,duration:1.3,ease:'power3.out'},.35)}
  enter.slam(k,o,1.25,.4,.05,3);shine(k,1.6,3);cut(0,{x:0,y:.6,z:7.4,tx:0,ty:1.3,tz:0,fov:30});move(0,dur,{x:.4,y:1.05,z:6.9,ty:1.12},'power2.out');return{dur,update(){st.light([0,1.2,0],2.1,{key:2.7,a:5,b:4.5})}};
 };
 function innings(k){
- const {st,cut,move,data,V:v,tl,g}=k;st.ball.visible=false;const n=data.count?title(k,String(data.count),'gold',{at:[0,.2,-30],h:7.4,max:20}):null,o=title(k,data.count?'TARGET':'INNINGS BREAK','silver',{at:[0,data.count?8.6:2.4,-30],h:data.count?2.3:3.4,max:22});enter.rise(k,o,1.6,.9,.05);if(n)enter.rise(k,n,1.85,1,.14);shine(k,2,3.4);
+ const {st,cut,move,data,V:v,tl,g}=k;st.ball.visible=false;const n=data.count?title(k,String(data.count),'gold',{at:[0,.2,-30],h:7.4,max:20}):null,o=title(k,data.count?'TARGET':'INNINGS BREAK','gold',{at:[0,data.count?8.6:2.4,-30],h:data.count?2.3:3.4,max:22});enter.rise(k,o,1.6,.9,.05);if(n)enter.rise(k,n,1.85,1,.14);shine(k,2,3.4);
  cut(0,{x:34,y:30,z:26,tx:0,ty:4,tz:-14,fov:48});move(0,2.6,{x:-1.6,y:2.1,z:-6.5,tx:0,ty:5.1,tz:-30,fov:46},'power3.inOut');move(2.6,4,{x:1.4,z:-7.6},'sine.inOut');return{dur:6.4,update(){st.light([0,4,-28],7,{key:3,a:4,b:3});st.field.pool.value.set(0,-22,30,72)}};
 }
 function victory(k){
@@ -233,7 +185,7 @@ function champion(k){
  cut(0,{x:.7,y:1.95,z:2,tx:0,ty:1.95,tz:0,fov:32});move(0,2.1,{x:-.5,y:.95,z:2.7,ty:1.3},'sine.inOut');move(2.1,1.6,{x:0,y:1.05,z:5.9,ty:1.16,tz:-.3,fov:35},'power3.inOut');move(3.7,6,{x:.7,z:5.6},'sine.inOut');return{dur:10,update(t){st.light([0,1.3,0],1.9,{key:2.7,a:6,b:5.4});lf.at(t,[0,.1,-.4],smooth(2.2,3.4,t));m.visible=t>3.3}};
 }
 function potm(k){
- const {st,cut,move,data,V:v,tl,g,P,M}=k;podium(k);const c=P.trophy(M);c.scale.setScalar(1.15);c.position.set(0,.16,.75);g.add(c);const o=title(k,'PLAYER OF|THE MATCH','silver',{at:[0,1.32,-1.5],h:.74,max:5.4,lead:1.24}),lf=leaf({n:120});g.add(lf);tl.fromTo(c.position,{y:-1.5},{y:.16,duration:1.1,ease:'power3.out'},.35).fromTo(c.rotation,{y:-6},{y:.25,duration:5.6,ease:'power3.out'},.35).fromTo(v,{exp:.3},{exp:1.12,duration:1},.25);enter.turn(k,o,1.1,.9,.035);shine(k,1.4,3.6);
+ const {st,cut,move,data,V:v,tl,g,P,M}=k;podium(k);const c=P.trophy(M);c.scale.setScalar(1.15);c.position.set(0,.16,.75);g.add(c);const o=title(k,'PLAYER OF|THE MATCH','gold',{at:[0,1.32,-1.5],h:.74,max:5.4,lead:1.24}),lf=leaf({n:120});g.add(lf);tl.fromTo(c.position,{y:-1.5},{y:.16,duration:1.1,ease:'power3.out'},.35).fromTo(c.rotation,{y:-6},{y:.25,duration:5.6,ease:'power3.out'},.35).fromTo(v,{exp:.3},{exp:1.12,duration:1},.25);enter.turn(k,o,1.1,.9,.035);shine(k,1.4,3.6);
  cut(0,{x:1.5,y:.9,z:4.4,tx:0,ty:1.15,tz:0,fov:36});move(0,6,{x:-.4,y:1.05,z:5.5,ty:1.34},'power2.out');return{dur:6.4,update(t){st.light([0,1.1,0],1.8,{key:2.7,a:5,b:4.6});lf.at(t,[0,.1,-.4],smooth(1.4,2.4,t))}};
 }
 function toss(k){
@@ -269,4 +221,4 @@ function freeHit(k){
 }
 
 export const SCENES={four,six,bowled,caught,lbw,run_out:runOut,stumped,hit_wicket:hitWicket,other,hattrick:hatTrick,duck,maiden,fifty:landmark(50),hundred:landmark(100),partnership,lastover:lastOver,superover:duo('SUPER|OVER','gold',5.4),tie:duo('MATCH|TIED','silver',7),
- innings,victory,champion,potm,toss,lineup,countdown,face,wide,nb:noBall,fh:freeHit};
+ innings,victory,champion,potm,toss,lineup,countdown,wide,nb:noBall,fh:freeHit};
