@@ -691,4 +691,8 @@ input[type=file]::file-selector-button{min-height:32px;margin-right:10px;padding
 .mh-compact,.mhero.mh-compact{position:relative;top:auto;z-index:auto;border:1px solid var(--line);border-radius:var(--r-md)}
 /* the studio preview never grows taller than the window it is pinned in */
 @media(min-width:1000px){.bs-mon{max-height:calc(100vh - var(--toph,61px) - 20px);overflow-y:auto}}
+/* a place in the draw ("Winner of Group A") is text, not a team: no crest, quieter */
+.vfx-place b,.mh-place b{font-weight:600;color:var(--muted)}
+.mh-place{justify-content:center}
+@media(max-width:480px){body[data-mode=viewer] .mhero>.row.c.mh-act:has(>.fx-remind){flex-wrap:wrap}body[data-mode=viewer] .mhero>.row.c.mh-act>.fx-remind{flex:1 0 100%}}
 }

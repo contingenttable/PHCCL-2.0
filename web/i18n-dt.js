@@ -35,6 +35,10 @@ export const PAT3=[
  [new RegExp(`^(${WK}), (\\d{1,2}) (${MONS}) · ${TIME}$`),m=>`${wordHi(m[1])}, ${dayHi(m[2],m[3])} · ${clock(m[4],m[5],m[6])}`],     // Sat, 9 Jan · 11:00 am
  [/^Updated$/,()=>'अपडेट'],
  [/^Reminder set — we will alert you (\d+) minutes before the start$/,m=>`रिमाइंडर लग गया — शुरू होने से ${m[1]} मिनट पहले बताएँगे`],
+ [/^(Winner|Runner-up|Loser) of (.+)$/,(m,t)=>`${t(m[2])} की ${{Winner:'विजेता','Runner-up':'उपविजेता',Loser:'हारी हुई'}[m[1]]} टीम`],
+ [/^(Quarter|Semi)-final (\d)$/,m=>`${m[1]==='Semi'?'सेमीफ़ाइनल':'क्वार्टर-फ़ाइनल'} ${m[2]}`],
+ [/^Team not decided yet$/,()=>'टीम अभी तय नहीं'],
+ [/^The teams appear here once the earlier matches are over\.$/,()=>'पहले के मैच पूरे होते ही टीमें यहाँ दिखेंगी।'],
  [/^Walkover: (.+) beat (.+)$/,m=>`वॉकओवर: ${m[1]} को ${m[2]} पर जीत`],
  [/^Win (\d+) · tie or no result (\d+) · ties broken by wins, then net run rate · from published matches\.$/,m=>`जीत ${m[1]} · टाई या बेनतीजा ${m[2]} · बराबरी पर पहले जीत, फिर नेट रन रेट · प्रकाशित मैचों से।`],
  [/^Win (\d+) · tie (\d+) · no result (\d+) · ties broken by wins, then net run rate · from published matches\.$/,m=>`जीत ${m[1]} · टाई ${m[2]} · बेनतीजा ${m[3]} · बराबरी पर पहले जीत, फिर नेट रन रेट · प्रकाशित मैचों से।`],
