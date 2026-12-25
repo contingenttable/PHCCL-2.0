@@ -1,0 +1,44 @@
+/* OBS overlay. The page itself is transparent; only the panels are painted.
+   1rem = 1/80 of the source width, so a 1280x720 and a 1920x1080 browser source look the same. */
+:root{--navy:#0b1630;--navy-2:#13224a;--gold:#d6b56c;--ink:#fff;--dim:#c3cbdd;--line:rgba(255,255,255,.14);font-size:calc(100vw/80)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent!important;overflow:hidden;color:var(--ink);font-family:'DM Sans','Noto Sans Devanagari',system-ui,sans-serif;font-weight:500}
+body{font-size:1rem;line-height:1.3}
+#wrap{position:fixed;display:flex;flex-direction:column;gap:.7rem;margin:2.2rem 2.6rem;transform:scale(var(--s,1));transform-origin:var(--o,bottom left);align-items:flex-start}
+#wrap.bl{left:0;bottom:0}#wrap.br{right:0;bottom:0;--o:bottom right;align-items:flex-end}
+#wrap.tl{left:0;top:0;--o:top left;flex-direction:column-reverse}#wrap.tr{right:0;top:0;--o:top right;flex-direction:column-reverse;align-items:flex-end}
+#wrap.bc{left:0;right:0;bottom:0;--o:bottom center;align-items:center}
+#wrap.wide #event{align-self:flex-start}#wrap.wide{left:0;right:0;bottom:0;--o:bottom center;align-items:stretch}#wrap.wide.t{bottom:auto;top:0;--o:top center;flex-direction:column-reverse}
+#wrap.mid{inset:0;--o:center;align-items:center;justify-content:center}#wrap.mid #event{display:none}
+.p{background:var(--navy);border-top:.22rem solid var(--gold);border-radius:.3rem;overflow:hidden;font-variant-numeric:tabular-nums;animation:in .35s cubic-bezier(.16,1,.3,1)}
+.p.still{animation:none}
+@keyframes in{from{opacity:0;transform:translateY(1rem)}}
+.logo{width:2.4rem;height:2.4rem;border-radius:.3rem;object-fit:cover;flex:none}
+.tm{font:800 1.25rem/1.15 Manrope,'Noto Sans Devanagari',sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sc{font:800 2.1rem/1 Manrope,sans-serif;color:var(--gold)}.scw{display:flex;align-items:baseline;gap:.5rem;margin-left:auto;white-space:nowrap}.ov{color:var(--dim);font-size:.95rem}
+.top{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem}
+.sub{padding:.35rem 1rem;background:var(--navy-2);color:var(--gold);font-weight:700;font-size:.95rem}
+.row{display:flex;justify-content:space-between;gap:1rem;padding:.3rem 1rem;font-size:.95rem}.row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.row b{white-space:nowrap}
+.dim{color:var(--dim)}.row.line{border-top:1px solid var(--line);margin-top:.2rem;padding-top:.45rem}
+span.on::before{content:'';display:inline-block;width:.45rem;height:.45rem;border-radius:50%;background:var(--gold);margin-right:.45rem;vertical-align:.12rem}
+.balls{display:flex;gap:.35rem;padding:.35rem 1rem .75rem}
+.b{min-width:1.65rem;height:1.65rem;padding:0 .3rem;border-radius:.83rem;display:grid;place-items:center;background:#2a3b69;font-size:.8rem;font-weight:800}
+.b.w{background:#c62b3c}.b.four{background:#2a6fbf}.b.six{background:var(--gold);color:#1a1405}.b.x{background:#6b5a2a}
+.wp{padding:.2rem 1rem .8rem}.wpl{display:flex;justify-content:space-between;gap:1rem;font-size:.8rem;color:var(--dim);margin-bottom:.25rem}.wpbar{height:.4rem;border-radius:.2rem;background:#465680;overflow:hidden}.wpbar i{display:block;height:100%;background:var(--gold);transition:width .6s}
+.bug{width:28rem}
+.strip{display:flex;align-items:stretch;width:100%}.strip>*{padding:.6rem 1rem;display:flex;align-items:center;gap:.8rem;border-left:1px solid var(--line);min-width:0}.strip>:first-child{border-left:0;background:var(--navy-2)}
+.strip .tm{max-width:13rem}.strip .logo{width:2rem;height:2rem}.strip .scw{margin:0}
+.s-bat{flex:1;font-size:.95rem;justify-content:space-around}.s-b,.s-bowl{gap:.5rem;white-space:nowrap}.s-b{display:flex;min-width:0}.s-b span,.s-bowl span{overflow:hidden;text-overflow:ellipsis}.strip .balls{gap:.3rem}
+.s-sub{color:var(--gold);font-weight:700;white-space:nowrap;margin-left:auto}
+.strap{min-width:26rem;max-width:52rem;padding:.8rem 1.2rem .9rem}.strap .row{padding-inline:0}.strap .balls{padding:.5rem 0 0}
+.cap{display:block;color:var(--gold);font-size:.9rem;font-weight:700;margin-bottom:.2rem}
+.big{display:flex;align-items:baseline;gap:.9rem;padding:.15rem 0;white-space:nowrap}.big .nm{font:700 1.45rem/1.2 Manrope,'Noto Sans Devanagari',sans-serif;overflow:hidden;text-overflow:ellipsis}.big b{font:800 2rem/1.1 Manrope,sans-serif}.big .nm+b{margin-left:auto;padding-left:1.5rem}.big span.on::before{vertical-align:.25rem}
+.lt{font:800 1.9rem/1.2 Manrope,'Noto Sans Devanagari',sans-serif}.ll{font-size:1.15rem;margin-top:.25rem}
+.full{width:56rem;padding:1.6rem 2rem}.full .row{padding:.45rem 0;font-size:1.25rem;border-top:1px solid var(--line)}.full .cap{font-size:1.05rem}
+.versus{text-align:center}.vsr{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:1.5rem;margin:1rem 0 1.2rem}.vt{font:800 2.1rem/1.15 Manrope,'Noto Sans Devanagari',sans-serif;display:grid;justify-items:center;gap:.7rem}.vt .logo{width:6rem;height:6rem}.v{color:var(--gold);font-size:1.4rem;font-weight:700}
+.resultc .lt{font-size:2.3rem;margin-bottom:.9rem}
+.cardx{padding:.4rem 0 0}.cardx .tr{display:grid;grid-template-columns:1fr 7rem 4rem 4rem 3rem 3rem;padding:.32rem 1.6rem;font-size:1.1rem;border-top:1px solid var(--line)}.tr>:nth-child(n+3){text-align:right}.tr.th{color:var(--dim);font-size:.9rem;border:0}.tr.out{color:var(--dim)}.cardx .top{padding:.8rem 1.6rem}.cardx .bw{display:grid;grid-template-columns:1fr 1fr;gap:0 2rem;padding:.6rem 1.6rem;background:var(--navy-2)}.cardx .bw .row{font-size:1rem;padding:.25rem 0;border:0}.cardx .sub{padding:.6rem 1.6rem;background:none;border-top:1px solid var(--line)}
+#event{opacity:0;transform:translateY(1rem);transition:opacity .3s,transform .3s}#event.on{opacity:1;transform:none}#event:empty{display:none}
+.ev{display:flex;align-items:center;gap:1.1rem;padding:.7rem 1.3rem;border-top:0;border-left:.5rem solid var(--gold);font-size:1.25rem;max-width:56rem}.ev b{font:800 2.2rem/1 Manrope,sans-serif;color:var(--gold)}
+.ev.wicket{border-color:#c62b3c;background:#3a0f1b}.ev.wicket b{color:#fff}.ev span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(prefers-reduced-motion:reduce){.p{animation:none}#event{transition:none}}

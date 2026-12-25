@@ -1,3 +1,4 @@
+import {allCss} from './_css.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {eventOf,decideEvent,chaseMeter,boundaries,currentPartnership,EVENT_TEXT} from '../lux-math.js';
@@ -54,13 +55,12 @@ test('old snapshots without mw/nb are tolerated: no chase meter guesses, no bann
  assert.match(v,/!s\.mw\|\|!isLive\(s\)/,'meter needs a known wickets limit');
  assert.match(v,/if\(!i\|\|!i\.nb\)return ''/,'no delivery marker without nb');
 });
-test('lux-pro is wired last, cached, and gated on a recent tap (no phantom banners from sync)',()=>{
+test('lux-pro is wired and gated on a recent tap (no phantom banners from sync)',()=>{
  const html=read('index.html');
- assert.ok(html.indexOf('href="lux-pro.css"')>html.indexOf('href="luxe.css"'));
  assert.match(read('app.js'),/import '\.\/lux-pro\.js'/);
  const j=read('lux-pro.js');
  assert.match(j,/touched\(\)/);assert.match(j,/aria-live/);assert.match(j,/hashchange/);
- const c=read('lux-pro.css');
+ const c=allCss();
  assert.ok(!/pxSpin 6s linear infinite/.test(c),'ring must not spin forever');
  assert.match(c,/prefers-reduced-motion:reduce/);
 });

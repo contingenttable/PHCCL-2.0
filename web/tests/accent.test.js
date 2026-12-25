@@ -1,4 +1,5 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync,readdirSync} from 'node:fs';
+import {styleFiles} from './_css.js';
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 const read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 const store={};globalThis.localStorage={getItem:k=>k in store?store[k]:null,setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}};
 globalThis.document={documentElement:{dataset:{}}};
@@ -15,9 +16,9 @@ test('choice is remembered on this device; gold clears it; junk falls back to go
  store['phccl-accent']='hacked';assert.equal(A.getAccent(),'gold');
  A.setAccent('gold');assert.equal('phccl-accent' in store,false);assert.equal(document.documentElement.dataset.accent,undefined);
 });
-test('accent.css defines every gold slot for every non-default colour, and no accent for gold',()=>{
- const css=read('accent.css'),slots=new Set();
- for(const f of readdirSync(new URL('../',import.meta.url)).filter(f=>f.endsWith('.css')&&f!=='accent.css'))for(const m of read(f).matchAll(/var\((--g-[a-z0-9-]+)/g))slots.add(m[1]);
+test('themes.css defines every gold slot for every non-default colour, and no accent for gold',()=>{
+ const css=read('styles/themes.css'),slots=new Set();
+ for(const f of styleFiles().filter(f=>!f.endsWith('themes.css')))for(const m of read(f).matchAll(/var\((--g-[a-z0-9-]+)/g))slots.add(m[1]);
  assert.ok(slots.size>=15,'slots in use: '+slots.size);
  for(const id of A.ACCENTS.map(a=>a.id).filter(i=>i!=='gold')){
   const m=css.match(new RegExp('html\\[data-accent='+id+'\\]\\{([^}]*)\\}'));assert.ok(m,id+' block');
@@ -27,7 +28,7 @@ test('accent.css defines every gold slot for every non-default colour, and no ac
 });
 test('boot script applies a saved accent before first paint, validated',()=>{
  const b=read('theme-boot.js');assert.match(b,/phccl-accent/);assert.match(b,/\^\[a-z\]\+\$/);
- const h=read('index.html');assert.ok(h.includes('href="accent.css"'),'accent.css is linked');assert.ok(h.indexOf('accent.css')<h.indexOf('styles.css'),'defined before the layers that read it');
+ const h=read('index.html');assert.ok(h.includes('href="styles/themes.css"'),'themes.css is linked');assert.ok(h.indexOf('styles/themes.css')<h.indexOf('styles/core.css'),'defined before the layers that read it');
 });
 test('Settings shows the picker and the app handles the click',()=>{
  assert.match(read('views2.js'),/title:'Theme colour'/);assert.match(read('app.js'),/accent\(el\)\{setAccent\(el\.dataset\.v\)/);

@@ -1,3 +1,4 @@
+import {flatCss} from './_css.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +6,7 @@ import {demoDb} from '../demo.js';
 import {S} from '../state.js';
 import {live,upcoming,recent} from '../viewer.js';
 
-const css = readFileSync(new URL('../consistency.css', import.meta.url), 'utf8');
+const css = flatCss();
 const setup = tab => { S.db = demoDb(); S.pub.rows = null; S.pub.err = ''; S.pub.viewerTab = tab; };
 
 test('viewer has the same All / Live & Upcoming / Completed filter as the scorer Matches page', () => {

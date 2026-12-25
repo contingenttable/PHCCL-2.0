@@ -6,9 +6,11 @@ import * as RM from './reminder.js';
 import {S} from './state.js';
 import {friendlyErr} from './util.js';
 import {getLang} from './lang.js';
+import {openVideo} from './video-dock.js';
 import {openQr} from './qr-share.js';
 
 export function makeViewerActions({notice,swapTab}){
+ document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.change!=='vcmp')return;const v=[...document.querySelectorAll('[data-change=vcmp]')].map(x=>x.value);location.hash='#/v/compare/'+encodeURIComponent(v.join('|'))});
  const fixtureOf=el=>({id:el.dataset.id,home:el.dataset.h,away:el.dataset.a,startsAt:el.dataset.s,venue:el.dataset.v,tournament:el.dataset.t});
  return {
   vinn(el){S.pub.inn=+el.dataset.v;swapTab(el)},
@@ -22,6 +24,8 @@ export function makeViewerActions({notice,swapTab}){
   vtmtab(el){S.pub.teamTab=el.dataset.v;swapTab(el)},   /* team page: Overview | Squad | Stats */
   vttab(el){S.pub.tTab=el.dataset.v;swapTab(el)},    /* tournament: Points table | Matches */
   qrshow(el){openQr(el.dataset.k,el.dataset.v,el.dataset.l,{notice})},   /* QR for a match / team / player page */
+  async vchances(el){const o=VW.chancesOf(el.dataset.t);if(o)(await import('./chances-ui.js')).openChances(o)},
+  vwatch(el){openVideo(el.dataset.v,{start:+el.dataset.s||0,id:el.dataset.id})},   /* YouTube, only after this tap */
   vshare(el){VW.shareMatch(el.dataset.id)},
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
   vplayershare(el){VW.sharePlayer(el.dataset.name)},

@@ -20,3 +20,10 @@ test('removed rows disappear and schedule is read from the list',async()=>{
  const rows=await syncPublic(new Map([['gone',{id:'gone',updated_at:'0'}]]));
  assert.deepEqual(rows.map(r=>r.id),[SCHEDULE_ID]);assert.equal(scheduleOf(rows).items.length,1);
 });
+test('a season longer than one page is listed in full',async()=>{
+ const real=globalThis.fetch,all=Array.from({length:1203},(_,i)=>({id:'m'+String(i).padStart(4,'0'),updated_at:String(9999-i),score_snapshot:{i}}));let parts=0;
+ globalThis.fetch=async u=>{u=decodeURIComponent(String(u));let b;if(u.includes('select=id,updated_at')){const l=+u.match(/limit=(\d+)/)[1],o=+(u.match(/offset=(\d+)/)?.[1]||0);b=all.slice(o,o+l).map(({id,updated_at})=>({id,updated_at}))}else{const ids=u.match(/in\.\(([^)]*)\)/)[1].split(',');assert.ok(ids.length<=40);b=all.filter(r=>ids.includes(r.id))}return new Response(JSON.stringify(b),{status:200})};
+ const rows=await syncPublic(new Map(),{onPart:()=>parts++});assert.equal(rows.length,1203);assert.ok(parts>10);
+ const prev=new Map(rows.map(r=>[r.id,r]));all.splice(5,1);assert.equal((await syncPublic(prev,{quick:true})).length,1202,'a deleted recent match also leaves the quick list');
+ globalThis.fetch=real;
+});

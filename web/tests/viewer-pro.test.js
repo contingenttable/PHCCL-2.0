@@ -1,3 +1,4 @@
+import {allCss} from './_css.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 globalThis.localStorage??={getItem:()=>null,setItem(){},removeItem(){}};
@@ -39,11 +40,10 @@ test('recent page shows the tab bar and winner marks', () => {
   assert.match(h,/class="seg fit"/);assert.match(h,/win-badge/);
 });
 
-test('stats page renders a podium (2nd · 1st · 3rd) then the rest', () => {
+test('stats page ranks every leaderboard from 1st', () => {
   reset();const h=VW.stats();
-  assert.match(h,/class="vpod n3"/);
-  const order=[...h.matchAll(/class="vpd p(\d)"/g)].map(m=>m[1]).join('');
-  assert.ok(order.startsWith('213')&&order.length%3===0,'each leaderboard is 2nd · 1st · 3rd');
+  const ranks=[...h.matchAll(/class="vb-n"><em>(\d+)<\/em>/g)].map(m=>+m[1]);
+  assert.deepEqual(ranks.slice(0,3),[1,2,3]);assert.ok(ranks.filter(r=>r===1).length>=2,'runs and wickets both start at 1');
   assert.match(h,/vt-ic/);
 });
 
@@ -52,11 +52,9 @@ test('match page: batting table has strike rate and a progress bar for live game
   S.pub.mtab='scorecard';const h=VW.match(row.id);S.pub.mtab='summary';assert.match(h,/<th class="n">SR<\/th>/);
 });
 
-test('viewer-pro.css is linked last and the service-worker cache was bumped', () => {
-  const html=read('index.html'),order=['ux.css','viewer-pro.css'].map(f=>html.indexOf(`href="${f}"`));
-  assert.ok(order[0]>-1&&order[1]>order[0]);
+test('the public pages cover reduced motion and light theme, and the service worker has a versioned cache', () => {
   assert.match(read('sw.js'),/phccl2-v\d+/);
-  const css=read('viewer-pro.css');
+  const css=allCss();
   assert.match(css,/prefers-reduced-motion/);assert.match(css,/data-theme=light/);
 });
 

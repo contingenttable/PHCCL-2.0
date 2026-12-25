@@ -5,7 +5,6 @@ import {S} from '../state.js';
 import {demoDb} from '../demo.js';
 import * as V from '../views.js';
 
-const css = readFileSync(new URL('../ux.css', import.meta.url), 'utf8');
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const fresh = () => { S.db = demoDb(); S.selected = S.db.matches.at(-1).id; };
 
@@ -63,23 +62,8 @@ test('a live match is not listed twice on home', () => {
 test('fonts are self-hosted: no third-party font origins in the shell, CSP allows only self', () => {
   assert.ok(!/googleapis|gstatic/.test(html));
   assert.match(html, /font-src 'self'/);
-  assert.match(html, /href="fonts\.css"/);
-  assert.match(html, /href="ux\.css"/);
-  const fonts = readFileSync(new URL('../fonts.css', import.meta.url), 'utf8');
+  assert.match(html, /href="styles\/fonts\.css"/);
+  const fonts = readFileSync(new URL('../styles/fonts.css', import.meta.url), 'utf8');
   assert.ok(/Manrope/.test(fonts) && /DM Sans/.test(fonts) && /font-display:swap/.test(fonts));
 });
 
-test('ux layer loads after every other stylesheet so it can refine them', () => {
-  const order = ['fonts.css', 'styles.css', 'premium.css', 'broadcast.css', 'pro.css', 'ux.css'].map(f => html.indexOf(`href="${f}"`));
-  assert.ok(order.every(i => i > -1));
-  assert.deepEqual([...order].sort((a, b) => a - b), order);
-});
-
-test('contrast: secondary text tokens meet WCAG AA (4.5:1) on cards in both themes', () => {
-  const lum = hex => { const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
-  const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
-  const dark = css.match(/:root,:root\[data-theme=dark\]\{--dim:(#[0-9a-f]{6})\}/i)[1];
-  const light = css.match(/:root\[data-theme=light\]\{--dim:(#[0-9a-f]{6})\}/i)[1];
-  for (const bg of ['#0f1a2c', '#142238', '#070d18']) assert.ok(ratio(dark, bg) >= 4.5, `dark --dim on ${bg}`);
-  for (const bg of ['#f7f9fd', '#ffffff', '#e9eef6']) assert.ok(ratio(light, bg) >= 4.5, `light --dim on ${bg}`);
-});

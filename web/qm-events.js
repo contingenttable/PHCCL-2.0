@@ -2,6 +2,9 @@
    append-only log (phccl_push_events, keyed by seq), and rebuild a match's innings from those operations on another device.
    Pure: no network. An "op" is {seq, kind, uid, ev?}: kind 'add' carries the whole event, 'del' removes a uid, 'set' replaces it. */
 
+import {stable} from './league-merge.js';
+import {emptyInnings,project} from './engine.js';
+
 export const BATCH=200;
 
 const flat=m=>(m.innings||[]).flatMap((inn,i)=>(inn.events||[]).map(ev=>({inn:i,ev})));
@@ -56,3 +59,34 @@ export function restoreInto(m,rebuilt){
 /* wire format of phccl_push_events / phccl_pull_events */
 export const toWire=ops=>ops.map(o=>({seq:o.seq,op:o}));
 export const fromWire=rows=>(rows||[]).map(r=>({...r.op,seq:r.seq}));
+
+/* ---- two devices, one match ------------------------------------------------------------------------------------
+   The server keeps the first operation it receives for each number and silently ignores a second one with the same number. A device that
+   took over, or came back from a dead zone, could therefore believe its balls were stored when they were not. After such an answer the
+   device downloads the log and compares three things: what the server has, what is here, and what both agreed on last time (m.qmAck).
+     same      nothing to do                         ahead     only this device changed: send the rest
+     behind    only the other device changed: take it diverged  both changed: a person must choose */
+export function reconcile(m,rows){
+ const rebuilt=applyOps(fromWire(rows)),srv=new Map(),loc=new Map(),ack=m.qmAck||{};
+ rebuilt.innings.forEach((evs,i)=>evs.forEach(ev=>{const k=ev.id||ev.uid;if(k)srv.set(k,{inn:i,ev})}));
+ for(const x of flat(m)){const k=keyOf(x);if(k)loc.set(k,x)}
+ let mine=0,theirs=0,onlyHere=0,onlyThere=0;const nextAck={};
+ for(const [k,s] of srv){
+  const l=loc.get(k);
+  if(!l){if(k in ack)mine++;else{theirs++;onlyThere++}nextAck[k]='srv';continue}
+  if(stable(l.ev)===stable(s.ev)){nextAck[k]=fp(l.ev);continue}
+  nextAck[k]='srv';if(ack[k]===fp(l.ev))theirs++;else mine++;
+ }
+ for(const k of loc.keys())if(!srv.has(k)){if(k in ack)theirs++;else{mine++;onlyHere++}}
+ const state=!mine&&!theirs?'same':!theirs?'ahead':!mine?'behind':'diverged';
+ return{state,ack:nextAck,seq:rebuilt.lastSeq,rebuilt,onlyHere,onlyThere};
+}
+/* Take the server's balls. If the other device had already started the second innings, that innings is created here too. */
+export function takeServer(m,r){
+ const evs=r.rebuilt.innings;
+ if(m.innings[0])m.innings[0].events=evs[0]||[];
+ if(evs.length>1&&m.innings.length===1){const a=m.innings[0],nx=emptyInnings(a.bowling,a.batting);a.status='completed';nx.target=project(a,m.rules).runs+1;m.innings.push(nx)}
+ m.innings.forEach((inn,i)=>{if(i)inn.events=evs[i]||[]});
+ m.qmAck=Object.fromEntries(flat(m).map(x=>[keyOf(x),fp(x.ev)]));m.qmSeq=r.seq;
+ return m;
+}

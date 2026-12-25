@@ -1,3 +1,4 @@
+import {allCss} from './_css.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 globalThis.localStorage??={getItem:()=>null,setItem(){},removeItem(){}};
 globalThis.PHCCL_PUBLIC_CLOUD??={};
@@ -83,7 +84,7 @@ test('every match hero (scorer + public viewer) has the date line', () => {
   for(const m of S.db.matches)assert.match(V.match(m.id),/class="mh-when"/,'scorer hero '+m.id);
   for(const {id} of S.db.matches.slice(0,4))assert.match(VW.match(id),/class="mh-when"/,'viewer hero '+id);
   assert.match(VW.recent(),/class="vfx-info"/);                           // result cards: one tidy date · venue block
-  const css=read('consistency.css');assert.match(css,/\.mh-when\{/);
+  const css=allCss();assert.match(css,/\.mh-when\{/);
 });
 
 test('scorer and viewer share sheets are the same sheet', () => {
