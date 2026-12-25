@@ -46,6 +46,20 @@ async function deleteOn(page,sim,id){
  if(!await b.isVisible())await page.locator('details summary').first().tap();await b.tap();await page.locator('#sheetRoot .btn.danger').tap()}
 
 const TESTS={
+ async 'viewers: a ball arrives, an Admin pauses and resumes'(){
+  const sim=await startSim(),db=league(),m=liveOf(db),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');
+  const put=runs=>{const s=JSON.parse(JSON.stringify(buildSnapshot(m,db,project)));s.innings.at(-1).runs=runs;sim.db.scores.set(m.id,{id:m.id,published:true,score_snapshot:s,updated_at:new Date().toISOString()})};put(101);
+  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'}),page=await ctx.newPage(),errs=[];page.on('pageerror',e=>errs.push(e.message));
+  const sees=async(n,ms)=>{const t=Date.now();await page.waitForFunction(n=>[...document.querySelectorAll('#view .roll')].some(e=>(e.dataset.roll||'').startsWith(n+'/')||e.dataset.roll===String(n)),n,{timeout:ms}).catch(async()=>{throw Error(`expected ${n}, saw ${await page.evaluate(()=>location.hash+[...document.querySelectorAll('#view .roll')].map(e=>e.dataset.roll)+document.querySelector('#view').innerText.slice(0,300))}`)});return Date.now()-t};
+  await page.goto(sim.url+'#/v/match/'+m.id);await sees(101,8000);
+  put(102);const took=await sees(102,8000);console.log(`   new ball on screen after ${(took/1000).toFixed(1)} s`);
+  const a=await tab(sim,{});await a.page.goto(sim.url+'#/home');await a.studio('home');await a.page.locator('[data-act=livectl]').first().tap().catch(()=>a.page.locator('[data-act=livectl]').first().click());
+  await a.page.locator('[data-mode=off]').waitFor();await shot(a.page,'live-control');await a.page.locator('[data-mode=off]').click();await until(()=>sim.db.mode==='off','the pause reaches the server');
+  await page.getByText('Live updates are paused').waitFor({timeout:15000});await shot(page,'viewer-paused');put(155);await page.waitForTimeout(7000);assert.ok(!(await page.evaluate(()=>[...document.querySelectorAll('#view .roll')].some(e=>e.dataset.roll.startsWith('155')))),'no new score while paused');
+  await a.page.locator('[data-mode=auto]').click();await until(()=>sim.db.mode==='auto','resumed');
+  await page.evaluate(()=>dispatchEvent(new CustomEvent('phccl:refresh')));await sees(155,8000);assert.equal(await page.getByText('Live updates are paused').count(),0);
+  assert.deepEqual(errs,[]);assert.deepEqual(a.errs,[]);await ctx.close();await a.ctx.close();sim.close();
+ },
  async 'offline scoring, reload without signal, then reconnect'(){
   const sim=await startSim(),db=league(),id=liveOf(db).id;sim.db.assign.set(id,{session:null,at:0});
   const a=await phone(sim,db,{sw:true}),start=(await a.balls()).length;
