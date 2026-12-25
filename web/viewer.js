@@ -14,6 +14,7 @@ import {captionOf,scoreKey} from './sharecard.js';
 import {ledPhoto} from './ledcard.js';
 import {ledStatus} from './api/_led.js';
 import {ledMoment} from './led-moments.js';
+import {faceHtml} from './led-face.js';
 import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
@@ -495,8 +496,9 @@ const fixtureLink=id=>pubUrl('fixture',id);
 function ledShell({state,top,live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
  const exit=`<a class="led-x" href="#/v/${state==='soon'?'fixture':'match'}/${encodeURIComponent(id)}" aria-label="Back to match">${icon('back')}</a>`;
  const fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('expand')}</button>`;
+ const snd=`<button type="button" class="led-snd" data-act="ledsnd" aria-label="Turn sound on">${icon('sound')}</button>`;
  const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small></div>`:'';
- return `<div class="led-root" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${fs}
+ return `<div class="led-root" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${snd}${fs}
   <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?`<em class="led-live">${S.pub.paused?'PAUSED':'LIVE'}</em>`:''}<i class="led-seam"></i></div>
   <div class="led-teams">${teams}</div>
   <div class="led-status"><span>${esc(status)}</span></div>
@@ -532,7 +534,9 @@ function ledSoon(it,id,toss,extra=""){
  const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
  const side=(n,logo)=>`<div class="led-team">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
  const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
- return ledShell({id,extra,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
+ const r=rivalryOf(h2hRows(),it.home,it.away),foe=(n,logo,wins)=>({name:n,wins,crest:teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')});
+ const face=pp||!it.home||!it.away?'':`<template class="led-face">${faceHtml({a:foe(it.home,it.homeLogo,r.aWins),b:foe(it.away,it.awayLogo,r.bWins),played:r.played,ties:r.ties})}</template>`;
+ return ledShell({id,extra:extra+face,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
   teams:`${side(it.home,it.homeLogo)}<span class="led-vs">VS</span>${side(it.away,it.awayLogo)}`,
   status:pp?'Match postponed':'Match not started yet',
   bot:`<div class="led-bot led-pre">${pp?'':ledCount(it.startsAt)}<div class="led-stats">${ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt)}</div></div>`,qrUrl:fixtureLink(id)});
@@ -548,7 +552,7 @@ export function led(id){
  const side=t=>{const i=innOf(t),on=cur&&cur.batting===t&&live,has=i&&(i.balls>0||i.live);
   return `<div class="led-team${on?' on':''}${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'xl')}<span class="led-tn">${esc(t)}</span><b class="led-sc" style="--w:${has?(String(i.runs).length+String(i.wickets).length)*.62+.5:1}">${has?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${has?`${esc(i.overs)} / ${i.ovs||s.overs} ov`:'Yet to bat'}</small>${on?`<span class="led-bar"><i style="width:${Math.min(100,i.balls/((i.ovs||s.overs)*bp||1)*100)}%"></i></span>`:''}</div>`};
  const bt=n=>cur?.batters?.find(x=>x.name===n),bw=cur?.bowlers?.find(x=>x.name===cur.bowler);
- const pl=(n,star)=>{const b=n&&bt(n);return n?`<div class="led-p${star?' str':''}"><span class="led-n">${esc(n)}</span><b>${b?`${b.runs}<small>(${b.balls})</small>`:'–'}</b></div>`:''};
+ const pl=(n,star)=>{const b=n&&bt(n);return n?`<div class="led-p${star?' str':''}"><span class="led-n">${esc(n)}</span>${star&&cur.fh?'<em class="led-fh">Free hit</em>':''}<b>${b?`${b.runs}<small>(${b.balls})</small>`:'–'}</b></div>`:''};
  const over=(cur?.thisOver?.length?cur.thisOver:(cur?.recent||[]).slice(-6)),dots=live?over.map(e=>{const f=ballFace(e);return `<span class="led-b ${f.c}">${esc(f.t)}</span>`}).join(''):'';
  const f2=v=>v!=null&&v!==''?Number(v).toFixed(2):'';
  const stats=chasing?ledStat('Target',chasing.target)+ledStat('CRR',f2(chasing.runRate))+ledStat('RRR',rrr):cur&&live?ledStat('CRR',f2(cur.runRate))+ledStat('Overs',cur.overs):'';

@@ -8,6 +8,7 @@ import {friendlyErr} from './util.js';
 import {getLang} from './lang.js';
 import {openVideo} from './video-dock.js';
 import {openQr} from './qr-share.js';
+import {toggleSound} from './led-sound.js';
 
 export function makeViewerActions({notice,swapTab}){
  document.addEventListener('change',e=>{const t=e.target;if(t.dataset?.change!=='vcmp')return;const v=[...document.querySelectorAll('[data-change=vcmp]')].map(x=>x.value);location.hash='#/v/compare/'+encodeURIComponent(v.join('|'))});
@@ -18,6 +19,7 @@ export function makeViewerActions({notice,swapTab}){
   vcinn(el){S.pub.cInn=+el.dataset.v;swapTab(el)},
   vcfilter(el){S.pub.cFilter=el.dataset.v;swapTab(el)},
   vbtab(el){S.pub.bTab=el.dataset.v;swapTab(el)},    /* Teams | Players */
+  ledsnd(){return toggleSound()},                                                                    /* LED board: sound on or off, remembered on this device */
   async ledfs(){try{if(document.fullscreenElement){await document.exitFullscreen()}else{await document.documentElement.requestFullscreen?.();try{await navigator.wakeLock?.request('screen')}catch{}}}catch{}},   /* LED board: full screen + keep the screen on */
   vftab(el){S.pub.fTab=el.dataset.v;swapTab(el)},   /* pre-match page: Info | Squads | Head to head */
   vptab(el){S.pub.pTab=el.dataset.v;swapTab(el)},   /* player page: Overview | Batting | Bowling | Matches */

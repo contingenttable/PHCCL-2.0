@@ -8,6 +8,11 @@ const dom=new JSDOM('<!doctype html><body></body>');
 for(const k of['window','document','navigator'])try{Object.defineProperty(globalThis,k,{value:dom.window[k]??dom.window,configurable:true})}catch{}
 const {ledMoment,MOMENT_MS}=await import('../led-moments.js');
 const {rollDigits}=await import('../led-motion.js');
+const {wicketArt}=await import('../led-art.js');
+const {faceHtml}=await import('../led-face.js');
+const {demoDb}=await import('../demo.js');
+const {project}=await import('../engine.js');
+const {buildSnapshot,normalizeRow}=await import('../snapshot.js');
 const {read}=await import('./_css.js');
 const src=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
 
@@ -23,7 +28,7 @@ function game({runs=0,balls=0}={}){
  return{s,cur,show,wait:ms=>{at+=ms;return show()},play:(e,who='Ravi')=>{at+=20000;const b={...E,...e},r=b.bat+b.wide+b.noBall+b.bye+b.legBye,p=cur.batters.find(x=>x.name===who);
   if(cur.balls%6===0&&cur.thisOver.length&&!b.wide)cur.thisOver=[];
   cur.runs+=r;if(!b.wide){cur.balls++;p.balls++}p.runs+=b.bat;if(!b.ot){if(b.bat===4)p.fours++;if(b.bat===6)p.sixes++}
-  const ev={};if(b.wicket){p.out=b.wicket;cur.wickets++;cur.bowlers[0].wickets++;ev.k=b.wicket;ev.bw='Zed'}
+  const ev={};if(b.wicket){p.out=b.wicket;cur.wickets++;cur.bowlers[0].wickets++;ev.k=b.wicket;ev.bw='Zed';if(b.f)ev.f=b.f}
   cur.thisOver.push(b);cur.commentary.push({ev});return show()}};
 }
 test('four and six: who hit it and their score, even when the batters have changed ends',()=>{
@@ -33,12 +38,12 @@ test('four and six: who hit it and their score, even when the batters have chang
  assert.match(m.html,/aria-label="Six\. Ravi"/);
 });
 test('runs that add up to four or six without a boundary are not celebrated',()=>{
- const g=game();assert.equal(g.play({bye:4}).kind,'');assert.equal(g.play({bat:6,ot:2}).kind,'');assert.equal(g.play({wide:5}).kind,'');assert.equal(g.play({bat:3}).kind,'');
+ const g=game();assert.equal(g.play({bye:4}).kind,'');assert.equal(g.play({bat:6,ot:2}).kind,'');assert.equal(g.play({wide:5}).kind,'wide');assert.equal(g.play({bat:3}).kind,'');
 });
 test('wicket names the batter who is out, how, and the bowler',()=>{
  const g=game({runs:8,balls:3}),m=g.play({wicket:'bowled'});
- assert.equal(m.kind,'wkt');assert.match(m.html,/<strong>Ravi<\/strong><small>Bowled, b Zed<\/small>/);
- const r=game({runs:8,balls:3}),n=r.play({wicket:'run_out'});assert.match(n.html,/<small>Run out<\/small>/);
+ assert.equal(m.kind,'wkt');assert.match(m.html,/<strong>Ravi<\/strong><small>b Zed<\/small>/);assert.match(m.html,/aria-label="Bowled\. Ravi/);
+ const r=game({runs:8,balls:3}),n=r.play({wicket:'run_out'});assert.match(n.html,/aria-label="Run out\. Ravi/);
  const d=game();assert.match(d.play({wicket:'lbw'}).html,/Golden duck/);
 });
 test('hat-trick only for three wickets in three balls',()=>{
@@ -80,7 +85,7 @@ test('scoring screen: no celebration on a four, six, wicket or win',()=>{
  const lux=src('lux-pro.js');assert.doesNotMatch(lux.slice(lux.indexOf('function scoreBoard'),lux.indexOf('Viewer: one hidden')),/react\(/);
 });
 test('LED styles: with animations off every moment is a finished still card, and scenes cover the board',()=>{
- const c=read('styles/led-moments.css');for(const k of['six','four','wkt'])assert.match(c,new RegExp('\\.led-moment\\.'+k+'\\{--field'));
+ const c=['moments','wicket','extras'].map(f=>read(`styles/led-${f}.css`)).join('');for(const k of['six','four','wkt','band'])assert.match(c,new RegExp('\\.led-moment\\.'+k+'\\{[^}]*--field'));
  assert.match(read('styles/led.css'),/\.led-scene\{[^}]*background:#0B1120/);
  assert.match(src('led-motion.js'),/timer=setTimeout\(\(\)=>m\.remove\(\),left\)/);
 });
@@ -89,4 +94,40 @@ test('correcting an earlier ball changes the score without a celebration',()=>{
  g.cur.thisOver=[{...E,bat:4}];g.cur.runs+=4;p.runs+=4;p.fours=1;assert.equal(g.show().html,'');            // a dot became a four
  g.cur.runs-=1;p.runs-=1;p.out='bowled';g.cur.wickets=1;assert.equal(g.show().html,'');                       // a single became a wicket
  p.out=null;g.cur.wickets=0;g.show();g.cur.nb=10;assert.equal(g.play({bat:6}).kind,'six');
+});
+
+test('a wicket is drawn the way it fell, and credits the fielder',()=>{
+ const pics=new Set();
+ for(const [k,note] of [['bowled','b Zed'],['caught','c Dev b Zed'],['lbw','b Zed'],['run_out','by Dev'],['stumped','st Dev b Zed'],['hit_wicket','b Zed']]){
+  const m=game({runs:8,balls:3}).play({wicket:k,f:['caught','run_out','stumped'].includes(k)?'Dev':''});
+  assert.match(m.html,new RegExp(`class="led-moment wkt k-${k}"`));assert.match(m.html,new RegExp(`<small>${note}</small>`));pics.add(wicketArt(k))}
+ assert.equal(pics.size,6);
+ assert.match(game({runs:8,balls:3}).play({wicket:'caught',f:'Zed'}).html,/<small>c &amp; b Zed<\/small>/);
+ const o=game({runs:8,balls:3}).play({wicket:'obstructing'}).html;assert.match(o,/k-other/);assert.match(o,/aria-label="Wicket\. Ravi\. Obstructing the field"/);
+});
+test('wide, no ball and free hit take a strip and leave the score in sight',()=>{
+ let g=game({runs:8,balls:3}),m=g.play({wide:1});assert.equal(m.kind,'wide');assert.match(m.html,/led-moment band/);assert.match(m.html,/\+1/);
+ m=game({runs:8,balls:3}).play({noBall:1});assert.equal(m.kind,'nb');assert.doesNotMatch(m.html,/Free hit/i);
+ g=game({runs:8,balls:3});g.cur.fh=true;m=g.play({noBall:1,bat:1});assert.equal(m.kind,'fh');assert.match(m.html,/aria-label="No ball\. \+2\. 1 run off the bat\. Free hit"/);
+ g=game({runs:8,balls:3});g.cur.fh=true;m=g.play({noBall:1,bat:6});assert.equal(m.kind,'six');assert.match(m.html,/Off a no ball\. Free hit next/);
+});
+test('the public snapshot says when the next ball is a free hit, and drops anything that is not true',()=>{
+ const db=demoDb(11),m=db.matches.find(x=>x.status==='live');m.rules.freeHit=true;const inn=m.innings.at(-1),add=e=>{const p=project(inn,m.rules);inn.events.push({id:'f'+Math.random(),type:'ball',strikerId:p.striker,nonStrikerId:p.nonStriker,bowlerId:p.bowler||Object.keys(p.bowlers)[0],bat:0,...e})};
+ const fh=()=>normalizeRow({id:'x',score_snapshot:JSON.parse(JSON.stringify(buildSnapshot(m,db,project)))}).snap.innings.at(-1).fh;
+ assert.equal(fh(),undefined);add({noBall:1});assert.equal(fh(),true);add({wide:1});assert.equal(fh(),true);add({});assert.equal(fh(),undefined);
+ assert.equal(normalizeRow({id:'x',score_snapshot:{innings:[{fh:'<b>'}]}}).snap.innings[0].fh,undefined);
+});
+test('face-off: both names and their record, escaped; teams that never met say so',()=>{
+ const t=(name,wins)=>({name,wins,crest:''});
+ const h=faceHtml({a:t('Al<b>pha',2),b:t('Bravo',1),played:3});assert.match(h,/Al&lt;b&gt;pha/);assert.match(h,/<strong>2<\/strong> wins/);assert.match(h,/<strong>1<\/strong> win</);assert.match(h,/Met 3 times/);
+ assert.match(faceHtml({a:t('A',0),b:t('B',0)}),/First meeting/);
+});
+test('sound: every moment has one, it is off until asked for, and only the LED board plays it',async()=>{
+ const {cue,soundOn,play}=await import('../led-sound.js');assert.equal(soundOn(),false);assert.equal(play('six'),false);
+ const log=[],param=()=>({value:0,setValueAtTime(v,t){assert.ok(Number.isFinite(v)&&Number.isFinite(t))},exponentialRampToValueAtTime(v,t){assert.ok(v>0&&Number.isFinite(t))},linearRampToValueAtTime(){}});
+ const node=()=>({gain:param(),frequency:param(),detune:param(),Q:param(),connect(x){return x},start(t){log.push(t)},stop(){}});
+ const ctx={sampleRate:8000,createBuffer:(c,n)=>({sampleRate:8000,getChannelData:()=>new Float32Array(n)}),createGain:node,createConvolver:node,createOscillator:node,createBufferSource:node,createBiquadFilter:node};
+ for(const k of['six','four','mile','win','wide','nb','fh','face','on','bowled','caught','lbw','run_out','stumped','hit_wicket','other']){log.length=0;assert.equal(cue(ctx,node(),k,1),true,k);assert.ok(log.length>2&&Math.min(...log)>=.99,k)}
+ assert.equal(cue(ctx,node(),'nope',1),false);
+ for(const f of['app.js','sheets.js','views.js'])assert.doesNotMatch(src(f),/led-sound/);
 });

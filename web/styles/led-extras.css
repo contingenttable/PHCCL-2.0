@@ -1,0 +1,49 @@
+/* LED board: wide, no ball, free hit. They come often, so they take a strip at the foot of the board and leave the score in sight. */
+@layer base{
+.led-moment.band{top:auto;height:var(--bh);--bh:36vh;--slant:calc(var(--bh)*.21256);--in:.5s;--field:#132A52}
+.led-moment.nball{--field:#F3E9D2;--ink:#17120A}
+.band .lm-bar{width:calc(4*var(--u) + var(--slant));margin-left:calc(-4*var(--u) - var(--slant))}
+.band .lm-in,.lm-fh{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(4*var(--u));padding:0 calc(5*var(--u))}
+.band .lm-word{font-size:min(17*var(--u),52*var(--u)/(var(--c)*.68))}
+.band .lm-word span{overflow:visible}
+.band .lm-cap{--cd:.75s;flex:1;flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:calc(.4*var(--u))}
+.band .lm-who strong{font-size:max(26px,6.4*var(--u));white-space:nowrap}.lm-fh .lm-who strong{font-size:max(20px,3.6*var(--u))}
+.lm-xart{flex:none;order:3;width:auto;height:74%;aspect-ratio:320/180;overflow:visible;max-width:none}
+.lm-xart path{fill:none}.lm-xart .a-gr{stroke:currentColor;stroke-width:4}.lm-xart .a-st{fill:#F3E9D2}
+.lm-xart .a-ln{stroke:var(--sb-acc);stroke-width:5;stroke-dasharray:12 9}.lm-xart .a-bt{fill:#17120A}.lm-xart .a-so{fill:var(--sb-deep)}.lm-xart .a-la{stroke:var(--sb-acc);stroke-width:5;stroke-linecap:round}
+.lm-xart .a-cr{fill:#17120A}.lm-xart .a-over{fill:var(--sb-red)}
+.lm-xart .a-hd{stroke:var(--sb-deep);stroke-width:15;stroke-linecap:round}.lm-xart .a-bl{fill:#17120A}.lm-xart .a-rd{stroke:var(--sb-deep);stroke-width:5}
+
+/* WIDE: the letters are pushed out from the middle like the umpire's arms; the ball goes by beyond the line */
+.xwide .lm-word{letter-spacing:.06em}.xwide .lm-word i{animation:lmarms .7s calc(.4s + var(--age)) cubic-bezier(.2,1.3,.4,1) backwards}
+@keyframes lmarms{from{opacity:0;transform:translateX(calc((1.5 - var(--i))*.78em))}}
+.xwide .a-bx{animation:lmwide 1.1s calc(.35s + var(--age)) cubic-bezier(.2,.6,.4,1) backwards}
+@keyframes lmwide{from{transform:translate(-150px,190px) scale(5)}}
+.xwide .a-ln{animation:lmtrail .5s calc(.4s + var(--age)) ease-out backwards}
+
+/* NO BALL: the boot comes down over the line */
+.nball .a-step{animation:lmstep .5s calc(.4s + var(--age)) cubic-bezier(.5,0,.9,.6) backwards}
+@keyframes lmstep{from{transform:translate(-210px,-90px) rotate(-38deg)}}
+.nball .a-over{transform-origin:0 50%;animation:lmground .35s calc(.9s + var(--age)) var(--ease) backwards,lmblink .24s calc(1.3s + var(--age)) steps(2) 4}
+@keyframes lmblink{50%{opacity:0}}
+.nball .lm-word i{animation:lmslam .4s calc(.88s + var(--i)*.02s + var(--age)) cubic-bezier(.2,1.2,.4,1) backwards}
+.nball .lm-cap{--cd:1.1s}
+
+/* FREE HIT: a gold slab crosses the same strip, and the bat goes through the line of the ball */
+.lm-fh{position:absolute;inset:0;display:flex;background:var(--sb-acc);color:#17120A;clip-path:polygon(0 0,calc(100vw + var(--slant)) 0,100vw 100%,calc(0vw - var(--slant)) 100%);animation:lmin .55s calc(2.2s + var(--age)) cubic-bezier(.6,0,.2,1) backwards}
+.lm-fh .lm-word i{animation:lmstand2 .55s calc(2.5s + var(--i)*.045s + var(--age)) var(--ease) backwards}
+@keyframes lmstand2{from{opacity:0;transform:translateY(80%)}}
+.lm-fh .lm-cap{--cd:3s}
+.lm-fh .a-swing{transform-box:view-box;transform-origin:60px 176px;animation:lmbat .7s calc(2.75s + var(--age)) cubic-bezier(.5,0,.3,1) backwards}
+@keyframes lmbat{from{transform:rotate(170deg)}}
+.lm-fh .a-bx{animation:lmaway .75s calc(3.08s + var(--age)) cubic-bezier(.1,.7,.3,1) backwards}
+@keyframes lmaway{from{transform:translate(-90px,96px) scale(.5)}}
+.lm-fh .lm-burst{left:auto;right:calc(12*var(--u));top:0;width:calc(20*var(--u));height:100%;--hit:3.08s}.lm-fh .lm-burst .a-sp{fill:#17120A}.lm-fh .a-ring{stroke:#17120A}
+
+/* stays beside the batter on strike until the free hit has been bowled */
+.led-fh{align-self:center;margin-right:auto;padding:.1em .5em;border-radius:4px;background:var(--sb-acc);color:#17120A;font-style:normal;font-weight:800;font-size:.72em;line-height:1.35;white-space:nowrap;animation:lmpip .5s var(--ease) backwards}
+@media (max-aspect-ratio:1/1){
+ .led-moment.band{--bh:34vh}
+ .band .lm-in,.lm-fh{flex-wrap:wrap;align-content:center;padding:12px 24px;gap:6px 18px}.band .lm-word{font-size:min(9vh,80vw/(var(--c)*.74))}.band .lm-cap{flex:1 1 50%}.lm-xart{height:32%}.lm-fh .lm-burst{display:none}
+}
+}

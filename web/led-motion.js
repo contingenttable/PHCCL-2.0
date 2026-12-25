@@ -1,6 +1,8 @@
 /* Small movements on the LED scoreboard after each ball: the score rolls, the new ball drops in, batters change ends, the message turns over.
    The board is drawn afresh each time the score changes, so this compares the new board with what the last one showed and animates the difference.
    Nothing here is needed to read the board. Only transform and opacity move, so a TV stick can keep up. */
+import {FACE_MS,REPLAY} from './led-face.js';
+import {play,hush,wake,paint} from './led-sound.js';
 const OUT='cubic-bezier(.16,1,.3,1)',BACK='cubic-bezier(.3,1.5,.5,1)';
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 const txt=el=>el?.textContent.trim()||'';
@@ -24,16 +26,37 @@ export function rollDigits(el,from,to,delay,ms=700){
 }
 const pop=(el,delay,from='translateY(-60%) scale(.6)')=>el.animate([{opacity:0,transform:from},{opacity:1,transform:'none'}],{duration:520,delay,easing:BACK});
 
+/* Before the match: play the face-off now, and again every minute while the board waits. A redraw in the middle carries on. */
+let face={id:'',at:0},faceTimer=0;
+function faceOff(root){
+ clearTimeout(faceTimer);const t=root.querySelector('template.led-face');if(!t||still())return;
+ const id=root.dataset.id,now=Date.now();if(face.id!==id||now-face.at>=REPLAY)face={id,at:now};
+ const age=now-face.at;
+ if(age<FACE_MS){const m=t.content.firstElementChild.cloneNode(true);m.style.setProperty('--age',`-${age}ms`);m.dataset.left=FACE_MS-age;root.append(m)}
+ faceTimer=setTimeout(()=>{if(root.isConnected){faceOff(root);leave(root)}},REPLAY-age);
+}
+/* the moment leaves by itself, also where animations are switched off, and sounds once however often the board is redrawn */
+let sung={k:'',at:0};
+function leave(root){
+ const m=root.querySelector('.led-moment'),left=+m?.dataset.left||0;clearTimeout(timer);
+ if(!m){if(sung.k)hush();sung={k:'',at:0};return 0}
+ timer=setTimeout(()=>m.remove(),left);
+ const k=m.dataset.snd,age=Math.max(0,parseFloat(m.style.getPropertyValue('--T'))-left),at=Date.now()-age;
+ if(sung.k!==k||Math.abs(at-sung.at)>800){sung={k,at};if(age<1000)play(k,age)}
+ return left;
+}
+for(const e of ['pointerdown','keydown'])globalThis.document?.addEventListener(e,e=>{if(last&&!e.target.closest?.('.led-snd'))wake()},{capture:true,passive:true});
+
 let last=null,timer=0;
 export function ledMotion(view){
- const root=view?.querySelector('.led-root[data-id]');if(!root){last=null;return}
- const now=read(root),was=last;last=now;clearTimeout(timer);
- const m=root.querySelector('.led-moment'),left=+m?.dataset.left||0;
- if(m)timer=setTimeout(()=>m.remove(),left);                       // the moment leaves by itself, also where animations are switched off
+ const root=view?.querySelector('.led-root[data-id]');if(!root){if(last){hush();clearTimeout(faceTimer);clearTimeout(timer);sung={k:'',at:0};face={id:'',at:0}}last=null;return}
+ paint(root);
+ const now=read(root),was=last;last=now;faceOff(root);
+ const left=leave(root),m=root.querySelector('.led-moment'),strip=m?.classList.contains('band');
  if(still()||!root.animate)return;
  /* Under a moment the rest of the board changes at the instant the gold edge starts to leave (nothing is blanked before the moment covers it);
     the score itself turns a little later, in full view. */
- const wait=Math.max(0,left-700),turn=Math.max(0,left-450);
+ const wait=Math.max(0,left-700),turn=strip?500:Math.max(0,left-450);   /* a strip leaves the score in sight, so the score turns at once */
  if(!was||was.key!==now.key||was.scene!==now.scene){root.classList.add(m?'enter-scene':'enter');root.style.setProperty('--wait',wait+'ms');return}
  for(const t of root.querySelectorAll('.led-team')){const n=now.teams.get(txt(t.querySelector('.led-tn'))),o=was.teams.get(txt(t.querySelector('.led-tn')));if(!o)continue;
   const sc=t.querySelector('.led-sc');
