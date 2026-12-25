@@ -1,4 +1,4 @@
-const CACHE='phccl2-v60-studio';
+const CACHE='phccl2-v61-studio';
 /* The stable shell plus every hashed build file (vite.config.js adds those to the list) is kept, so the app opens with no signal at all. */
 const SHELL=['./','./index.html','./manifest.webmanifest','./icon.svg','./icon-192.png','./icon-512.png'];
 /* On a ground with one bar of signal a request can hang for a minute. After this long the saved copy is shown and the network answer is kept for next time. */

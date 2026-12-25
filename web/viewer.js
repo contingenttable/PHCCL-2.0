@@ -1,6 +1,7 @@
 /* Viewer arena — the public, read-only experience. It only ever reads published snapshots
    (or, when Supabase is not connected, a preview built from this device). No scoring controls live here. */
 import {compareRows} from './compare.js';
+import {isPlace} from './side-label.js';
 import {seasonsBlock,seasonPage} from './season-view.js';
 import {pointsTable} from './public-table.js';
 import {watchSlot} from './video-dock.js';
@@ -303,14 +304,14 @@ function upcomingCardSimple(item,day=null){
  const bell=future?`<button type="button" class="vfx-bell${remOn?' on':''}" data-act="vremind" ${fxAttr} aria-pressed="${remOn}" aria-label="${remOn?'Remove reminder':'Remind me before the match'}" title="${remOn?'Reminder on':'Remind me'}">${icon('bell')}</button>`:'';
  const pill=dd?`<em class="vfx-pill" data-tone="${dd.tone}">${esc(dd.text)}</em>`:'';
  const dt=pp?`Postponed${item.postponedReason?' · '+item.postponedReason:''}`:(vfxDate(item.startsAt,true)||'Date TBD');
- const team=(name,logo)=>`<span class="vfx-t">${teamAvatar(name,'sm',logo||'')}<b>${shortOnPhone(name)}</b></span>`;
+ const team=(name,logo)=>isPlace(name)?`<span class="vfx-t vfx-place"><b>${esc(name)}</b></span>`:`<span class="vfx-t">${teamAvatar(name,'sm',logo||'')}<b>${shortOnPhone(name)}</b></span>`;
  const href=idv?`#/v/fixture/${encodeURIComponent(idv)}`:'';
  const meta=[item.tournament||'Friendly',item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · ');
  /* Under a day heading the card says only what the heading does not: the time first, then the teams. */
  const inDay=day&&!pp;
  // a <button> must not sit inside an <a>, so linked cards use a div + stretched link overlay
  return `<div class="vcard vfx vfx-up${href?' mc-linked':''}" data-state="${pp?'postponed':'upcoming'}" role="group" aria-label="${esc(item.home)} versus ${esc(item.away)}">
-  ${inDay?`<div class="vfx-top"><b class="vfx-time">${icon('clock')}<span>${esc(p?.time||'Time TBD')}</span></b><span class="vfx-tour">${esc([day.tour?'':item.tournament||'Friendly',item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · '))}</span>${bell}</div>`:vfxTop(pp?'POSTPONED':'UPCOMING',pp?'warn':'next',meta,bell)}
+  ${inDay?`<div class="vfx-top"><b class="vfx-time">${icon('clock')}<span>${esc(p?.time||'Time TBD')}</span></b><span class="vfx-tour">${esc([day.tour?String(item.tournament||'').split(' · ').slice(1).join(' · '):item.tournament||'Friendly',item.overs?`${item.overs} ov`:''].filter(Boolean).join(' · '))}</span>${bell}</div>`:vfxTop(pp?'POSTPONED':'UPCOMING',pp?'warn':'next',meta,bell)}
   <div class="vfx-teams">${team(item.home,item.homeLogo)}<i>vs</i>${team(item.away,item.awayLogo)}</div>
   ${inDay?(day.venue?'':vfxInfo('',item.venue)):vfxInfo(dt,item.venue,pill)}
   ${href?`<a class="mc-hit" href="${href}" data-vt="${esc(item.matchId)}" aria-label="Open match centre: ${esc(item.home)} versus ${esc(item.away)}"></a>`:''}</div>`;
@@ -322,7 +323,7 @@ export function dayGroups(items){
  for(const it of items){const p=it.postponed?null:whenParts(it.startsAt),k=it.postponed?'z':p?`${new Date(p.ms).getFullYear()}-${String(new Date(p.ms).getMonth()+1).padStart(2,'0')}-${String(p.d).padStart(2,'0')}`:'y';
   if(!days.has(k))days.set(k,{k,p,items:[]});days.get(k).items.push(it)}
  const same=(l,f)=>{const v=f(l[0]);return v&&l.every(x=>f(x)===v)?v:''};
- return [...days.values()].sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0).map(d=>({...d,items:d.items.sort((a,b)=>(whenParts(a.startsAt)?.ms||0)-(whenParts(b.startsAt)?.ms||0)),tour:same(d.items,x=>x.tournament||'Friendly'),venue:same(d.items,x=>x.venue||'')}));
+ return [...days.values()].sort((a,b)=>a.k<b.k?-1:a.k>b.k?1:0).map(d=>({...d,items:d.items.sort((a,b)=>(whenParts(a.startsAt)?.ms||0)-(whenParts(b.startsAt)?.ms||0)),tour:same(d.items,x=>bUp(x)||'Friendly'),venue:same(d.items,x=>x.venue||'')}));
 }
 const dayList=items=>dayGroups(items).map(d=>{const dd=d.p?dayDistance(d.p):null,n=d.items.length;
  return `<section class="vday"><div class="vday-h"><h2>${esc(d.k==='z'?'Postponed':d.p?`${d.p.wd}, ${d.p.d} ${d.p.m}`:'Date TBD')}</h2>${dd?`<em class="vfx-pill" data-tone="${dd.tone==='danger'?'dim':dd.tone}">${esc(dd.days===0?'Today':dd.text)}</em>`:''}<span class="vday-n">${n} match${n===1?'':'es'}</span>${d.k==='z'?'':`<small>${[d.tour,d.venue].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join('')}</small>`}</div><div class="lgrid">${d.items.map(x=>upcomingCardSimple(x,d.k==='z'?null:d)).join('')}</div></section>`}).join('');
@@ -338,7 +339,7 @@ export const mineOnly=()=>{try{return localStorage.getItem(MKEY)==='1'&&followed
 export function toggleMine(){if(!followed().length)return null;const on=!mineOnly();try{localStorage.setItem(MKEY,on?'1':'0')}catch{}return on}
 const mineOf=(list,teams)=>{if(!mineOnly())return list;const fav=followed();return list.filter(x=>teams(x).some(t=>fav.includes(t)))};
 const snapTeams=x=>[x.snap.teamA,x.snap.teamB],upTeams=x=>[x.home,x.away];
-const followBar=names=>{const fav=followed(),all=[...new Set([...names,...fav])].filter(n=>n&&(fav.includes(n)||!/^(TBD|(Winner|Loser) )/.test(n))).sort((a,b)=>fav.includes(b)-fav.includes(a)||a.localeCompare(b));if(!all.length)return '';const mine=mineOnly();
+const followBar=names=>{const fav=followed(),all=[...new Set([...names,...fav])].filter(n=>n&&!isPlace(n)).sort((a,b)=>fav.includes(b)-fav.includes(a)||a.localeCompare(b));if(!all.length)return '';const mine=mineOnly();
  return `<div class="fbar" role="group" aria-label="Follow teams"><button type="button" class="fchip fmine${mine?' on':''}" aria-pressed="${mine}" data-act="vmine">My teams</button><div class="fbar-c">${all.map(t=>`<button type="button" class="fchip${fav.includes(t)?' on':''}" aria-pressed="${fav.includes(t)}" data-act="vfollow" data-t="${esc(t)}">${fav.includes(t)?'★ ':'☆ '}${esc(t)}</button>`).join('')}</div></div>`};
 export function addToCalendar(el){const d=el.dataset,s=fixtureIcs({home:d.h,away:d.a,startsAt:d.s,venue:d.v,tournament:d.t,overs:+d.o||0,id:d.id});if(!s)return false;downloadText(`${d.h}-vs-${d.a}.ics`.replace(/[^\w.-]+/g,'-'),s,'text/calendar;charset=utf-8');return true}
 
@@ -540,9 +541,9 @@ function ledCount(startsAt){
 }
 function ledSoon(it,id,toss,extra="",snap=null){
  const pp=!!it.postponed,when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date to be announced');
- const side=(n,logo)=>`<div class="led-team" style="--h:${hue(n)}">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
+ const side=(n,logo)=>isPlace(n)?`<div class="led-team"><span class="led-tn">${esc(n)}</span></div>`:`<div class="led-team" style="--h:${hue(n)}">${teamAvatar(n,'xl',logo||S.db.teams.find(t=>t.name===n)?.logo||'')}<span class="led-tn">${esc(n)}</span></div>`;
  const tossTxt=toss?.winner?`${toss.winner} won the toss${toss.elected?` · chose to ${toss.elected}`:''}`:'';
- const r=rivalryOf(h2hRows(),it.home,it.away),face=!pp&&!!it.home&&!!it.away;
+ const r=rivalryOf(h2hRows(),it.home,it.away),face=!pp&&!!it.home&&!!it.away&&!isPlace(it.home)&&!isPlace(it.away);
  const logo=(n,l)=>l||S.db.teams.find(t=>t.name===n)?.logo||'',record=!r.played?'First meeting':`${it.home} ${r.aWins}, ${it.away} ${r.bWins}${r.ties?`, ${r.ties} tied`:''}`;
  putFeed({id,state:'soon',teams:[{name:it.home,logo:logo(it.home,it.homeLogo)},{name:it.away,logo:logo(it.away,it.awayLogo)}],face,record,snap,startsAt:pp?0:new Date(String(it.startsAt||'').replace(' ','T')).getTime()||0,bug:{name:it.tournament||'PHCCL'},...(snap?ledEvents(id,snap):{})});
  return ledShell({id,extra,vs:`${it.home} v ${it.away}`,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
@@ -587,7 +588,7 @@ export function fixture(id){
  const m=leagueModel(),T1=m.by.get(it.home),T2=m.by.get(it.away),pp=!!it.postponed,p=whenParts(it.startsAt),dd=!pp&&p?dayDistance(p):null;
  const tab=['info','squads','h2h'].includes(S.pub.fTab)?S.pub.fTab:'info',enc=encodeURIComponent;
  const when=pp?`Postponed${it.postponedReason?' · '+it.postponedReason:''}`:(vfxDate(it.startsAt,true)||'Date TBD');
- const tm=(n,logo,t)=>`<a class="mh-t" href="#/v/team/${enc(n)}">${teamAvatar(n,'xl',t?.logo||logo||'')}<b>${esc(n)}</b><strong class="dim">—</strong><small>${t&&t.rec.played?`${t.rec.won}W · ${t.rec.lost}L`:'Yet to bat'}</small></a>`;
+ const tm=(n,logo,t)=>isPlace(n)?`<div class="mh-t mh-place"><b>${esc(n)}</b><small>Team not decided yet</small></div>`:`<a class="mh-t" href="#/v/team/${enc(n)}">${teamAvatar(n,'xl',t?.logo||logo||'')}<b>${esc(n)}</b><strong class="dim">—</strong><small>${t&&t.rec.played?`${t.rec.won}W · ${t.rec.lost}L`:'Yet to bat'}</small></a>`;
  const idv=it.id||it.matchId||id,future=!pp&&p&&new Date(it.startsAt).getTime()>Date.now();
  const fxAttr=`data-id="${esc(idv)}" data-h="${esc(it.home)}" data-a="${esc(it.away)}" data-s="${esc(it.startsAt)}" data-v="${esc(it.venue||'')}" data-t="${esc(it.tournament||'')}"`;
  const remOn=future&&RM.has(RM.idOf({id:idv,home:it.home,away:it.away,startsAt:it.startsAt}));
@@ -600,15 +601,15 @@ export function fixture(id){
   +`<div class="mh-row">${tm(it.home,it.homeLogo,T1)}<span class="vs">VS</span>${tm(it.away,it.awayLogo,T2)}</div>`
   +`<p class="mh-res">${pp?'Match postponed':'Match not started yet'}</p>`
   +`<div class="row c mh-act">${bell}<button type="button" class="btn" data-act="vwa" ${fxAttr}>${icon('share')}WhatsApp</button><a class="btn" href="#/v/led/${enc(idv)}">${icon('led')}Scoreboard</a></div></section>`;
- let body;
+ let body;const open=isPlace(it.home)||isPlace(it.away);      // nothing to compare until both teams are known
  if(tab==='info'){
   const kv=(k,v)=>v?`<div class="fxi"><small>${k}</small><b>${esc(v)}</b></div>`:'';
   const cmp=(l,a,b)=>`<div class="fxr"><b>${a}</b><small>${l}</small><b>${b}</b></div>`,rc=t=>t?t.rec:{played:0,won:0,lost:0};
   const r1=rc(T1),r2=rc(T2),hh=rivalryOf(h2hRows(),it.home,it.away),hhTxt=hh.played?`${it.home} ${hh.aWins} – ${hh.bWins} ${it.away}${hh.ties?` (${hh.ties} tied)`:''}`:'First meeting';
-  body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${kv('Head to head',hhTxt)}${kv('Toss',row?.snap?.toss?.winner?`${row.snap.toss.winner} won the toss`:'Not held yet')}</div>`
-   +`<h3 class="pl-h">Team comparison</h3><div class="vcard fxcmp"><div class="fxr fxr-h"><b>${esc(it.home)}</b><small></small><b>${esc(it.away)}</b></div>${cmp('Played',r1.played,r2.played)}${cmp('Won',r1.won,r2.won)}${cmp('Lost',r1.lost,r2.lost)}${cmp('Win %',winPct(r1)+'%',winPct(r2)+'%')}<div class="fxr"><span>${formChips(T1?formOf(T1):[])||'–'}</span><small>Form</small><span>${formChips(T2?formOf(T2):[])||'–'}</span></div></div>`;
+  body=`<div class="vcard fxinfo">${kv('Match',[it.tournament||'Friendly',it.label].filter(Boolean).join(' · '))}${kv('Date & time',when)}${kv('Venue',it.venue)}${kv('Format',it.overs?`${it.overs} overs`:'')}${open?'':kv('Head to head',hhTxt)}${kv('Toss',row?.snap?.toss?.winner?`${row.snap.toss.winner} won the toss`:'Not held yet')}</div>`
+   +(open?'':`<h3 class="pl-h">Team comparison</h3><div class="vcard fxcmp"><div class="fxr fxr-h"><b>${esc(it.home)}</b><small></small><b>${esc(it.away)}</b></div>${cmp('Played',r1.played,r2.played)}${cmp('Won',r1.won,r2.won)}${cmp('Lost',r1.lost,r2.lost)}${cmp('Win %',winPct(r1)+'%',winPct(r2)+'%')}<div class="fxr"><span>${formChips(T1?formOf(T1):[])||'–'}</span><small>Form</small><span>${formChips(T2?formOf(T2):[])||'–'}</span></div></div>`);
  }else if(tab==='squads'){
-  const roles=roleBook(),refOf=refBook(),col=(n,t)=>{const ps=t?[...t.players]:[];return `<div class="vcard fxsq"><div class="sq-h"><b>${esc(n)}</b><span class="chip chip-xs">${ps.length}</span></div>${ps.length?ps.map(x=>`<a class="vli" href="#/v/player/${enc(refOf(x,n))}">${avatar(x,'sm')}<span class="vli-m"><b>${esc(x)}</b>${roleLine(roles(x,n))}</span>${icon('next','chev')}</a>`).join(''):'<p class="muted pad">Squad not announced yet.</p>'}</div>`};
+  const roles=roleBook(),refOf=refBook(),col=(n,t)=>{const ps=t?[...t.players]:[];return `<div class="vcard fxsq"><div class="sq-h"><b>${esc(n)}</b><span class="chip chip-xs">${ps.length}</span></div>${ps.length?ps.map(x=>`<a class="vli" href="#/v/player/${enc(refOf(x,n))}">${avatar(x,'sm')}<span class="vli-m"><b>${esc(x)}</b>${roleLine(roles(x,n))}</span>${icon('next','chev')}</a>`).join(''):`<p class="muted pad">${isPlace(n)?'Team not decided yet':'Squad not announced yet.'}</p>`}</div>`};
   body=`<div class="grid2">${col(it.home,T1)}${col(it.away,T2)}</div>`;
  }else{
   const rows=h2hRows(),pub=new Set(snaps().map(x=>x.id)),r=rivalryOf(rows,it.home,it.away),tot=r.aWins+r.bWins+r.ties||1,pct=n=>Math.round(n*100/tot);
@@ -621,7 +622,7 @@ export function fixture(id){
     +(r.topBat||r.topBowl?`<h3 class="pl-h">Best in this rivalry</h3><div class="vcard fxcmp">${pf('Most runs',r.topBat,`${r.topBat?.runs} <small>${esc(r.topBat?.team||'')}</small>`)}${pf('Most wickets',r.topBowl,`${r.topBowl?.wkts} <small>${esc(r.topBowl?.team||'')}</small>`)}</div>`:'')
     +`<h3 class="pl-h">Last meetings</h3><div class="vcard"><div class="rv-list">${r.meetings.map(mt).join('')}</div></div>`
     +`<a class="btn" href="#/v/rivalry/${enc(it.home+'~'+it.away)}">Full rivalry</a>`
-   :emptyCard('users','No previous meetings','These teams have not played a finished match against each other yet. Check the Info tab for each side\'s season record and form.');
+   :open?emptyCard('users','Team not decided yet','The teams appear here once the earlier matches are over.'):emptyCard('users','No previous meetings','These teams have not played a finished match against each other yet. Check the Info tab for each side\'s season record and form.');
  }
  return vback('Match centre',back,`${it.home} vs ${it.away}`)+banner()+hero
   +tabs([['info','Info'],['squads','Squads'],['h2h','Head to head']],tab,'vftab','fit stick')+`<div class="mt stack">${body}</div>`;
@@ -801,7 +802,7 @@ const FRIENDLY='Friendly matches';
 
 function leagueModel(){
  const rows=snaps(),up=upcomingItems(),squad=roster(),agg=aggregate(rows,squad),who=peopleIndex(rows,squad),rec=new Map(agg.teams.map(t=>[t.name,t]));
- const teams=new Map(),T=n=>{n=String(n||'').trim();if(!n||n==='TBD')return null;if(!teams.has(n))teams.set(n,{name:n,logo:'',players:new Set(),matches:[],upcoming:[],tours:new Set()});return teams.get(n)};
+ const teams=new Map(),T=n=>{n=String(n||'').trim();if(!n||isPlace(n))return null;if(!teams.has(n))teams.set(n,{name:n,logo:'',players:new Set(),matches:[],upcoming:[],tours:new Set()});return teams.get(n)};
  for(const x of rows){const s=x.snap;
   [[s.teamA,s.teamALogo,'a'],[s.teamB,s.teamBLogo,'b']].forEach(([n,lg,k])=>{const t=T(n);if(!t)return;
    if(lg&&!t.logo)t.logo=lg;t.matches.push(x);t.tours.add(s.tournament||FRIENDLY);
@@ -882,7 +883,7 @@ function tourModel(){
  for(const x of rows){const g=G(x.snap.tournament);g.rows.push(x);g.teams.add(x.snap.teamA);g.teams.add(x.snap.teamB);g.at=Math.max(g.at,Date.parse(x.updatedAt)||0)}
  for(const u of up){const g=G(bUp(u));g.up.push(u);g.teams.add(u.home);g.teams.add(u.away)}
  for(const st of S.pub.schedule?.tournaments||[]){const g=G(st.name);st.groups.forEach(gr=>gr.teams.forEach(n=>g.teams.add(n)))}
- const list=[...map.values()].map(g=>({...g,teams:[...g.teams].filter(n=>n&&n!=='TBD'),live:g.rows.filter(x=>isLive(x.snap)).length,done:g.rows.filter(x=>isDone(x.snap)).length}));
+ const list=[...map.values()].map(g=>({...g,teams:[...g.teams].filter(n=>n&&!isPlace(n)),live:g.rows.filter(x=>isLive(x.snap)).length,done:g.rows.filter(x=>isDone(x.snap)).length}));
  list.sort((a,b)=>(b.live>0)-(a.live>0)||(a.name===FRIENDLY)-(b.name===FRIENDLY)||b.at-a.at);
  return {list,by:new Map(list.map(g=>[g.name,g]))};
 }
