@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Remove a leaked secret (e.g. the old default admin password) from EVERY commit of this repository.
-# Usage:  scripts/purge-secret-history.sh 'Vikash@9'
+# Usage:  scripts/purge-secret-history.sh '<the-leaked-secret>'
 # 1) ROTATE the secret first (change the password in Supabase). Rewriting history does not un-leak it.
 # 2) Run this on a fresh clone, review `git log`, then: git push --force --all && git push --force --tags
 # 3) Ask GitHub support to purge cached views/forks if the repo was ever public; everyone else must re-clone.

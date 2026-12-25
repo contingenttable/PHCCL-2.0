@@ -667,10 +667,6 @@ export function exportMatch(id){
 /* ---------- STATISTICS hub ---------- */
 const bars=(rows,get,fmt,unit,off=0,top=0)=>{const max=Math.max(1,top,...rows.map(get));
  return `<div class="vbars">${rows.map((r,k)=>`<div class="vb" style="--i:${k};--w:${(get(r)/max*100).toFixed(1)}%"><span class="vb-n"><em>${k+1+off}</em>${avatar(r.name,'sm')}${plink(r.name,`<b>${esc(r.name)}</b>`)}<small>${esc(r.team||'')}</small></span><span class="vb-v">${fmt(r)}<small>${unit}</small></span><span class="vb-bar"><i></i></span></div>`).join('')||'<p class="muted pad">Not enough data yet.</p>'}</div>`};
-/* Top-3 podium (2nd · 1st · 3rd) — the bars list below continues from 4th. */
-const podium=(rows,get,unit)=>{const top=rows.slice(0,3);if(!top.length)return '';const order=top.length===3?[1,0,2]:top.map((_,k)=>k);
- return `<div class="vpod n${top.length}">${order.map(k=>{const r=top[k],pl=k+1;return `<div class="vpd p${pl}" style="--i:${k}"><span class="vpd-crown">${pl===1?icon('award'):pl}</span><div class="vpd-av">${avatar(r.name,pl===1?'xl':'lg')}</div>${plink(r.name,`<b>${esc(r.name)}</b>`)}<small>${esc(r.team||'')}</small><strong>${get(r)}<em>${unit}</em></strong><i class="vpd-step"><span>${pl}</span></i></div>`}).join('')}</div>`};
-
 function awardsHtml(a){
  const w=awardsOf(a);if(!w)return '<p class="muted pad">Awards appear once a few matches are published.</p>';
  const card=(x,k)=>`<div class="aw-c ${esc(x.key)}" style="--i:${k}"><span class="aw-e">${x.emoji}</span><div><small>${esc(x.title)}</small>${plink(x.name,`<b>${esc(x.name)}</b>`)}<em>${esc(x.team||'')}</em></div><strong>${esc(x.stat)}</strong></div>`;
@@ -685,7 +681,7 @@ export function stats(){
  
  const T=[['leaders','Leaders'],['batting','Batting'],['bowling','Bowling'],['teams','Teams'],['records','Records'],['points','Points']];
  const tab=T.some(x=>x[0]===S.pub.tab)?S.pub.tab:'leaders';
- const lead=(rows,get,unit)=>podium(rows,get,unit)+(rows.length>3?bars(rows.slice(3),get,r=>`<b>${get(r)}</b>`,unit,3,get(rows[0])):'');
+ const lead=(rows,get,unit)=>bars(rows,get,r=>`<b>${get(r)}</b>`,unit);
  const pn=r=>`<span class="tcell">${avatar(r.name,'sm')}<a class="plink" href="#/v/player/${encodeURIComponent(r.name)}"><b>${esc(r.name)}</b></a></span>`;
  const tn=n=>`<a class="plink" href="#/v/team/${encodeURIComponent(n)}"><b>${esc(n)}</b></a>`;
  const wrap=h=>`<div class="vcard vtable">${h}</div>`,none=(t,s)=>emptyCard('chart',t,s);
