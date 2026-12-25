@@ -1,6 +1,7 @@
 # Public score API (version 1)
 
 Read-only JSON for websites, apps and score displays. No key is needed.
+Admins find the address, a copy button and working links in the app under Home, **Score API**.
 
 - Base address: `https://<your site>/api/v1`
 - Machine-readable description: `/api/v1/openapi.json`

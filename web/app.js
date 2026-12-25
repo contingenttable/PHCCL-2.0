@@ -11,7 +11,8 @@ import {HOOKS} from './lang.js';
 import {makeViewerActions,startReminders} from './viewer-actions.js';
 import {snapLineHi} from './hindi-commentary.js';
 HOOKS.commentary=snapLineHi;   /* Hindi ball-by-ball lines in the viewer's Commentary tab */
-import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow} from './state.js';
+import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow,rememberPlace} from './state.js';
+import {LAST_PAGE} from './route-mode.js';
 import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {fixHeadings} from './a11y.js';
 import {outcome,resultText,commentary,playerOfMatch} from './insights.js';
@@ -26,7 +27,7 @@ import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,over
 const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
 const demoDb=lazy(()=>import('./demo.js'),'demoDb'),openUltimateCard=lazy(()=>import('./ultimate-card.js'),'openUltimateCard'),shareResultCard=lazy(()=>import('./resultcard.js'),'shareResultCard');
 const EX=()=>import('./exporter.js');
-import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,onSessionChange,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {momentsBetween,showMoments} from './moments.js';
@@ -35,7 +36,7 @@ import * as TOUCH from './touch.js';
 import {startSO,needsSO,soWinner,standings} from './engine.js';
 import {xiSheet} from './xi-ui.js';
 import {setXi,clearXi,xiOf,xiLocked,sizeFor,copyXiToMatch,squadFor} from './xi.js';
-import {canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
+import {canSeeApi,canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
 import {releaseDesk,doRestore} from './release-ui.js';
 import {presenceRoute} from './presence-ui.js';
 import './luxe.js';
@@ -85,7 +86,7 @@ let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.tex
 let STUDIO=null;
 const studioPage=arg=>{if(!STUDIO){import('./studio-ui.js').then(m=>{STUDIO=m;if(route().page==='broadcast'){lastKey='';render()}}).catch(()=>notice('Could not load the studio. Check the connection and try again','bad'));return '<div class="boot" role="status" aria-label="Loading"><i></i><i></i><i></i></div>'}return STUDIO.shell(arg)};
 const PAGES={broadcast:studioPage,me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),lineup:()=>W.lineup(),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
-const NAVKEY={broadcast:'score',match:'matches',team:'teams',player:'teams'};
+const NAVKEY={match:'matches',team:'teams',player:'teams'};
 const TITLE={broadcast:'Broadcast Studio',me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',lineup:'Playing XI',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
 
 /* Role-based page access — returns true if the current user can see this page */
@@ -113,6 +114,7 @@ function navItems(){
   {page:'lineup',label:'Playing XI',ic:'users'},
   {page:'tournaments',label:'Tournaments',ic:'award'},
   {page:'stats',label:'Stats',ic:'chart'},
+  {page:'broadcast',label:'Broadcast',ic:'radio'},
   {page:'settings',label:'Settings',ic:'settings'},
  ];
  const top=(myRoles()||[]).some(r=>['admin','super_admin'].includes(r));
@@ -202,6 +204,7 @@ export function render(){
  if(r.mode==='scorer'&&r.page==='settings'){S.ui.meTab='settings';location.replace('#/me');return} // Settings now lives inside My account
  if(r.mode==='gate'&&isSignedIn()){const n=S.next;S.next='';location.replace(n&&!/^#\/(login|studio)/.test(n)?n:'#/home');return}
  transition(()=>paint(r),r);
+ if(r.mode==='scorer'){rememberPlace();try{localStorage.setItem(LAST_PAGE,location.hash)}catch{}}
 }function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;view?.removeAttribute('aria-busy');
  if(r.mode==='viewer'&&page==='live'&&key!==lastKey)S.pub.viewerTab='live';   // opening #/v/live must show Live, not whichever tab was open last
@@ -1200,9 +1203,10 @@ const A={
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
   if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(['settings','me'].includes(route().page))render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
- navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('broadcast')?[['broadcast','radio','Broadcast Studio']]:[]),...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
+ async scoreapi(){(await import('./api-ui.js')).openApi({notice})},
+ navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('broadcast')?[['broadcast','radio','Broadcast Studio','Graphics for OBS and YouTube Live']]:[]),...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const dark=document.documentElement.dataset.theme!=='light';
-  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}<button type="button" class="pick" data-act="toviewer" data-close>${icon('eye')}<span><b>Public viewer</b></span>${icon('next','chev')}</button><button type="button" class="pick" data-act="themetoggle" data-close>${icon(dark?'sun':'moon')}<span><b>${dark?'Light theme':'Dark theme'}</b></span></button></div>`,{cls:'sm'})},
+  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l,d])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b>${d?`<small>${d}</small>`:''}</span>${icon('next','chev')}</a>`).join('')}${canSeeApi()?`<button type="button" class="pick" data-act="scoreapi" data-close>${icon('link')}<span><b>Score API</b><small>Live scores for other websites and apps</small></span>${icon('next','chev')}</button>`:''}<button type="button" class="pick" data-act="toviewer" data-close>${icon('eye')}<span><b>Public viewer</b></span>${icon('next','chev')}</button><button type="button" class="pick" data-act="themetoggle" data-close>${icon(dark?'sun':'moon')}<span><b>${dark?'Light theme':'Dark theme'}</b></span></button></div>`,{cls:'sm'})},
  /* tabs & filters */
  mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;swapTab(el)},tourtab:el=>{const [id,tb]=String(el.dataset.v).split('|');S.ui.tourTab={...(S.ui.tourTab||{}),[id]:tb};render()},tmtab:el=>{S.ui.teamsTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;swapTab(el)},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;swapTab(el)},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;swapTab(el)},cfilter:el=>{S.ui.cFilter=el.dataset.v;swapTab(el)},
@@ -1509,8 +1513,14 @@ async function pinTry(){
 document.addEventListener('keydown',e=>{if(route().mode!=='gate'||cloudReady()||!pinSet()||e.ctrlKey||e.metaKey||e.altKey)return;
  if(/^\d$/.test(e.key))pinPush(e.key);else if(e.key==='Backspace'){G.pin=G.pin.slice(0,-1);pinDots()}else if(e.key==='Enter')pinTry();else if(e.key==='Escape'){G.pin='';pinDots()}});
 addEventListener('pointermove',e=>{const c=e.target.closest?.('.vcard,.card,.mc');if(!c)return;const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
-initI18n();startReminders({notice});FX.init();TOUCH.init();wireAccountUi();restoreSession();load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
+initI18n();startReminders({notice});FX.init();TOUCH.init();wireAccountUi();restoreSession();
+onSessionChange(why=>{                                        // signed in or out in another tab, or the server ended this sign-in
+ G._cachedRole='';G._roles=myRoles();
+ if(why!=='in')notice(why==='expired'?'Your session expired — please sign in again':'Signed out in another tab',why==='expired'?'bad':'');
+ render();hydrateLeague()});
+load();hooks.fallback=f=>notice(f==='fail'?'Could not save: device storage is full. Download a backup NOW (Settings).':'Device storage is nearly full - saving to a larger store. Download a backup soon.',f==='fail'?'bad':'warn',9000);applyTheme();render();if(S.loadError)notice(S.loadError,'bad',12000);hydrateOverflow().then(ch=>{if(ch){render();notice('Restored your latest data from device storage','ok')}});if(bcId&&loggedIn())scheduleBroadcast();hydrateLeague();
 {const b=document.getElementById('langBtn');if(b)b.textContent=getLang()==='hi'?'EN':'हिं'}
+addEventListener('pagehide',rememberPlace);document.addEventListener('visibilitychange',()=>{if(document.hidden)rememberPlace()});   // tabs switched since the last full render
 addEventListener('phccl:repaint',()=>{if(route().mode==='viewer')render()});
 addEventListener('phccl:refresh',()=>{if(route().mode==='viewer'||route().mode==='broadcast')refreshPub()});
 if('serviceWorker'in navigator&&location.protocol!=='file:'){watchUpdates();navigator.serviceWorker.register('./sw.js').catch(()=>{})}

@@ -25,7 +25,15 @@ async function phone(sim,db,{sw=false}={}){
   pill:t=>page.waitForFunction(t=>[...document.querySelectorAll('[data-ballsync]')].some(e=>e.textContent.includes(t)),t,{timeout:12000}).catch(async()=>{throw Error(`expected “${t}”, saw ${JSON.stringify(await page.evaluate(()=>[navigator.onLine,...[...document.querySelectorAll('[data-ballsync],#sheetRoot .sheet-wrap')].map(e=>e.textContent.slice(0,90))]))}`)}),
   net:on=>ctx.setOffline(!on)};
 }
+/* A browser tab that is signed in with "Keep me signed in" (login=null: not signed in). The session is planted once, so a reload shows what the app itself kept. */
+async function tab(sim,login={}){
+ const db=league(),ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce',serviceWorkers:'block'}),page=await ctx.newPage(),errs=[];page.on('pageerror',e=>errs.push(e.message));
+ await page.goto(sim.url+'robots.txt');await page.evaluate(([d,s])=>{localStorage.setItem('phccl2-data',d);if(s)localStorage.setItem('phccl-scorer-session',s)},[JSON.stringify(db),login&&session(login)]);
+ return{ctx,page,errs,db,studio:async(p,what=p)=>{try{await page.waitForFunction(p=>document.body.dataset.mode==='scorer'&&document.body.dataset.page===p,p,{timeout:5000})}
+  catch{throw Error(`${what}: expected the ${p} page, saw ${await page.evaluate(()=>document.body.dataset.mode+'/'+document.body.dataset.page+' '+location.hash)}`)}}};
+}
 const onServer=(sim,id)=>{const m=new Map();for(const[,o]of[...(sim.db.log.get(id)||[])].sort((a,b)=>a[0]-b[0]))o.kind==='del'?m.delete(o.uid):m.set(o.uid,o);return[...m.values()].filter(o=>o.inn===1).map(o=>o.uid)};
+const shot=(p,n)=>process.env.SHOTS?p.screenshot({path:process.env.SHOTS+'/'+n+'.png'}):null;
 const until=async(f,what,ms=12000)=>{const t=Date.now();while(!await f()){if(Date.now()-t>ms)throw Error('Timed out: '+what);await new Promise(r=>setTimeout(r,100))}};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
@@ -93,6 +101,70 @@ const TESTS={
   await a.page.goto(sim.url+'#/match/'+m.id);await a.page.reload();await a.page.locator('[data-act=matchreport]').first().waitFor({state:'attached'});await open();await a.page.locator('[data-ok]').tap();await until(()=>[...sim.db.reports.values()][0].status==='approved','approved');
   const v=await phone(sim,db);await v.page.goto(sim.url+'#/v/match/'+m.id);await v.page.locator('.report').getByText('A fine win').waitFor();
   assert.deepEqual([...a.errs,...v.errs],[]);await a.ctx.close();await v.ctx.close();sim.close();
+ },
+ async 'find: Broadcast Studio and the score API are reachable by tapping, for the right roles'(){
+  await Promise.all(['admin','scorer','player'].map(async role=>{
+   const sim=await startSim({roles:[role]}),t=await tab(sim,{role,roles:[role]}),tap=async s=>{const l=t.page.locator(s).filter({visible:true}).first();await l.scrollIntoViewIfNeeded();await l.click()},n=s=>t.page.locator(s).filter({visible:true}).count();
+   await t.page.goto(sim.url+'#/home');await t.studio('home');await t.page.waitForTimeout(400);
+   const may=role!=='player',api=role==='admin';
+   assert.equal(await n('#view a[href="#/broadcast"]'),+may);assert.equal(await n('#view [data-act=scoreapi]'),+api);
+   await t.page.setViewportSize({width:1280,height:800});assert.equal(await n('#nav [data-nav=broadcast]'),+may,'desktop menu');await t.page.setViewportSize({width:390,height:844});
+   await tap('[data-act=navmore]');await t.page.waitForTimeout(400);assert.equal(await n('#sheetRoot a[href="#/broadcast"]'),+may);assert.equal(await n('#sheetRoot [data-act=scoreapi]'),+api);
+   if(api){await tap('#sheetRoot [data-act=scoreapi]');await t.page.locator('#apiBase').waitFor();assert.equal(await t.page.inputValue('#apiBase'),sim.url+'api/v1');await shot(t.page,'api');await t.page.goto(sim.url+'#/home');await t.page.reload();await t.studio('home')}
+   else if(may){await t.page.goto(sim.url+'#/home');await t.page.reload();await t.studio('home')}
+   if(may){await t.page.locator('#view a[href="#/broadcast"]').scrollIntoViewIfNeeded();if(api)await shot(t.page,'home');await tap('#view a[href="#/broadcast"]');await t.studio('broadcast');await t.page.locator('#bsRoot').waitFor()}
+   if(api){await t.page.setViewportSize({width:1280,height:800});await t.page.goto(sim.url+'#/home');await t.page.waitForTimeout(500);await shot(t.page,'desk')}
+   assert.deepEqual(t.errs,[]);await t.ctx.close();sim.close()}));
+ },
+ /* ---- staying signed in, on the same page, through a refresh ---- */
+ async 'refresh: every role stays signed in, on the same page'(){
+  const PAGES={super_admin:['home','score','matches','teams','tournaments','stats','me','broadcast'],admin:['home','score','matches','teams','tournaments','stats','me','broadcast'],
+   team_admin:['home','score','matches','teams','lineup','stats','me','broadcast'],scorer:['home','score','matches','teams','stats','me','broadcast'],player:['home','matches','teams','stats','me']};
+  await Promise.all(Object.entries(PAGES).map(async([role,pages])=>{
+   const sim=await startSim({roles:[role]}),t=await tab(sim,{role,roles:[role]});
+   for(const p of pages){await t.page.goto(sim.url+'#/'+p);await t.page.waitForTimeout(250);await t.page.reload();await t.studio(p,role+' / '+p)}
+   assert.deepEqual(t.errs,[]);await t.ctx.close();sim.close()}));
+ },
+ async 'refresh: opening the bare address while signed in returns to the last studio page'(){
+  const sim=await startSim(),t=await tab(sim);await t.page.goto(sim.url+'#/matches');await t.studio('matches');
+  await t.page.goto('about:blank');await t.page.goto(sim.url);await t.studio('matches','bare address');
+  await t.page.goto(sim.url+'#/v/live');await t.page.reload();await t.page.waitForTimeout(500);assert.equal(await t.page.evaluate(()=>document.body.dataset.mode),'viewer','a public link still opens the public page');
+  await t.page.goto(sim.url+'#/home');await t.studio('home');await t.page.evaluate(()=>{const b=document.createElement('button');b.dataset.act='signout';document.body.append(b);b.click();b.remove()});
+  await t.page.goto('about:blank');await t.page.goto(sim.url);await t.page.waitForTimeout(500);assert.equal(await t.page.evaluate(()=>document.body.dataset.mode),'viewer','after signing out the public page opens');
+  await t.ctx.close();sim.close();
+ },
+ async 'refresh: signing in with the form survives closing the tab'(){
+  const sim=await startSim(),t=await tab(sim,null);await t.page.goto(sim.url+'#/login');await t.page.fill('#g-em','scorer@example.test');await t.page.fill('#g-pw','x-test-only');
+  await t.page.locator('[data-form=signin] [type=submit]').click();await t.studio('home');
+  await t.page.close();const p2=await t.ctx.newPage();await p2.goto(sim.url);await p2.waitForTimeout(700);assert.equal(await p2.evaluate(()=>document.body.dataset.mode),'scorer');
+  await t.ctx.close();sim.close();
+ },
+ async 'refresh: an old sign-in is renewed, and weak signal or a busy server never signs anyone out'(){
+  const sim=await startSim(),t=await tab(sim,{exp:Date.now()-5000});
+  sim.db.authDown=true;await t.page.goto(sim.url+'#/matches');await t.page.waitForTimeout(1200);await t.page.reload();await t.page.waitForTimeout(1200);await t.studio('matches','server busy');
+  sim.db.authDown=false;await t.page.reload();await t.page.waitForTimeout(1200);await t.studio('matches','renewed');assert.equal(sim.db.renewals,1,'renewed once, not once per request');
+  await t.ctx.close();sim.close();
+ },
+ async 'refresh: two tabs share one sign-in, and sign out together'(){
+  const sim=await startSim(),t=await tab(sim,{exp:Date.now()+61500}),p2=await t.ctx.newPage();
+  await t.page.goto(sim.url+'#/matches');await p2.goto(sim.url+'#/teams');await t.page.waitForTimeout(2000);
+  await t.page.reload();await t.page.waitForTimeout(900);await p2.reload();await p2.waitForTimeout(900);
+  await t.studio('matches','first tab');assert.equal(await p2.evaluate(()=>document.body.dataset.page),'teams','second tab');assert.equal(sim.db.renewals,1);
+  await p2.evaluate(()=>{const b=document.createElement('button');b.dataset.act='signout';document.body.append(b);b.click();b.remove()});
+  await until(()=>t.page.evaluate(()=>document.body.dataset.page==='gate'),'first tab signed out too');
+  await t.ctx.close();sim.close();
+ },
+ async 'refresh: a sign-in the server has ended goes to the sign-in page, with a reason'(){
+  const sim=await startSim(),t=await tab(sim,{exp:Date.now()-5000,refresh:'ended'});await t.page.goto(sim.url+'#/matches');
+  await until(()=>t.page.evaluate(()=>document.body.dataset.page==='gate'),'sign-in page');await t.ctx.close();sim.close();
+ },
+ async 'refresh: the match being scored and the open tab stay chosen'(){
+  const sim=await startSim(),t=await tab(sim),first=t.db.matches[0].id;await t.page.goto(sim.url+'#/score');
+  await t.page.locator('[data-change=selectMatch]').selectOption(first);await t.page.waitForTimeout(300);await t.page.reload();await t.studio('score');
+  assert.equal(await t.page.locator('[data-change=selectMatch]').inputValue(),first);
+  await t.page.goto(sim.url+'#/settings');await t.page.waitForTimeout(400);const on=()=>t.page.evaluate(()=>[...document.querySelectorAll('#view [aria-selected=true]')].map(e=>e.textContent.trim()).join('|'));
+  const was=await on();assert.ok(was);await t.page.reload();await t.page.waitForTimeout(700);assert.equal(await on(),was);
+  await t.ctx.close();sim.close();
  },
 };
 let bad=0;

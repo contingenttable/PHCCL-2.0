@@ -10,7 +10,7 @@ const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg'
 export const USER={id:'11111111-1111-4111-8111-111111111111',email:'scorer@example.test'};
 
 export async function startSim({ttl=90,roles=['scorer','admin']}={}){
- const db={league:null,scores:new Map(),log:new Map(),assign:new Map(),reports:new Map(),archives:[],ttl,failDelete:false,calls:0,errors:[]};
+ const db={league:null,scores:new Map(),log:new Map(),assign:new Map(),reports:new Map(),archives:[],ttl,failDelete:false,refresh:'r',renewals:0,authDown:false,calls:0,errors:[]};
  const fail=m=>{throw Error(m)},stamp=()=>new Date().toISOString();
  const mine=id=>db.assign.get(id)||fail('Match is not registered');
  const lock=(a,s)=>{if(a.session&&s&&a.session!==s&&a.at>Date.now()-db.ttl*1000)fail(`Another device is scoring this match right now. Take over on this device, or wait up to ${db.ttl} seconds`)};
@@ -52,6 +52,11 @@ export async function startSim({ttl=90,roles=['scorer','admin']}={}){
    db.calls++;let t='';for await(const c of req)t+=c;const body=t?JSON.parse(t):{},signed=/^Bearer (?!proxy)/.test(req.headers.authorization||'');
    try{
     const fn=u.pathname.match(/\/rpc\/(\w+)$/)?.[1];
+    if(u.searchParams.get('grant_type')==='refresh_token'){              // like the real one: a refresh key works once, then a new one replaces it
+     if(db.authDown)return send(503,{message:'Service unavailable'});
+     if(body.refresh_token!==db.refresh)return send(400,{error_code:'refresh_token_already_used',msg:'Invalid Refresh Token: Already Used'});
+     db.refresh='r'+(++db.renewals);return send(200,{access_token:'t'+db.renewals,refresh_token:db.refresh,expires_in:3600,user:USER});
+    }
     if(u.pathname.includes('/auth/v1/'))return send(200,{access_token:'t',refresh_token:'r',expires_in:36000,user:USER,...USER});
     if((fn&&!/^phccl_(online_stats|presence_ping)$/.test(fn)||!fn&&req.method!=='GET')&&!signed)return send(401,{message:'Sign in required'});
     if(fn)return RPC[fn]?send(200,RPC[fn](body)):send(404,{code:'PGRST202',message:`Could not find the function public.${fn} in the schema cache`});
@@ -64,4 +69,4 @@ export async function startSim({ttl=90,roles=['scorer','admin']}={}){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  return{db,url:`http://localhost:${server.address().port}/`,close:()=>server.close()};
 }
-export const session=()=>JSON.stringify({token:'t',refresh:'r',exp:Date.now()+36e6,user:USER.email,userId:USER.id,role:'admin',roles:['admin','scorer']});
+export const session=(more={})=>JSON.stringify({token:'t',refresh:'r',exp:Date.now()+36e6,user:USER.email,userId:USER.id,role:'admin',roles:['admin','scorer'],...more});

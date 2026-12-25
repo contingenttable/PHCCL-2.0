@@ -72,6 +72,8 @@ export const HI2={
  'Retry':'दोबारा कोशिश करें','Cloud sync failed':'क्लाउड सिंक नहीं हो सका',
  'Scoreboard is not responding right now — please tap Retry in a moment':'स्कोरबोर्ड अभी जवाब नहीं दे रहा — कुछ देर बाद "दोबारा कोशिश करें" दबाएँ',
  'No internet connection — check your network and try again':'इंटरनेट कनेक्शन नहीं है — नेटवर्क जाँचकर दोबारा कोशिश करें',
+ 'Broadcast':'प्रसारण','Broadcast and data':'प्रसारण और डेटा','Graphics for OBS and YouTube Live':'OBS और YouTube Live के लिए ग्राफ़िक्स','Score API':'स्कोर API','Live scores for other websites and apps':'दूसरी वेबसाइटों और ऐप के लिए लाइव स्कोर',
+ 'Signed out in another tab':'दूसरे टैब में साइन आउट किया गया',
  'Your session expired — please sign in again':'आपका सेशन खत्म हो गया — कृपया दोबारा साइन इन करें',
  'You do not have permission to do that':'आपके पास ऐसा करने की अनुमति नहीं है',
  'A database update is needed — ask the administrator to apply the latest update first':'डेटाबेस अपडेट ज़रूरी है — पहले एडमिन से ताज़ा अपडेट लगवाएँ',

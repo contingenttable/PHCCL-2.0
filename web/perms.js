@@ -11,7 +11,7 @@
    NOTE: this is a UI guard. Real enforcement needs shared server tables with RLS (see audit). */
 import {S} from './state.js';
 import {xiLocked} from './xi.js';
-import {cloudReady,loggedIn,myRoles} from './cloud.js';
+import {cloudReady,loggedIn,myRoles,isAdmin} from './cloud.js';
 
 const owns=(ids,t)=>!!t&&(ids||[]).some(i=>i===t.id||i===t.cloudId);
 
@@ -46,3 +46,5 @@ export const canReleasePlayer=t=>open()||mayReleasePlayer(ctx().roles,ctx().ids,
 export const canForceRelease=()=>open()||mayForceRelease(ctx().roles);
 /* Broadcast Studio: anyone who may score. The database re-checks that it is this match's scorer, its coordinator or an Admin. */
 export const canBroadcast=()=>open()||ctx().roles.some(r=>['super_admin','admin','team_admin','scorer'].includes(r));
+/* The score API is public and read-only; this only decides who is shown the page about it. It needs the cloud, so a PIN-only device has none. */
+export const canSeeApi=()=>cloudReady()&&loggedIn()&&isAdmin();

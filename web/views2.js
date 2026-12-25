@@ -7,7 +7,7 @@ import {tabs,tile,head,empty,tbl,pl,tl,matchCard,formChips,dismissal,av} from '.
 import {pointsTable} from './views.js';
 import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournament.js';
 import {playerDirectory} from './directory.js';
-import {canDeclareXi} from './perms.js';
+import {canDeclareXi,canSeeApi} from './perms.js';
 import {xiOf} from './xi.js';
 import {fixtureCard,dateBlock} from './fixture-card.js';
 import {whenStr} from './dt.js';
@@ -345,6 +345,7 @@ export function settings({embedded=false}={}){
  /* ── General ── */
  const general=setCard({ic:'sun',title:'Appearance',desc:'Dark is easier on the eyes at night matches; light is crisp in bright sun.',body:`<div class="theme-grid">${themeTile('auto','Auto',theme)}${themeTile('dark','Dark',theme)}${themeTile('light','Light',theme)}</div>`})
   +setCard({ic:'star',title:'Theme colour',desc:'Pick the accent colour used across the app. Saved on this device only.',body:`<div class="accent-grid" role="group" aria-label="Theme colour">${ACCENTS.map(a=>accentTile(a,getAccent())).join('')}</div>`})
+ +(canSeeApi()?setCard({ic:'radio',title:'Broadcast and data',desc:'Show the score in OBS or YouTube Live, or on another website.',body:`<div class="act-grid"><a class="act-tile" href="#/broadcast"><span class="act-ic" aria-hidden="true">${icon('radio')}</span><span class="act-t"><b>Broadcast Studio</b><small>Graphics for OBS and YouTube Live</small></span>${icon('next','act-chev')}</a>${actionTile({act:'scoreapi',ic:'link',label:'Score API',desc:'Live scores for other websites and apps'})}</div>`}):'')
  +setCard({ic:'download',title:'Your data',desc:cloudReady()&&loggedIn()
    ?'Teams, players and matches are saved on this device <b>and</b> in your private cloud account. They restore automatically on any device you sign into.'
    :'Data lives only on this device. Connect to the cloud to sync across devices.',

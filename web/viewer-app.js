@@ -6,7 +6,7 @@
 import * as VW from './viewer.js';
 import * as TOUCH from './touch.js';
 import {fx as FX} from './fx.js';
-import {S,load} from './state.js';
+import {S,load,rememberPlace} from './state.js';
 import {$,esc,icon,friendlyErr} from './util.js';
 import {getLang,setLang,HOOKS} from './lang.js';
 import {watchUpdates} from './update.js';
@@ -138,6 +138,7 @@ setInterval(()=>{if(document.hidden||!navigator.onLine)return;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPub()});
 addEventListener('phccl:refresh',refreshPub);
 addEventListener('phccl:repaint',()=>render());
+addEventListener('pagehide',rememberPlace);
 
 /* ---------- taps ---------- */
 const A={

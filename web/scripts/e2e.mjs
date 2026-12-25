@@ -67,7 +67,7 @@ async function cloudData(sim,db){
 const cloudScreens=db=>{const T=db.tournaments[0].name,P=db.players[0].name,Q=db.players[8].name;return[
  ['cloud-live','#/v/live'],['cloud-match',`#/v/match/${live(db).id}`],['cloud-result',`#/v/match/${done(db).id}`,'.report summary'],['cloud-teams','#/v/teams'],['cloud-team',`#/v/team/${enc(db.teams[0].name)}`],['cloud-player',`#/v/player/${enc(P)}`],
  ['cloud-compare',`#/v/compare/${enc(P+'|'+Q)}`],['cloud-tournaments','#/v/tournaments'],['cloud-tournament',`#/v/tournament/${enc(T)}`],['cloud-chances',`#/v/tournament/${enc(T)}`,'[data-act=vchances]'],['cloud-season','#/v/season/bbbbbbbb-0000-4000-8000-000000000001'],
- ['cloud-stats','#/v/stats'],['cloud-led',`#/v/broadcast/${live(db).id}`],['cloud-studio',`#/broadcast/${live(db).id}`],['cloud-settings','#/settings'],['cloud-me','#/me']]};
+ ['cloud-stats','#/v/stats'],['cloud-led',`#/v/broadcast/${live(db).id}`],['cloud-studio',`#/broadcast/${live(db).id}`],['cloud-me','#/me'],['cloud-settings','#/settings']]};
 
 /* ── tiny static server for dist/ ── */
 const MIME={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.json':'application/json','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.txt':'text/plain'};

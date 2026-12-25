@@ -5,7 +5,8 @@ import {passwordIssue,canEmailReset,NO_MAILBOX_MSG} from './account.js';
 
 /* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/001_complete.sql (section 5).
    Passwords are NEVER stored in this code — change them in the Supabase dashboard (Authentication → Users). */
-export const userDomain=()=>String((globalThis.PHCCL_PUBLIC_CLOUD||{}).userDomain||'phccl.example').replace(/^@/,'');
+/* A value that is not a plain mail domain (a web address was once entered in the hosting settings) would make every username sign-in fail, so it is ignored. */
+export const userDomain=()=>{const d=String((globalThis.PHCCL_PUBLIC_CLOUD||{}).userDomain||'').trim().replace(/^@/,'').toLowerCase();return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(d)?d:'phccl.example'};
 export const toEmail=v=>{v=String(v||'').trim().toLowerCase();return v.includes('@')?v:`${v}@${userDomain()}`};
 export const shortName=e=>{e=String(e||'');return e.endsWith('@'+userDomain())?e.slice(0,-(userDomain().length+1)):e};
 const cfgKey='phccl-v3-cloud-settings',SESSION='phccl-scorer-session';
@@ -20,11 +21,15 @@ export function putCloud({url,key}){url=url.trim().replace(/\/+$/,'');key=key.tr
  localStorage.setItem(cfgKey,JSON.stringify({url,key}))}
 
 /* ---- scorer session -------------------------------------------------------
-   Kept in sessionStorage (cleared when the tab closes). "Remember this device" moves it to localStorage. */
-let S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[]};
+   "Keep me signed in" keeps it in localStorage, shared by every tab; without it, in sessionStorage (this tab only, gone when it closes). */
+const NOBODY={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[]};
+let S_={...NOBODY};
 const store=r=>{try{return r?localStorage:sessionStorage}catch{return null}};
-const persistSession=()=>{try{for(const r of[true,false])store(r)?.removeItem(SESSION);if(S_.token)store(S_.remember)?.setItem(SESSION,JSON.stringify(S_))}catch{}};
-export function restoreSession(){for(const r of[false,true]){try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');if(v?.token){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[],...v,remember:r};return true}}catch{}}return false}
+const stored=r=>{try{const v=JSON.parse(store(r)?.getItem(SESSION)||'null');return v?.token?{...NOBODY,...v,remember:r}:null}catch{return null}};
+/* replace: a new sign-in or a sign-out also clears the other store. A renewal or a role check must not: another tab's sign-in may live there. */
+const persistSession=({replace=false}={})=>{try{const v=!replace&&S_.token&&S_.remember&&stored(true);if(v&&v.user===S_.user&&v.exp>S_.exp)S_={...S_,token:v.token,refresh:v.refresh,exp:v.exp};   // never write an older key over one another tab renewed
+ if(S_.token)store(S_.remember)?.setItem(SESSION,JSON.stringify(S_));for(const r of[true,false])if(!S_.token||r!==S_.remember&&(replace||!r))store(r)?.removeItem(SESSION)}catch{}};
+export function restoreSession(){const v=stored(false)||stored(true);if(v)S_=v;return !!v}
 export const loggedIn=()=>!!S_.token;
 export const loginUser=()=>shortName(S_.user);
 /* true when an admin created / reset this account with a temporary password (migration 014) and the person has not chosen their own yet. */
@@ -37,19 +42,44 @@ export const isAdmin=()=>hasRole('admin','super_admin');
 /* ═══ PRIVACY HELPERS (migration 012) ═══ */
 /** Get the current user's own email address */
 export const myEmail=()=>S_.user||'';
-const adopt=(r,email,remember)=>{const keep=S_.user&&S_.user===(r.user?.email||email)?{role:S_.role,roles:S_.roles}:{role:'',roles:[]};
-S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,mustChange:!!r.user?.user_metadata?.must_change_password,...keep};persistSession();return S_.user};
+const adopt=(r,email,remember,{renewal=false}={})=>{const keep=S_.user&&S_.user===(r.user?.email||email)?{role:S_.role,roles:S_.roles}:{role:'',roles:[]};
+S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expires_in||3600)*1000,user:r.user?.email||email,userId:r.user?.id||null,remember:!!remember,mustChange:!!r.user?.user_metadata?.must_change_password,...keep};persistSession({replace:!renewal});return S_.user};
 
 async function raw(path,{method='GET',body,bearer,headers={}}={}){
  const {url,key}=getCloud();if(!url||!key)throw Error('Save the cloud connection details first');
  const res=await fetch(url+path,{method,headers:{apikey:key,Authorization:'Bearer '+(bearer||key),'Content-Type':'application/json',...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
  let data=await res.text();try{data=JSON.parse(data)}catch{}
- if(!res.ok)throw Error((typeof data==='object'&&data&&(data.msg||data.message||data.error_description||data.error))||`Server HTTP ${res.status}`);return data;
+ if(!res.ok)throw Object.assign(Error((typeof data==='object'&&data&&(data.msg||data.message||data.error_description||data.error))||`Server HTTP ${res.status}`),{status:res.status});return data;
 }
-async function fresh(){ // refresh a token that is about to expire; if the refresh fails the scorer must sign in again
+/* Renew a sign-in that is about to run out. A refresh key works only ONCE, so all calls in this tab share one renewal, tabs take turns, and a key
+   another tab already renewed is picked up from storage. Only a clear "no" from the server ends the sign-in: no signal, a timeout or a busy server
+   must never sign out a scorer in the middle of a match. */
+let renewing=null;
+function fresh(){
  if(!S_.token||!S_.refresh||Date.now()<S_.exp-60000)return;
- try{adopt(await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:S_.refresh}}),S_.user,S_.remember)}
- catch(e){if(Date.now()>S_.exp)logout();throw Error('Session expired — sign in again')}
+ return renewing??=Promise.resolve(globalThis.navigator?.locks?navigator.locks.request('phccl-session',renew):renew()).finally(()=>{renewing=null});
+}
+const takeNewer=()=>{const v=S_.remember&&stored(true);if(v&&v.user===S_.user&&v.refresh!==S_.refresh&&v.exp>S_.exp){S_=v;return true}return false};
+async function renew(){
+ takeNewer();if(!S_.token||Date.now()<S_.exp-60000)return;            // renewed by another tab while this one waited its turn
+ const key=S_.refresh;if(!key)return;let r;
+ try{r=await raw('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:{refresh_token:key}})}
+ catch(e){
+  if(S_.refresh!==key||takeNewer()||Date.now()<S_.exp)return;             // signed out or renewed meanwhile, or the present one still works
+  if(![400,401,403].includes(e.status))throw e;                             // could not ask: stay signed in and try again later
+  logout();sessionChanged('expired');throw Error('Session expired — sign in again')}
+ if(S_.refresh===key)adopt(r,S_.user,S_.remember,{renewal:true});
+}
+/* cb('in' | 'out' | 'expired'): this tab's sign-in changed without the person doing anything here. */
+let sessionChanged=()=>{};
+export function onSessionChange(cb){
+ sessionChanged=cb;
+ globalThis.addEventListener?.('storage',e=>{
+  if(e.key!==SESSION&&e.key!==null||S_.token&&!S_.remember)return;          // a sign-in for this tab only does not follow the others
+  const was=S_,v=stored(true);
+  if(!v){if(was.token){S_={...NOBODY};cb('out')}return}
+  if(v.user===was.user&&v.exp<was.exp)return;
+  S_=v;if(v.user!==was.user||String(v.roles)!==String(was.roles))cb('in')});
 }
 async function api(path,opts={}){if(opts.authenticated){if(!S_.token)throw Error('Scorer sign-in required');await fresh();return raw(path,{...opts,bearer:S_.token})}return raw(path,opts)}
 
@@ -79,7 +109,7 @@ export const revokeScorer=email=>api('/rest/v1/rpc/phccl_revoke_scorer',{method:
 export const listScorers=()=>api('/rest/v1/rpc/phccl_list_scorers',{method:'POST',authenticated:true,body:{}});
 export const sendCode=email=>raw('/auth/v1/otp',{method:'POST',body:{email,create_user:false}});
 export async function verifyCode(email,token,remember=false){const u=adopt(await raw('/auth/v1/verify',{method:'POST',body:{type:'email',email,token:token.trim()}}),email,remember);await loadRole();return u}
-export function logout(){S_={token:null,refresh:null,exp:0,user:null,userId:null,remember:false,role:'',roles:[]};persistSession()}
+export function logout(){S_={...NOBODY};persistSession()}
 
 /* ---- this device's id: lets the server allow only ONE phone/tablet to score a match at a time ---- */
 let DEV='';
