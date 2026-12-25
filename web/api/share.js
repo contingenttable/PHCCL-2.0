@@ -1,22 +1,20 @@
-/* GET /m/<matchId>  (rewritten to /api/share?id=<matchId>)
+/* GET /m/<matchId or fixtureId>  (rewritten to /api/share?id=<...>)
    The link people paste into WhatsApp / Telegram / X. Crawlers cannot read the app's #/ routes, so this returns a tiny HTML page with
    Open Graph tags (title, score summary, the /api/og image) and sends real visitors straight on to the live match page. */
-import {upstream} from './_upstream.js';
+import {findShared} from './_schedule.js';
 import {validId,cardModel,describe,escHtml as e} from './_card.js';
 export const config={runtime:'edge'};
 
 export default async function handler(req){
   const u=new URL(req.url),id=u.searchParams.get('id')||'',origin=u.origin;
   const home=origin+'/';
-  let m=null,v='';
+  let m=null,v='',kind='fixture',to=id;
   if(validId(id)){
     try{
-      const {base,key}=upstream();
-      const r=await fetch(`${base}/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=eq.${encodeURIComponent(id)}&limit=1`,{headers:{apikey:key,authorization:'Bearer '+key},signal:AbortSignal.timeout(5000)});
-      const row=r.ok?(await r.json())?.[0]:null;if(row){m=cardModel(row);v=String(row.updated_at||'').replace(/\D/g,'').slice(0,14)}
+      const hit=await findShared(id);if(hit){const row=hit.row;kind=hit.kind;to=row.id;m=cardModel(row);v=String(row.updated_at||'').replace(/\D/g,'').slice(0,14)}
     }catch{}
   }
-  const target=validId(id)?`${home}#/v/match/${encodeURIComponent(id)}`:home;
+  const target=validId(id)?`${home}#/v/${kind}/${encodeURIComponent(to)}`:home;
   const d=m?describe(m):{title:'PHCCL Live · Patna High Court Cricket League',description:'Live ball-by-ball cricket scores, player profiles, team stats and tournament tables.'};
   const img=`${origin}/api/og?id=${encodeURIComponent(validId(id)?id:'')}${v?'&v='+v:''}`;   // &v= changes whenever the score changes, so apps refetch the image
   const html=`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${e(d.title)}</title>

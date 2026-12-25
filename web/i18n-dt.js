@@ -19,11 +19,21 @@ export const HI3={
  'Reminder set — keep this page open. Allow notifications to get a pop-up alert':'रिमाइंडर लग गया — यह पेज खुला रखें। पॉप-अप अलर्ट के लिए नोटिफ़िकेशन की अनुमति दें',
  'Share a reminder on WhatsApp':'WhatsApp पर रिमाइंडर भेजें','Nothing to share yet':'अभी साझा करने के लिए कुछ नहीं',
  'Could not open WhatsApp — allow pop-ups for this site':'WhatsApp नहीं खुला — इस साइट के लिए पॉप-अप की अनुमति दें',
+ 'My teams':'मेरी टीमें','MATCH NOT STARTED':'मैच शुरू नहीं हुआ','UPCOMING':'आने वाला','Date & time':'तारीख और समय','Venue':'मैदान','VS':'बनाम','Tournament Stats':'टूर्नामेंट आँकड़े',
+ 'No results yet':'अभी कोई नतीजा नहीं','No leaders yet':'अभी कोई लीडर नहीं','Date TBD':'तारीख तय नहीं','Time TBD':'समय तय नहीं','Postponed':'स्थगित','Past due':'समय निकल गया',
+ 'No matches for your teams':'आपकी टीमों का कोई मैच नहीं','Tap My teams again to see every match.':'सभी मैच देखने के लिए "मेरी टीमें" दोबारा दबाएँ।','Tap a team first to follow it':'पहले किसी टीम को दबाकर फ़ॉलो करें',
  'Share match':'मैच साझा करें','Copy link':'लिंक कॉपी करें','Export match':'मैच एक्सपोर्ट करें','Scorecard (CSV)':'स्कोरकार्ड (CSV)',
  'Print / save as PDF':'प्रिंट / PDF सेव करें','Allow pop-ups to print or save as PDF':'प्रिंट या PDF के लिए पॉप-अप की अनुमति दें',
 };
 
 export const PAT3=[
+ [/^vs (.+)$/,m=>`बनाम ${m[1]}`],
+ [/^Group ([A-Z0-9]{1,2})$/,m=>`ग्रुप ${m[1]}`],
+ [/^(\d+) teams? · (\d+) match(?:es)?$/,m=>`${m[1]} टीमें · ${m[2]} मैच`],
+ [new RegExp(`^((?:${WK}), \\d{1,2} (?:${MONS}) · ${TIME}) · (.+)$`),(m,t)=>`${t(m[1])} · ${m[5]}`],                                    // ... · venue
+ [new RegExp(`^(${WK}), (\\d{1,2}) (${MONS})$`),m=>`${wordHi(m[1])}, ${dayHi(m[2],m[3])}`],                                             // Sat, 9 Jan
+ [new RegExp(`^(${WK}), (\\d{1,2}) (${MONS}) · ${TIME}$`),m=>`${wordHi(m[1])}, ${dayHi(m[2],m[3])} · ${clock(m[4],m[5],m[6])}`],     // Sat, 9 Jan · 11:00 am
+ [/^Updated$/,()=>'अपडेट'],
  [/^Reminder set — we will alert you (\d+) minutes before the start$/,m=>`रिमाइंडर लग गया — शुरू होने से ${m[1]} मिनट पहले बताएँगे`],
  [/^Following (.+)$/,m=>`${m[1]} को फ़ॉलो कर रहे हैं`],
  [/^Unfollowed (.+)$/,m=>`${m[1]} को अनफ़ॉलो किया`],

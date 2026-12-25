@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {demoDb} from '../demo.js';
 import {project} from '../engine.js';
 import {buildSnapshot, normalizeRow, aggregate, ballFace, isLive, isDone} from '../snapshot.js';
-import {buildScheduleSnapshot} from '../cloud.js';
+import {buildScheduleSnapshot,scheduleOf,SCHEDULE_ID} from '../cloud.js';
 import {S} from '../state.js';
 import {live} from '../viewer.js';
 
@@ -69,11 +69,12 @@ test('public upcoming fixtures include only safe team logos', () => {
   a.logo = 'data:image/jpeg;base64,AA==';
   b.logo = 'data:image/png;base64,AQ==';
   copy.fixtures = [{id: 'fixture-1', home: a.id, away: b.id, status: 'scheduled', tournamentId: null}];
-  const item = buildScheduleSnapshot(copy).items.find(x => x.kind === 'fixture');
+  const pub = d => { const s = buildScheduleSnapshot(d); return scheduleOf([{id: SCHEDULE_ID, score_snapshot: s, updated_at: s.updatedAt}]).items.find(x => x.kind === 'fixture'); };
+  const item = pub(copy);
   assert.equal(item.homeLogo, a.logo);
   assert.equal(item.awayLogo, b.logo);
   b.logo = 'data:image/svg+xml;base64,PHN2Zz4=';
-  assert.equal(buildScheduleSnapshot(copy).items.find(x => x.kind === 'fixture').awayLogo, '');
+  assert.equal(pub(copy).awayLogo, '');
 });
 
 test('live scoreboard markup renders team logos instead of initials when available', () => {

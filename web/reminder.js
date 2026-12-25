@@ -24,7 +24,8 @@ export function whenText(startsAt,lang='en',now=Date.now()){
 export function reminderMessage({home,away,startsAt,venue='',tournament='',url='',lang='en'}={},now=Date.now()){
  if(!home||!away)return '';
  const when=whenText(startsAt,lang,now),hi=lang==='hi';
- const head=hi?`🏏 मैच शुरू होने वाला है: ${home} बनाम ${away}`:`🏏 Match starting soon: ${home} vs ${away}`;
+ const far=startsAt&&toDate(startsAt)?.getTime()-now>36*3600e3;
+ const head=far?`🏏 ${hi?`आने वाला मैच: ${home} बनाम ${away}`:`Upcoming match: ${home} vs ${away}`}`:hi?`🏏 मैच शुरू होने वाला है: ${home} बनाम ${away}`:`🏏 Match starting soon: ${home} vs ${away}`;
  const lines=[head];
  if(when)lines.push(`🕒 ${when}`);
  if(venue)lines.push(`📍 ${venue}`);

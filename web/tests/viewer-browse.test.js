@@ -47,7 +47,7 @@ test('tournaments list and points table',()=>{
  const db=setup(),list=VW.tournaments();
  assert.ok(list.includes(db.tournaments[0].name));assert.match(list,/#\/v\/tournament\//);
  const h=VW.tournament(db.tournaments[0].name);
- assert.match(h,/class="tbl vtbl"/);assert.match(h,/Pts/);assert.match(h,/NRR/);
+ assert.match(h,/class="tbl vtbl vpts"/);assert.match(h,/Pts/);assert.match(h,/NRR/);
  S.pub.tTab='matches';const m=VW.tournament(db.tournaments[0].name);assert.match(m,/Completed/);
  assert.match(VW.tournament('Nothing Cup'),/Tournament not found/);
 });

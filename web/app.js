@@ -354,7 +354,7 @@ hooks.persist.push(()=>setTimeout(maybeAutoLive,0));
 // Auto-publish schedule (fixtures + unstarted matches) to Supabase on every save so viewers on other devices see upcoming matches.
 // Debounced 1.5s — silently ignored if scorer is not signed in or cloud is not configured.
 let schedTimer=0,leagueTimer=0,skipCloud=false,leagueNotice=false;
-hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db).catch(()=>{}),1500)});
+hooks.persist.push(()=>{clearTimeout(schedTimer);schedTimer=setTimeout(()=>publishSchedule(S.db,{quiet:true}).catch(()=>{}),1500)});
 /* Cloud copy of the whole league. While a match is being scored every ball would upload the entire league (megabytes late in the season),
    so a live match saves to the cloud every 20 s instead of 1.2 s. The copy on this device is still written on EVERY ball, and the cloud copy is
    sent at once when the app goes to the background / the tab closes, and when the match finishes. */
