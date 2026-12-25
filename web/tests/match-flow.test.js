@@ -4,7 +4,7 @@ const mem=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setIte
 globalThis.localStorage=mem();globalThis.sessionStorage=mem();
 globalThis.PHCCL_PUBLIC_CLOUD={url:'https://abc.supabase.co',key:'x'.repeat(40),userDomain:'phccl.example'};
 let roles=['scorer'],calls=[],fail={};
-globalThis.fetch=async(url,o={})=>{const p=new URL(url).pathname,body=o.body?JSON.parse(o.body):null;calls.push({p,method:o.method||'GET',body});
+globalThis.fetch=async(url,o={})=>{const p=new URL(url).pathname,body=o.body?JSON.parse(o.body):null;calls.push({p,q:decodeURIComponent(String(url).split("?")[1]||""),method:o.method||'GET',body});
  if(fail[p])return{ok:false,status:400,text:async()=>JSON.stringify({message:fail[p]})};
  const ans={'/auth/v1/token':{access_token:'tok',refresh_token:'r',expires_in:3600,user:{id:'u1',email:'s1@phccl.example'}},'/rest/v1/rpc/phccl_claim_my_teams':0,'/rest/v1/rpc/phccl_my_roles':roles}[p]??{ok:true};
  return{ok:true,status:200,text:async()=>JSON.stringify(ans)}};
@@ -41,6 +41,7 @@ test('unpublish / delete use withdraw_score first, then fall back',async()=>{
  await C.unpublish('m1');assert.deepEqual(calls.at(-1).body,{p_match_id:'m1',p_delete:false});
  fail['/rest/v1/rpc/phccl_delete_match']='Could not find the function';   // database without 018
  await C.deletePublished('m1');assert.equal(calls.at(-2).body.p_delete,true);assert.match(calls.at(-1).p,/phccl_public_scores/,'asks the server whether the row is really gone');
+ assert.match(calls.at(-1).q,/id=in\.\(m1,[0-9a-f-]{36}\)/,'at an address the shared cache has never answered');
  fail['/rest/v1/rpc/phccl_withdraw_score']='Could not find the function';calls=[];
  await C.unpublish('m1');assert.equal(calls.at(-1).method,'PATCH');
 });

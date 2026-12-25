@@ -119,8 +119,8 @@ export async function deletePublished(id){
   catch(err){if(!missingFn(err))throw err;
    try{await api('/rest/v1/rpc/phccl_withdraw_score',{method:'POST',authenticated:true,body:{p_match_id:id,p_delete:true}})}   // 010
    catch(e2){if(!missingFn(e2))throw e2;await api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'DELETE',authenticated:true,headers:{Prefer:'return=minimal'}})}}
- }catch(err){if(!/^Not your match/i.test(String(err?.message))||await fetchPublicOne(id))throw err}   // never sent to the server: nothing to remove there
- if(await fetchPublicOne(id))throw Error('The server still shows this match');
+ }catch(err){if(!/^Not your match/i.test(String(err?.message))||await stillPublic(id))throw err}   // never sent to the server: nothing to remove there
+ if(await stillPublic(id))throw Error('The server still shows this match');
  return {ok:true};
 }
 
@@ -185,6 +185,9 @@ export async function publishSchedule(db){
 }
 
 /* ---- Private league backup (teams, players, matches — not public) -------- */
+/* Is the row gone? The public read above may be answered by the shared cache for a few seconds, and would still show a row that was just deleted.
+   A second, made-up id gives this question an address nobody asked before, so the database itself answers. */
+const stillPublic=id=>api(`/rest/v1/phccl_public_scores?select=id&published=eq.true&id=in.(${encodeURIComponent(id)},${crypto.randomUUID()})`,{authenticated:true}).then(a=>Array.isArray(a)&&a.length>0);
 const hint404=err=>{
  const m=String(err?.message||err||'');
  if(/schema cache|does not exist|Could not find the table|PGRST205|404/i.test(m))
