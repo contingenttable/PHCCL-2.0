@@ -14,7 +14,7 @@ export const LISTS=['players','teams','tournaments','fixtures','matches','releas
 const TOMB_KEEP=400,TRACKED=['players','teams','tournaments','fixtures','matches'];
 const ts=v=>Date.parse(v)||0;
 const uidsOf=m=>[...(m?.innings||[]),...(m?.so?.innings||[])].flatMap(i=>(i.events||[]).map(e=>e.id).filter(Boolean));
-const sigOf=m=>{const ids=uidsOf(m);return [ids.length,ids.at(-1)||'',m.status,m.result||'',(m.innings||[]).length,m.scheduledAt||'',m.so?.status||'',m.deletePending||''].join('|')};
+const sigOf=m=>{const ids=uidsOf(m);return [ids.length,ids.at(-1)||'',m.status,m.result||'',(m.innings||[]).length,m.scheduledAt||'',m.so?.status||'',m.deletePending||'',m.editedAt||''].join('|')};
 
 /* Called before every save. Stamps each match that changed since the last save (m.mt) and writes a tombstone for every record that is gone,
    whichever screen removed it. `st` is kept by the caller for the life of the page; a replaced league (restore, join) starts it afresh. */

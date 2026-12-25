@@ -344,6 +344,8 @@ export function undoBall(db,m,reason){
  REDO.set(m,{innNo:ix,at,event:last,sig:sig(inn)});
  return {event:last,innNo:ix,reopened};
 }
+/* A correction in the middle of the innings makes a waiting redo meaningless. */
+export const clearRedo=m=>REDO.delete(m);
 export function canRedo(m){const r=REDO.get(m);if(!r)return false;const inn=m.innings[r.innNo];return !!inn&&inn.status==='live'&&sig(inn)===r.sig}
 export function redoBall(db,m){
  const r=REDO.get(m);if(!r||!canRedo(m))throw Error('Nothing to redo');

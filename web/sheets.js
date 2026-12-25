@@ -110,7 +110,7 @@ ${DKINDS.includes(k)?`<h3 class="sh">Delivery</h3><div class="opts">${[['legal',
  return s.done;
 }
 
-export function extrasSheet(type='wide',rules={}){
+export function extrasSheet(type='wide',rules={},{submit='Add to score'}={}){
  const st={type,n:0,src:'bat'};
  const s=openSheet('Extras',`<div id="ex"></div>`,{cls:'sm'});
  const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
@@ -121,7 +121,7 @@ export function extrasSheet(type='wide',rules={}){
   ${t==='noBall'&&st.n>0?`<h3 class="sh">Runs came from</h3><div class="opts">${[['bat','Bat'],['bye','Byes'],['legBye','Leg byes']].map(([v,l])=>chip('data-s',v,l,st.src===v)).join('')}</div>`:''}
   <p class="mini">${t==='wide'||t==='noBall'?`The wide / no-ball penalty (${t==='wide'?(rules?.wideRuns||1):(rules?.noBallRuns||1)} run${(t==='wide'?(rules?.wideRuns||1):(rules?.noBallRuns||1))>1?'s':''}) is added automatically. The ball is not counted.`:'Counted as a legal ball; no runs charged to the bowler.'}</p>
   <p class="mini" style="margin-top:6px;color:var(--acc-text)">For overthrows, tap the <b>OT</b> button on the scoring pad.</p>
-  <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="xgo">Add to score</button></div>`};
+  <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="xgo">${esc(submit)}</button></div>`};
  draw();
  s.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.t){st.type=b.dataset.t;st.n=0;draw()}else if(b.dataset.n!=null){st.n=+b.dataset.n;draw()}else if(b.dataset.s){st.src=b.dataset.s;draw()}
@@ -139,7 +139,7 @@ export function extrasSheet(type='wide',rules={}){
    2. Select how many runs were physically completed before the throw
    3. Optionally mark if this was on a Wide / No Ball / Bye / Leg Bye
    The app splits the runs correctly for batter stats and strike rotation.    */
-export function overthrowSheet(rules={}){
+export function overthrowSheet(rules={},{submit='Add to score'}={}){
  const st={delivery:'none',ran:0,ot:1,boundary:false,src:'bat'};
  const s=openSheet('Overthrow',`<div id="ot"></div>`,{cls:'sm'});
  const chip=(a,v,l,on)=>`<button type="button" class="opt${on?' on':''}" ${a}="${esc(v)}">${esc(l)}</button>`;
@@ -159,7 +159,7 @@ export function overthrowSheet(rules={}){
   ${st.delivery==='bye'||st.delivery==='legBye'?'<p class="mini warn">All runs go as extras (not charged to the bowler).</p>':''}
   ${st.delivery==='none'||(st.delivery==='noBall'&&st.src==='bat')?'<p class="mini">Runs are credited to the batter, but overthrow runs never count as a FOUR or SIX.</p>':''}
   <p class="mini warn" id="oterr" role="alert"></p>
-  <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="otgo">Add to score</button></div>`};
+  <div class="sheet-actions"><button class="btn" data-close>Cancel</button><button class="btn primary" id="otgo">${esc(submit)}</button></div>`};
  draw();
  s.body.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.dataset.del){st.delivery=b.dataset.del;draw()}
