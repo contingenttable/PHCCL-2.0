@@ -81,6 +81,7 @@ test('QR codes: every match, team and player page has a QR button, and the links
  const m=qrMatrix(pubUrl('team','Alpha'));assert.ok(m.n>=21);assert.ok([...Array(m.n).keys()].some(r=>m.dark(r,0)));
  load(mkDb());
  assert.match(VW.team('Alpha'),/data-act="qrshow" data-k="team" data-v="Alpha"/);
+ S.pub.schedule={teams:[{name:'Alpha',players:['New Joiner']}]};assert.match(VW.player('New Joiner'),/data-act="qrshow" data-k="player" data-v="New Joiner"/,'a squad player who has not played yet has a QR too');assert.ok(!/qrshow/.test(VW.player('Nobody Known')));S.pub.schedule=null;
  const {makeViewerActions}=await import('../viewer-actions.js');assert.equal(typeof makeViewerActions({notice(){},swapTab(){}}).qrshow,'function');
  const V2=await import('../views2.js');S.db=mkDb();assert.match(V2.team('t1'),/data-act="qrshow" data-k="team"/);
 });
