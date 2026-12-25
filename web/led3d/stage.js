@@ -39,7 +39,7 @@ export class Stage{
  }
  /* put a scene on. data: names, crests and figures from the event */
  load(id,data={}){
-  this.clear();const make=SCENES[id];if(!make)return false;
+  this.clear();const make=SCENES[id];if(!make)return false;this.jolt=[0,0];this.arena.power();this.arena.shade(1);this.rimA.color.set(0xb7ccff);this.rimB.color.set(0xffd39a);
   const g=this.G=new THREE.Group();this.S.add(g);Object.assign(this.V,{env:0,envK:.8,exp:1.12});this.C.roll=0;this.ball.press.scale.setScalar(1);this.ball._inv=null;this.ball.blur(new THREE.Vector3());this.ball.visible=true;this.ball.scale.setScalar(1);this.arena.visible=true;this.field.visible=true;this.light();
   const tl=this.tl=gsap.timeline({paused:true,defaults:{ease:'power2.out'}});
   const s=make({st:this,g,tl,C:this.C,V:this.V,M:this.M,P,ball:this.ball,data,T:THREE,cut:(t,o)=>tl.set(this.C,o,t),move:(t,d,o,ease='power2.inOut')=>tl.to(this.C,{...o,duration:d,ease},t)});
@@ -51,7 +51,7 @@ export class Stage{
   if(!this.scene)return;this.tl.time(t,true);this.scene.update?.(t);const {C,V,cam}=this;
   if(this.field.wind)this.field.wind.value=t;if(this.field.at)this.field.at.value.set(lerpTo(C.x,C.tx,.45),lerpTo(C.z,C.tz,.45));
   /* what fits a 16:9 picture always fits: a narrower screen sees more above and below, a wider one more at the sides */
-  const base=this.scene.wide||WIDE,f=C.fov*Math.PI/180;cam.fov=(this.aspect<base?2*Math.atan(Math.tan(f/2)*base/this.aspect):f)*180/Math.PI;cam.aspect=this.aspect;cam.position.set(C.x,C.y,C.z);cam.lookAt(C.tx,C.ty,C.tz);if(C.roll)cam.rotateZ(C.roll);cam.updateProjectionMatrix();
+  const base=this.scene.wide||WIDE,f=C.fov*Math.PI/180;cam.fov=(this.aspect<base?2*Math.atan(Math.tan(f/2)*base/this.aspect):f)*180/Math.PI;cam.aspect=this.aspect;cam.position.set(C.x+this.jolt[0],C.y+this.jolt[1],C.z);cam.lookAt(C.tx+this.jolt[0]*.6,C.ty+this.jolt[1]*.6,C.tz);if(C.roll)cam.rotateZ(C.roll);cam.updateProjectionMatrix();
   this.S.environmentRotation.set(V.env*.3,V.env,0);this.S.environmentIntensity=V.envK;this.R.toneMappingExposure=V.exp;
   this.post?this.post.render():this.R.render(this.S,cam);
  }

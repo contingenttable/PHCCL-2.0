@@ -31,6 +31,12 @@ html:has(.led-root){overflow:hidden;scrollbar-gutter:auto}
 .led-team{position:relative;align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(.8*var(--u));min-width:0;min-height:0;padding:calc(1.4*var(--u)) calc(2*var(--u));background:var(--sb-panel);border-top:calc(.35*var(--u)) solid transparent;overflow:hidden}
 .led-team.on,.led-team.win{border-top-color:var(--sb-acc)}
 .led-team .av{--s:calc(7.5*var(--u))}
+/* a logo or the initials stand on their own: no ring, no border, no plate, anywhere on the board or in the animations (led-logo.js takes a plain background away) */
+:is(.led-root,.led-show,.ledlab) .av.team-mark{border:0!important;outline:0!important;box-shadow:none!important;padding:0!important}
+:is(.led-root,.led-show,.ledlab) .av.photo{background:none!important}
+:is(.led-root,.led-show,.ledlab) .av.photo img{padding:0!important;background:none!important;object-fit:cover!important}
+:is(.led-root,.led-show,.ledlab) .av.photo.cut{overflow:visible!important;border-radius:0!important}
+:is(.led-root,.led-show,.ledlab) .av.photo.cut img{object-fit:contain!important;border-radius:0!important}
 .led-tn{max-width:100%;font-size:max(18px,2.8*var(--u));font-weight:800;text-align:center;overflow-wrap:break-word;line-height:1.1;text-transform:uppercase;letter-spacing:.01em;text-wrap:balance}
 .led-sc{--fs:min(12*var(--u),36*var(--u)/var(--w,2.4));font-size:calc(var(--fs));line-height:.95;font-weight:800;letter-spacing:-.035em;font-variant-numeric:tabular-nums;white-space:nowrap;color:#C3CCDA}
 .led-team.on .led-sc,.led-team.win .led-sc{color:#F7F6F2}
@@ -98,7 +104,7 @@ html:has(.led-root){overflow:hidden;scrollbar-gutter:auto}
 
 /* before the start: both sides at full size, and the clock */
 .led-root[data-state=soon] .led-team{gap:calc(1.6*var(--u))}
-.led-root[data-state=soon] .led-team .av{--s:calc(14*var(--u));box-shadow:0 0 0 calc(.35*var(--u)) var(--sb-deep)}
+.led-root[data-state=soon] .led-team .av{--s:calc(14*var(--u))}
 .led-root[data-state=soon] .led-tn{font-size:max(20px,3.6*var(--u))}
 .led-root[data-state=soon] .led-vs{font-size:max(18px,3*var(--u))}
 .led-bot.led-pre{display:flex;flex-wrap:wrap;justify-content:center;align-items:stretch}.led-pre .led-stats div{flex:none}

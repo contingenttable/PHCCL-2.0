@@ -1,6 +1,6 @@
 /* Face-off on the LED board before a match: the two crests charge at each other, clash twice, and stand off either side of VS with their record.
    led-show.js plays it when the 3D version cannot run.
-   A side without a logo fights with its initials, in the same gold ring. */
+   A side without a logo fights with its initials. */
 import {esc} from './util.js';
 import {burst} from './led-art.js';
 

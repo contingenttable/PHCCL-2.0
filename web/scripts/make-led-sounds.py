@@ -191,3 +191,48 @@ def score(parts,s,hits):
 save('achieve',hall(score([(0,1.1,[43,50,55,59,62],1100),(.85,1.2,[48,55,60,64,67],1500),(1.75,3.2,[43,50,55,62,67,71,74],2300)],5.2,((0,98,.7),(.85,65.4,.7),(1.62,98,.4),(1.75,98,1))),.32,2.6),trim=6.2,rate='128k',peak=.8,fade=1.2)
 save('triumph',hall(score([(0,1.3,[41,48,53,57,60],1300),(1.1,1.3,[43,50,55,59,62],1500),(2.2,1.3,[45,52,57,60,64],1700),(3.2,1.2,[41,53,57,60,65],2000),(4.2,4.6,[36,48,55,60,64,67,72,76],2700)],9.4,((0,87.3,.7),(1.1,98,.7),(2.2,110,.7),(3.2,87.3,.6),(3.7,98,.4),(3.95,98,.5),(4.2,65.4,1.2),(6.2,65.4,.4))),.34,2.8),trim=10,rate='128k',peak=.82,fade=1.6)
 save('duel',hall(score([(0,2.4,[38,45,50],700),(2.1,2.4,[36,43,51,55],900)],5,((0,73.4,1),(1.05,73.4,.5),(1.4,73.4,.6),(2.1,65.4,1),(3.1,65.4,.4))),.3,2.4),trim=5.4,peak=.78,fade=1)
+# ---------- the match opening: 17.6 s on a beat of .6 s. War drums, a low engine of strings and brass, air pulled in before each blow. ----------
+def lamp():
+    """a big switch thrown far up a mast, and the hum that follows"""
+    x=st(1.5);put(x,modes(.6,[71,143,388,911],[.16,.1,.05,.02],[1.2,.8,.5,.35],bend=2),0);put(x,felt(.07,3200,.008),0,1.6);t=t_(1.3);h=np.tanh(3*np.sin(2*np.pi*100*t))*np.exp(-t/.4);put(x,band(h,90,2400),.02,.16);return x
+save('lamp',hall(lamp(),.45,2.6),trim=2.4)
+def flame():
+    s=1.7;x=st(s);t=t_(s);e=np.minimum(1,t/.035)*np.where(t<.7,1,np.exp(-(t-.7)/.2))
+    for p in (-.6,.6): put(x,(band(noise(s),45,420)*1.5+band(noise(s),420,2600)*.4*(1+.5*band(noise(s),hi=18)*6))*e,0,.6,p)
+    return x
+save('flame',hall(flame(),.2,1.5),trim=2.4,peak=.8)
+def drum(f=62,g=1):
+    x=np.zeros(n_(1.3));a=modes(1.2,[f,f*1.59,f*2.14,f*2.65],[.34,.2,.13,.09],[1.5,.7,.42,.25],bend=2.5);x[:len(a)]+=a;b=felt(.12,1500,.02);x[:len(b)]+=b*1.5;return x*g
+def braam(ns,s):
+    """low brass that opens its bell: many detuned saws through a filter that rises and closes"""
+    x=st(s);t=t_(s);cut=(lambda k:k)(np.minimum(1,t/.12)*np.exp(-t/(s*.55)))
+    for n in ns:
+        for v in range(6):
+            f=mid(n)*2**(R.normal(0,8)/1200);saw=2*((f*t+R.uniform())%1)-1;lo=band(saw,hi=260);hi=band(saw,260,2100);put(x,np.tanh((lo+hi*cut*1.5)*1.2)*env(s,.03,s*.6,1),0,.09,R.uniform(-.8,.8))
+    return x
+def opening():
+    B=.6;s=17.6;x=st(s+1.6)
+    def add(y,at,g=1):
+        i=n_(at);k=min(len(y),len(x)-i);x[i:i+k]+=y[:k]*g
+    hit=lambda at,g=1:(put(x,drum(55),at,g,-.15),put(x,drum(73),at+.012,g*.7,.25),add(boom(1.6),at,g*.5))
+    # dark: a drone and a pulse under the lamps
+    t=t_(3);d=st(3)
+    for f,p in ((36.7,0),(55,-.5),(55.3,.5),(73.4,.2)): put(d,np.tanh(2*np.sin(2*np.pi*f*t))*env(3,1.4,.25)*.2,0,1,p)
+    add(d,0)
+    for i in (1,2,3): put(x,drum(49),i*B,.55+.12*i)
+    # engine from 3.0 to 11.4: sixteenths of low strings, war drums on the beat with a push before every second bar
+    for b in range(5,19):
+        at=b*B;put(x,drum(58 if b%2 else 49),at,.8,-.1)
+        for q,g in ((.25,.22),(.5,.4),(.75,.3)): put(x,drum(98,g),at+q*B,1,.45 if q==.5 else -.45)
+    root=lambda at:38 if at<7.7 else 34 if at<9.5 else 36
+    a=3.0
+    while a<11.35:
+        i=round((a-3)/(B/4));n=root(a)+(12 if i%4==2 else 0);put(x,strings([n,n+7],.17,1500+110*(i%8),.006)[:,0]*(1.25 if i%4==0 else .8),a,1.5,-.35 if i%2 else .35);a+=B/4
+    for at,ns in ((3.0,[26,38,45]),(4.8,[26,38,45,50]),(6.6,[29,41,48]),(7.8,[22,34,41,46]),(9.6,[24,36,43,48])): add(braam(ns,1.7),at,1.1);hit(at,1)
+    # everything stops for a breath, a roll runs up, then they meet
+    r=roll(1.1);add(r[:n_(1.2)]*np.linspace(1,.4,n_(1.2))[:,None],11.45,.8);w=whoosh(1.2,.96,(90,2600),1.2);add(w,11.4,.9)
+    hit(12.6,1.5);add(braam([26,38,45,50,57],4.6),12.6,1.5);add(metal(3,131,1.4),12.6,.5)
+    for at,ns,br in ((12.65,[38,45,50,57,62],2100),(14.4,[34,46,53,58,65],2100),(15.6,[36,48,55,60,67],2300)): add(strings(ns,2.4 if at<15 else 2.8,br,.08),at,1.2);add(choir([n for n in ns if n>=50],2.2),at,1)
+    for at,g in ((13.8,.7),(14.1,.45),(14.4,1),(15.0,.5),(15.3,.5),(15.6,1),(16.2,1.1)): put(x,drum(55),at,g);put(x,timp(73.4),at,.4*g)
+    return x
+save('opening',hall(opening(),.16,1.9),trim=18.6,rate='128k',peak=.86,fade=1.6)

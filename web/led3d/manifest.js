@@ -1,14 +1,14 @@
 /* The event list of the LED board: one line for each thing that can happen, shared by the pictures, the sound, the queue, the settings and the gallery.
    No three.js here, so the board can read it before (or without) the 3D part. docs/LED-SHOW.md explains how to add an event. */
 /* the instant that matters in each scene, in ms from its start */
-export const HIT={strike:750,four:950,six:2900,bowled:1450,caught:1750,lbw:1150,run_out:1450,stumped:1350,hit_wicket:1300,other:700,hattrick:[700,1150,1600],clash:[1750,3050],toss:1700,nb:850,fh:1150};
+export const HIT={strike:750,four:950,six:2900,bowled:1450,caught:1750,lbw:1150,run_out:1450,stumped:1350,hit_wicket:1300,other:700,hattrick:[700,1150,1600],clash:[1750,3050],open:{lamps:[600,1200,1800,2100,2400],run:3000,stumps:4800,bat:6600,a:7800,b:9600,clash:12600},toss:1700,nb:850,fh:1150};
 /* the lighter version (led-moments.js) hits at other times; the sound follows it through these */
 export const LITE_HIT={six:1550,four:1600,bowled:1350,run_out:1350,stumped:1250,hit_wicket:1150,lbw:1050,caught:1850,other:800};
 
 export const GROUPS={boundary:'Fours and sixes',wicket:'Wickets',milestone:'Milestones',extra:'Extras',match:'Match and ceremony'};
 
 /* Sound files, led3d/audio/<name>.mp3. All made by scripts/make-led-sounds.py. */
-export const SOUNDS={bat:'Bat on tennis ball',batbig:'Full-blooded hit',bounce:'Ball bounce',grass:'Ball through grass',stumps:'Stumps knocked over',bails:'Bails off',pad:'Ball on pad',catch:'Ball into hands',step:'Shoe on the crease',coin:'Coin toss',whoosh:'Short whoosh',rise:'Rising air',boom:'Deep impact',metal:'Metal set down',clash:'Two crests meet',gleam:'Light over metal',tick:'Countdown beat',tension:'Heartbeat',roll:'Timpani roll',roar:'Stadium roar',cheer:'Short cheer',ooh:'Crowd gasp',applause:'Applause',achieve:'Achievement theme',triumph:'Trophy theme',duel:'Rivalry theme'};
+export const SOUNDS={bat:'Bat on tennis ball',batbig:'Full-blooded hit',bounce:'Ball bounce',grass:'Ball through grass',stumps:'Stumps knocked over',bails:'Bails off',pad:'Ball on pad',catch:'Ball into hands',step:'Shoe on the crease',coin:'Coin toss',whoosh:'Short whoosh',rise:'Rising air',boom:'Deep impact',metal:'Metal set down',clash:'Two crests meet',gleam:'Light over metal',tick:'Countdown beat',tension:'Heartbeat',roll:'Timpani roll',roar:'Stadium roar',cheer:'Short cheer',ooh:'Crowd gasp',applause:'Applause',achieve:'Achievement theme',triumph:'Trophy theme',duel:'Rivalry theme',opening:'Match opening score',lamp:'Floodlight switched on',flame:'Flame jet'};
 
 /* id: [title, length ms, caption ms, priority 1-9, group, cues].  A cue is [sound, anchor, seconds from it, loudness]; anchor 0 = start, 's' = the strike, 'h' = the hit. */
 const rows={
@@ -37,16 +37,18 @@ const rows={
  toss:['Toss',5000,2300,3,'match',[['coin',0,0,.9],['metal',0,2.2,.4]]],
  lineup:['Playing XI',9000,900,3,'match',[['whoosh',0,.2,.4],['metal',0,1,.45],['applause',0,1.3,.35]]],
  countdown:['Countdown',10000,400,9,'match',[...Array(10)].map((_,i)=>['tick',0,i+.12,i>6?.95:.7]).concat([['rise',0,7.6,.5]])],
- face:['Face-off',9000,4300,2,'match',[['duel',0,.2,.6],['whoosh',0,1.2,.4],['clash',0,1.75,.65],['roll',0,1.8,.35],['clash',0,3.05,.85],['boom',0,3.05,.7],['cheer',0,3.2,.55]]],
+ face:['Match opening',17600,13500,2,'match',[['opening',0,0,1],...[.6,1.2,1.8,2.1,2.4].map((t,i)=>['lamp',0,t,.5+i*.1]),['whoosh',0,2.45,.5],['whoosh',0,4.2,.5],['stumps',0,4.8,1],['roar',0,4.9,.4],['batbig',0,6.6,1],['whoosh',0,7.0,.6],['clash',0,7.8,.5],['flame',0,7.82,.7],['clash',0,9.6,.5],['flame',0,9.62,.7],['whoosh',0,11.9,.55],['clash',0,12.6,.9],['boom',0,12.6,.8],['flame',0,12.7,.8],['roar',0,12.7,.75],['applause',0,14.2,.4]]],
  wide:['Wide',2900,700,1,'extra',[['whoosh',0,.45,.5],['step',0,.9,.25]]],
  nb:['No ball',2900,1000,2,'extra',[['step','h',0,.9],['boom','h',.02,.25],['ooh','h',.12,.25]]],
  fh:['Free hit',3300,900,4,'extra',[['whoosh',0,.3,.35],['metal',0,.8,.4],['batbig','h',0,.85],['cheer','h',.1,.45]]],
 };
+/* the light picture of the opening is shorter and has a sound track of its own */
+const LITE_CUES={face:[['duel',.2,.6],['whoosh',1.2,.4],['clash',1.75,.65],['roll',1.8,.35],['clash',3.05,.85],['boom',3.05,.7],['cheer',3.2,.55]]};
 const LITE={bowled:'wkt',caught:'wkt',lbw:'wkt',run_out:'wkt',stumped:'wkt',hit_wicket:'wkt',other:'wkt',hattrick:'wkt',four:'four',six:'six',wide:'wide',nb:'nb',fh:'fh',victory:'win',champion:'win',tie:'win',face:'',lineup:'',countdown:''};
-export const EVENTS=Object.fromEntries(Object.entries(rows).map(([id,[label,ms,cap,pr,group,cues]])=>[id,{id,label,ms,cap,pr,group,cues,band:group==='extra',lite:LITE[id]??'mile',
+export const EVENTS=Object.fromEntries(Object.entries(rows).map(([id,[label,ms,cap,pr,group,cues]])=>[id,{id,label,ms,cap,pr,group,cues,band:group==='extra',full:id==='face',lite:LITE[id]??'mile',
  hit:({wide:900,hattrick:1600,toss:HIT.toss}[id]??(typeof HIT[id]==='number'?HIT[id]:1000))}]));
 /* when each sound of an event plays, in seconds from the start. lite: the times of the lighter picture */
 export function cuesOf(id,lite=false){
- const e=EVENTS[id];if(!e)return[];const strike=lite?.32:HIT.strike/1000,full=(typeof HIT[id]==='number'?HIT[id]:e.hit)/1000,hit=lite&&LITE_HIT[id]?LITE_HIT[id]/1000:full;
+ const e=EVENTS[id];if(!e)return[];if(lite&&LITE_CUES[id])return LITE_CUES[id].map(([s,at,g])=>({s,at,g}));const strike=lite?.32:HIT.strike/1000,full=(typeof HIT[id]==='number'?HIT[id]:e.hit)/1000,hit=lite&&LITE_HIT[id]?LITE_HIT[id]/1000:full;
  return e.cues.map(([s,a,at,g])=>({s,at:Math.max(0,a==='s'?strike+at:a==='h'?hit+at:lite&&LITE_HIT[id]&&at>1?at+hit-full:at),g}));
 }

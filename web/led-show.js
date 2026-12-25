@@ -7,6 +7,7 @@ import {LedQueue} from './led-queue.js';
 import {takeFeed,tossEvent,xiEvents} from './led-events.js';
 import {liteHtml,MOMENT_MS} from './led-moments.js';
 import {led} from './led-settings.js';
+import {logoOf,cleanLogos} from './led-logo.js';
 import {play,hush,wake,setSound} from './led-sound.js';
 import {esc,hue,initials} from './util.js';
 
@@ -54,9 +55,7 @@ function drop3d(){const s=stage;stage=null;cancelAnimationFrame(raf);try{s?.disp
 function fit(){if(!stage||!cur||cur.lite)return;const c=el('.ls-gl'),d=Math.min(devicePixelRatio||1,2);stage.resize(c.clientWidth*d,c.clientHeight*d)}
 
 /* ---------- one moment ---------- */
-const images=new Map();
-const picture=src=>{if(!src)return null;let i=images.get(src);if(!i){i=new Image();i.src=src;images.set(src,i);if(images.size>12)images.delete(images.keys().next().value)}return i.complete&&i.naturalWidth?i:null};
-const badge=n=>{const t=ctx?.teams?.find(x=>x.name===n)||{name:n};return{img:picture(t.logo),initials:initials(t.name),color:`hsl(${hue(t.name||'')} 48% 22%)`}};
+const badge=n=>{const t=ctx?.teams?.find(x=>x.name===n)||{name:n};const l=logoOf(t.logo);return{name:t.name||'',hue:l?.hue??hue(t.name||''),img:l?.img||null,round:!!l?.round,initials:initials(t.name),color:`hsl(${l?.hue??hue(t.name||'')}, 45%, 24%)`}};
 const dataOf=e=>{const [a,b]=(ctx?.teams||[]).map(t=>t.name),side=e.side||a;return{a:badge(side),b:badge(side===a?b:a),count:e.count,word:e.word==='Maximum'?'MAXIMUM':''}};
 const factHtml=e=>[...(e.facts||[]),...(e.pips&&e.id!=='maiden'?[['4','fours'],['6','sixes']].map(([p,l])=>[e.pips.filter(x=>x===p).length,l]).filter(([n])=>n):[])].map(([v,l])=>`<span class="ls-fact"><b>${esc(v)}</b>${l?` <span class="ls-s">${esc(l)}</span>`:''}</span>`).join('');
 const capHtml=e=>`<div class="ls-who"><strong>${esc(e.name||e.word)}</strong>${e.note?`<span class="ls-s">${esc(e.note)}</span>`:''}</div>${factHtml(e)}`;
@@ -81,17 +80,17 @@ function pump(){
   const pair=e.id==='nb'&&e.free&&q.list[0]?.id==='fh';if(pair)q.next(Date.now()),cur.e=q.now,cur.def=EVENTS.fh;
   const h=liteHtml(cur.e,{crest:cur.e.side?(ctx?.teams?.find(t=>t.name===cur.e.side)?.crest||''):''});
   if(!h){cur=null;q.now=null;return pump()}
-  cur.ms=MOMENT_MS[h.kind];el('.ls-lite').innerHTML=h.html;play(cur.e.id,0,true);later(cur.ms,()=>{el('.ls-lite').innerHTML='';finish()});return;
+  cur.ms=MOMENT_MS[h.kind];el('.ls-lite').innerHTML=h.html;cleanLogos(el('.ls-lite'));play(cur.e.id,0,true);later(cur.ms,()=>{el('.ls-lite').innerHTML='';finish()});return;
  }
  cur.ms=e.id==='countdown'?e.count*1000:def.ms;
  {const b=el('.ls-box');cur.strip=def.band&&(b.hidden||b.classList.contains('band'))}
  wipe(cur.strip,()=>{
-  if(!cur||cur.e!==e)return;const box=el('.ls-box'),cap=el('.ls-cap'),xi=el('.ls-xi');box.hidden=false;box.classList.toggle('band',def.band);cap.innerHTML='';xi.hidden=!e.xi;if(e.xi)xi.innerHTML=xiHtml(e.xi);
+  if(!cur||cur.e!==e)return;const box=el('.ls-box'),cap=el('.ls-cap'),xi=el('.ls-xi');box.hidden=false;box.classList.toggle('band',def.band);box.classList.toggle('full',!!def.full);box.classList.remove('told');cap.innerHTML='';xi.hidden=!e.xi;if(e.xi)xi.innerHTML=xiHtml(e.xi);
   if(!shown)bug(true);
   fit();
   try{stage.load(e.id,dataOf(e));stage.at(0)}catch(x){console.warn(x);why=String(x.message);worst=3;drop3d();box.hidden=true;finish();return}
   const t0=cur.t0=performance.now();cur.marks=[];play(e.id);
-  later(def.cap,()=>{cur.told=true;cap.innerHTML=capHtml(e);bug(true)});
+  later(def.cap,()=>{cur.told=true;box.classList.add('told');cap.innerHTML=capHtml(e);bug(true)});
   later(cur.ms,over);
   const loop=n=>{if(!stage||cur?.e!==e)return;cur.marks.push(n);if(cur.marks.length===45&&pace(cur.marks)>30&&led().quality==='auto'){stage.scale=.66;fit()}
    if(!cur.left&&!held)stage.at(Math.min((n-t0)/1000,cur.ms/1000));raf=requestAnimationFrame(loop)};raf=requestAnimationFrame(loop);
@@ -123,7 +122,7 @@ function rest(){
   q.push(t==='face'?[{key:`face:${n}`,id:'face',word:'',name:ctx.teams.map(x=>x.name).join(' v '),note:ctx.record||'',facts:[]}]:t==='toss'?[{...tossEvent(s),key:`toss:${n}`}]:xiEvents(s).map(e=>({...e,key:`${e.key}:${n}`})),n);
   if(t==='face'&&(!stage||level()==='lite')){q.clear();liteFace();return}pump()},wait);
 }
-function liteFace(){if(still()||!ctx.face)return rest();cur={e:{id:'face',key:'face'},def:EVENTS.face,lite:true,timers:[],began:Date.now(),ms:9200};note('face','light');el('.ls-lite').innerHTML=ctx.face;play('face');later(9200,()=>{el('.ls-lite').innerHTML='';finish()})}
+function liteFace(){if(still()||!ctx.face)return rest();cur={e:{id:'face',key:'face'},def:EVENTS.face,lite:true,timers:[],began:Date.now(),ms:9200};note('face','light');el('.ls-lite').innerHTML=ctx.face;cleanLogos(el('.ls-lite'));play('face',0,true);later(9200,()=>{el('.ls-lite').innerHTML='';finish()})}
 
 /* ---------- called after every redraw of the board (led-motion.js) ---------- */
 /* returns how long the board stays covered, so its own numbers turn when they can be seen */
@@ -132,7 +131,7 @@ export function showLed(on){
  const f=takeFeed();build();
  if(f){
   if(ctx&&ctx.id!==f.id){stop();shown='';ambient=0;step=0}
-  ctx=f;for(const t of f.teams||[])picture(t.logo);
+  ctx=f;for(const t of f.teams||[])logoOf(t.logo);
   if(f.cancel?.length&&q.cancel(f.cancel)&&cur)over();
   if(led().anim)q.push(f.events||[],Date.now());
   if(f.state!=='soon')clearTimeout(idle);
@@ -168,3 +167,4 @@ if(globalThis.document&&globalThis.addEventListener){
 }
 /* for the tests: how far the scene is, and a way to stand still */
 let held=false;if(globalThis.PHCCL_LED_DEBUG)globalThis.phcclLed=Object.assign(director,{clock:()=>cur?.t0?performance.now()-cur.t0:-1,hold(v){held=v},draw:t=>stage?.at(t)});
+globalThis.addEventListener?.('phccl:ledlogo',()=>{cleanLogos(document.querySelector('.led-root'));if(layer)cleanLogos(layer)});

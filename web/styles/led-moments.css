@@ -84,7 +84,7 @@
 
 /* VICTORY: the crest, the name, and gold ribbon coming down */
 .win .lm-in{align-items:center;text-align:center}
-.lm-crest{width:max-content;margin:0 auto;padding:calc(.7*var(--u));border:calc(.5*var(--u)) solid var(--sb-acc);border-radius:50%;animation:lmcrest 1s calc(.55s + var(--age)) cubic-bezier(.2,1.3,.4,1) backwards}
+.lm-crest{width:max-content;margin:0 auto;animation:lmcrest 1s calc(.55s + var(--age)) cubic-bezier(.2,1.3,.4,1) backwards}
 .lm-crest .av{--s:calc(16*var(--u));display:grid}
 @keyframes lmcrest{from{opacity:0;transform:scale(.3) rotate(-25deg)}}
 .lm-team{position:relative;--fd:2.6s;display:block;margin-top:calc(2.4*var(--u));font-size:min(11*var(--u),84*var(--u)/(var(--c)*.6));line-height:1.05;font-weight:800;letter-spacing:-.025em;animation:lmopen 1.1s calc(1s + var(--age)) var(--ease) backwards}

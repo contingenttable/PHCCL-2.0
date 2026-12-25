@@ -2,6 +2,7 @@
    The board is drawn afresh each time the score changes, so this compares the new board with what the last one showed and animates the difference.
    Nothing here is needed to read the board. Only transform and opacity move, so a TV stick can keep up. */
 import {showLed} from './led-show.js';
+import {cleanLogos} from './led-logo.js';
 import {paint} from './led-sound.js';
 const OUT='cubic-bezier(.16,1,.3,1)',BACK='cubic-bezier(.3,1.5,.5,1)';
 const still=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,7 +32,7 @@ export function ledMotion(view){
  if(view?.querySelector('[data-ledlab]')){last=null;import('./led-lab.js').then(m=>m.mountLab(view)).catch(console.error);return}
  if(view?.querySelector('[data-sim]')){last=null;import('./led-panel.js').then(m=>{m.startSim();m.openPanel()}).catch(console.error);return}
  const root=view?.querySelector('.led-root[data-id]');if(!root){if(last||view)showLed(null);last=null;return}
- paint(root);
+ paint(root);cleanLogos(root);
  const now=read(root),was=last;last=now;
  const {left,strip}=showLed(root),m=left>0;
  if(still()||!root.animate)return;

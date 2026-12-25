@@ -85,14 +85,30 @@ export function hands(M,{gloves=false}={}){
 }
 
 /* ---- the podium ---- */
-/* a team's crest on a struck metal medal. img: a loaded image, or null for the initials on the team's own colour */
-export function crest(M,{img=null,initials='',color='#234'},{back=null}={}){
- const o=new THREE.Group(),face=x=>texture(512,512,(g,w)=>{g.fillStyle=x.color||'#234';g.fillRect(0,0,w,w);if(x.img){const s=Math.min(w/x.img.width,w/x.img.height)*.94;g.fillStyle='#fff';g.fillRect(0,0,w,w);g.drawImage(x.img,(w-x.img.width*s)/2,(w-x.img.height*s)/2,x.img.width*s,x.img.height*s)}else{g.fillStyle='rgba(0,0,0,.18)';g.beginPath();g.arc(w/2,w/2,w*.4,0,7);g.fill();g.fillStyle='#fff';g.font=`800 ${x.initials.length>2?170:216}px Manrope,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(x.initials,w/2,w/2+10)}});
- const front={img,initials,color};
- o.add(mesh(keep('rim',()=>{const g=lathe([[.86,.075],[.875,.1],[.93,.115],[.985,.1],[1,.06],[1,-.06],[.985,-.1],[.93,-.115],[.875,-.1],[.86,-.075]].reverse(),96);g.rotateX(Math.PI/2);return g}),M.goldEdge));
- for(const [s,f] of [[1,front],[-1,back||front]]){const d=mesh(keep('disc',()=>new THREE.CircleGeometry(.87,72)),new THREE.MeshStandardMaterial({map:face(f),roughness:.36,metalness:.25,envMapIntensity:.7}));d.position.z=s*.07;if(s<0)d.rotation.y=Math.PI;o.add(d)}
- /* a milled edge */
- const n=72,t=new THREE.InstancedMesh(keep('mill',()=>new THREE.BoxGeometry(.018,.035,.12)),M.gold,n),q=new THREE.Object3D();for(let i=0;i<n;i++){const a=i/n*Math.PI*2;q.position.set(Math.cos(a)*1.004,Math.sin(a)*1.004,0);q.rotation.z=a;q.updateMatrix();t.setMatrixAt(i,q.matrix)}o.add(t);return o;
+/* a team's logo, two units tall, with nothing round it. A clean logo (led-logo.js) is cut out of solid metal along its own outline; any other picture is a plain
+   disc of itself; a team without a logo gets its initials in metal, in its own colour. coin: struck on a gold coin, for the toss. */
+export function crest(M,{img=null,round=false,initials='',color='#234'},{back=null,coin=false}={}){
+ const o=new THREE.Group(),C=color,ink=(g,w,x)=>{g.font=`800 ${x.initials.length>2?190:236}px Manrope,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(x.initials,w/2,w/2+12)};
+ const fit=(g,w,x,k)=>{const s=w*k/Math.max(x.img.width,x.img.height);g.drawImage(x.img,(w-x.img.width*s)/2,(w-x.img.height*s)/2,x.img.width*s,x.img.height*s)};
+ const std=o=>new THREE.MeshStandardMaterial({roughness:.36,metalness:.2,envMapIntensity:.7,...o}),disc=()=>keep('disc',()=>new THREE.CircleGeometry(1,96)),plate=()=>keep('plate',()=>new THREE.PlaneGeometry(2,2));
+ if(coin){
+  const b=mesh(keep('coin',()=>{const g=new THREE.CylinderGeometry(1,1,.14,96);g.rotateX(Math.PI/2);return g}),M.gold);o.add(b);
+  for(const [s,x] of [[1,{img,round,initials}],[-1,back||{img,round,initials}]]){const d=mesh(disc(),std({map:texture(512,512,(g,w)=>{if(x.img){if(x.round){g.beginPath();g.arc(w/2,w/2,w*.36,0,7);g.clip()}fit(g,w,x,.74)}else{g.fillStyle='#241806';ink(g,w,x)}}),transparent:true,alphaTest:.02}),false);d.position.z=s*.074;if(s<0)d.rotation.y=Math.PI;o.add(d)}
+  return o;
+ }
+ if(img&&!round){
+  /* the outline, stacked into a solid 12 cm thick; the sides are the logo's own colours in shadow */
+  const map=texture(512,512,(g,w)=>fit(g,w,{img},1)),edge=std({map,color:0x6d6d78,metalness:.6,alphaTest:.55,side:THREE.DoubleSide}),n=9;map.kept=false;
+  for(let i=0;i<n;i++){const m=mesh(plate(),edge);m.position.z=(i/(n-1)-.5)*.11;m.castShadow=i===0;o.add(m)}
+  for(const s of [1,-1]){const f=mesh(plate(),std({map,transparent:true,alphaTest:.08}),false);f.position.z=s*.058;if(s<0)f.rotation.y=Math.PI;o.add(f)}
+  return o;
+ }
+ /* no logo: the initials themselves, in metal, enamelled in the team's colour */
+ if(!img&&[...initials].every(c=>TYPE.glyphs[c])&&initials.trim()){const c=new THREE.Color(C),h={};c.getHSL(h);c.setHSL(h.h,Math.min(.8,h.s*1.5),.3);const l=word(initials,[std({color:c,metalness:.45,roughness:.3,envMapIntensity:1.2}),M.goldEdge],{depth:.26,track:.04}),k=Math.min(1.45,1.95/l.width);l.scale.setScalar(k);l.position.set(0,-k/2,-.13*k);o.add(l);return o}
+ const face=texture(512,512,(g,w)=>{g.fillStyle=C;g.fillRect(0,0,w,w);if(img){const s=w/Math.min(img.width,img.height);g.drawImage(img,(w-img.width*s)/2,(w-img.height*s)/2,img.width*s,img.height*s)}else{g.fillStyle='#fff';ink(g,w,{initials})}});
+ const side=mesh(keep('puck',()=>{const g=new THREE.CylinderGeometry(1,1,.11,96,1,true);g.rotateX(Math.PI/2);return g}),std({color:new THREE.Color(C).multiplyScalar(.6),metalness:.6}));o.add(side);
+ for(const s of [1,-1]){const d=mesh(disc(),std({map:face}));d.position.z=s*.055;if(s<0)d.rotation.y=Math.PI;o.add(d)}
+ return o;
 }
 /* the cup: 1 unit tall on a two-step plinth */
 export function trophy(M){

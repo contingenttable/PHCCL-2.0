@@ -12,7 +12,6 @@
 .lf-crest{--far:calc(29*var(--u));position:absolute;left:50%;top:40%;width:max-content;transform:translate(-50%,-50%) translateX(var(--rest))}
 .lf-crest.l{--rest:calc(var(--far)*-1);--d:-1}.lf-crest.r{--rest:var(--far);--d:1}
 .lf-crest .av{--s:calc(21*var(--u));display:grid;box-shadow:none;transition:none}
-.lf-crest{padding:calc(.8*var(--u));border-radius:50%;background:var(--sb-acc)}.lf-crest.r{background:#0B1120}
 /* walk in, wind up, first clash, circle back, the big one, stand off */
 .lf-crest{animation:lfcharge 3.6s calc(.5s + var(--age)) linear backwards}
 @keyframes lfcharge{

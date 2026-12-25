@@ -11,9 +11,10 @@ const FILE={
  boom:new URL('./led3d/audio/boom.mp3',import.meta.url),metal:new URL('./led3d/audio/metal.mp3',import.meta.url),clash:new URL('./led3d/audio/clash.mp3',import.meta.url),gleam:new URL('./led3d/audio/gleam.mp3',import.meta.url),
  tick:new URL('./led3d/audio/tick.mp3',import.meta.url),tension:new URL('./led3d/audio/tension.mp3',import.meta.url),roll:new URL('./led3d/audio/roll.mp3',import.meta.url),roar:new URL('./led3d/audio/roar.mp3',import.meta.url),
  cheer:new URL('./led3d/audio/cheer.mp3',import.meta.url),ooh:new URL('./led3d/audio/ooh.mp3',import.meta.url),applause:new URL('./led3d/audio/applause.mp3',import.meta.url),achieve:new URL('./led3d/audio/achieve.mp3',import.meta.url),
- triumph:new URL('./led3d/audio/triumph.mp3',import.meta.url),duel:new URL('./led3d/audio/duel.mp3',import.meta.url)};
+ triumph:new URL('./led3d/audio/triumph.mp3',import.meta.url),duel:new URL('./led3d/audio/duel.mp3',import.meta.url),
+ opening:new URL('./led3d/audio/opening.mp3',import.meta.url),lamp:new URL('./led3d/audio/lamp.mp3',import.meta.url),flame:new URL('./led3d/audio/flame.mp3',import.meta.url)};
 export const fileOf=n=>FILE[n];
-const TRIM={roar:.8,cheer:.75,ooh:.8,achieve:.8,triumph:.85,duel:.75,tension:.8,boom:.85,metal:.8,clash:.8};   // steady sounds feel louder than knocks
+const TRIM={roar:.8,cheer:.75,ooh:.8,achieve:.8,triumph:.85,duel:.75,opening:.8,flame:.8,tension:.8,boom:.85,metal:.8,clash:.8};   // steady sounds feel louder than knocks
 
 let ctx=null,out=null,bus=null,buffers=new Map(),loading=null;
 const ready=()=>{if(ctx)return ctx;const A=globalThis.AudioContext||globalThis.webkitAudioContext;if(!A)return null;ctx=new A({latencyHint:'interactive'});
