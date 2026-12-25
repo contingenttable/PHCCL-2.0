@@ -1,13 +1,13 @@
 /* Shared player card — the ONE player tile used by the Teams-tab Player directory AND each team's Squad tab,
    so a player looks identical everywhere. Pure render functions; every dynamic value is escaped. */
-import {esc,icon,fx} from './util.js';
+import {esc,icon,fx,roleIcon} from './util.js';
+export {roleIcon};
 import {av} from './ui.js';
 import {S} from './state.js';
 import {resolveLinkedPlayer} from './identity.js';
 
 export const hue=s=>[...s].reduce((h,c)=>(h*31+c.charCodeAt(0))%360,0);
 export const ROLES=['Batter','Bowler','All-rounder','Wicketkeeper','Player'];
-export const roleIcon=r=>/keep/i.test(r)?'check':/all/i.test(r)?'zap':/bowl/i.test(r)?'ball':/bat/i.test(r)?'bat':'users';
 /* Declared role wins; otherwise infer from what the player has actually done. */
 export const roleOf=(p,r)=>p.role||(!r||r.balls+r.bowlingBalls===0?'Player':(r.bowlingBalls>0&&r.balls>0&&r.wickets>0&&r.runs>=20)?'All-rounder':r.bowlingBalls>r.balls?'Bowler':'Batter');
 

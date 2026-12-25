@@ -89,7 +89,7 @@ export const HI2={
  /* player / team pages */
  'Overview':'ओवरव्यू','Squad':'स्क्वाड','Squads':'टीमें','Summary':'सारांश','Analysis':'विश्लेषण','Achievements':'उपलब्धियाँ','Player card':'प्लेयर कार्ड','Player directory':'खिलाड़ी सूची',
  'Recent batting form':'हाल की बल्लेबाज़ी फ़ॉर्म','Recent results':'हाल के नतीजे','Where the runs come from':'रन कहाँ से आते हैं','How they get out':'वे कैसे आउट होते हैं','Field dismissals':'फ़ील्डिंग से आउट',
- 'career wickets':'करियर विकेट','All-rounder':'ऑलराउंडर','Any role':'कोई भी भूमिका','Regular':'नियमित','Boundary hitter':'बाउंड्री हिटर','Six machine':'छक्का मशीन','Safe hands':'भरोसेमंद हाथ','Bowlers on top':'गेंदबाज़ आगे','Centurion':'शतकवीर','Half-century':'अर्धशतक',
+ 'career wickets':'करियर विकेट','All-rounder':'ऑलराउंडर','Wicket-keeper':'विकेटकीपर','Captain':'कप्तान','Vice-Captain':'उप-कप्तान','Search name, team or role':'नाम, टीम या भूमिका खोजें','Any role':'कोई भी भूमिका','Regular':'नियमित','Boundary hitter':'बाउंड्री हिटर','Six machine':'छक्का मशीन','Safe hands':'भरोसेमंद हाथ','Bowlers on top':'गेंदबाज़ आगे','Centurion':'शतकवीर','Half-century':'अर्धशतक',
  'Have played':'खेल चुके','Everyone in the league':'लीग के सभी खिलाड़ी','All players':'सभी खिलाड़ी','Players not in any squad':'बिना टीम वाले खिलाड़ी','Cards':'कार्ड','List':'सूची','Clashes':'भिड़ंत',
  '3-fers':'3 विकेट हॉल','3-wicket haul':'3 विकेट हॉल','50+ score':'50+ स्कोर','100+ score':'100+ स्कोर','5+ catches':'5+ कैच','25+ fours':'25+ चौके','10+ sixes':'10+ छक्के','10+ wickets':'10+ विकेट','10+ matches':'10+ मैच',
  /* match / scoring */
