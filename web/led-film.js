@@ -9,15 +9,8 @@ const SRC={
  face:[new URL('./led3d/film/face.mp4',import.meta.url),new URL('./led3d/film/face.webm',import.meta.url)],
  four:[new URL('./led3d/film/four.mp4',import.meta.url),new URL('./led3d/film/four.webm',import.meta.url)],
  six:[new URL('./led3d/film/six.mp4',import.meta.url),new URL('./led3d/film/six.webm',import.meta.url)],
- bowled:[new URL('./led3d/film/bowled.mp4',import.meta.url),new URL('./led3d/film/bowled.webm',import.meta.url)],
- caught:[new URL('./led3d/film/caught.mp4',import.meta.url),new URL('./led3d/film/caught.webm',import.meta.url)],
- lbw:[new URL('./led3d/film/lbw.mp4',import.meta.url),new URL('./led3d/film/lbw.webm',import.meta.url)],
- run_out:[new URL('./led3d/film/run_out.mp4',import.meta.url),new URL('./led3d/film/run_out.webm',import.meta.url)],
- stumped:[new URL('./led3d/film/stumped.mp4',import.meta.url),new URL('./led3d/film/stumped.webm',import.meta.url)],
- hit_wicket:[new URL('./led3d/film/hit_wicket.mp4',import.meta.url),new URL('./led3d/film/hit_wicket.webm',import.meta.url)],
- other:[new URL('./led3d/film/other.mp4',import.meta.url),new URL('./led3d/film/other.webm',import.meta.url)],
- hattrick:[new URL('./led3d/film/hattrick.mp4',import.meta.url),new URL('./led3d/film/hattrick.webm',import.meta.url)],
  fifty:[new URL('./led3d/film/fifty.mp4',import.meta.url),new URL('./led3d/film/fifty.webm',import.meta.url)],
+ wicket:[new URL('./led3d/film/wicket.mp4',import.meta.url),new URL('./led3d/film/wicket.webm',import.meta.url)],
  wide:[new URL('./led3d/film/wide.mp4',import.meta.url),new URL('./led3d/film/wide.webm',import.meta.url)],
  nb:[new URL('./led3d/film/nb.mp4',import.meta.url),new URL('./led3d/film/nb.webm',import.meta.url)],
  fh:[new URL('./led3d/film/fh.mp4',import.meta.url),new URL('./led3d/film/fh.webm',import.meta.url)],
@@ -41,7 +34,7 @@ export function rgb({h,s,l}){s/=100;l/=100;const f=n=>{const k=(n+h/30)%12;retur
 const got=new Map(),bad=new Set();let kind='',chain=Promise.resolve();
 function pick(){
  if(kind)return kind;const v=document.createElement('video');
- return kind=v.canPlayType?.('video/mp4; codecs="avc1.64001F"')?'0':v.canPlayType?.('video/webm; codecs="vp9"')?'1':'none';
+ return kind=v.canPlayType?.('video/mp4; codecs="avc1.640020"')?'0':v.canPlayType?.('video/webm; codecs="vp9"')?'1':'none';
 }
 export const filmReady=id=>typeof got.get(fileOf(id))==='string';
 export function fetchFilm(id){
