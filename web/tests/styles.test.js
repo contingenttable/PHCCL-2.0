@@ -6,7 +6,7 @@ const ratio=(a,b)=>{const [x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return (x+.05)/
 
 test('all stylesheets live in styles/ and each is linked once',()=>{
  assert.deepEqual(readdirSync(new URL('../',import.meta.url)).filter(f=>f.endsWith('.css')),[],'no loose stylesheet in the web root');
- const l=linked();assert.deepEqual([...l].sort(),styleFiles().sort());assert.equal(new Set(l).size,l.length);
+ const l=linked();assert.deepEqual([...l].sort(),styleFiles().filter(f=>f!=='styles/overlay.css').sort());assert.match(read('overlay.html'),/href="styles\/overlay\.css"/);assert.equal(new Set(l).size,l.length);
 });
 test('order: fonts, tokens, themes first; system last',()=>{
  const l=linked();assert.deepEqual(l.slice(0,3),['styles/fonts.css','styles/tokens.css','styles/themes.css']);assert.equal(l.at(-1),'styles/system.css');

@@ -15,7 +15,7 @@ test('match card sections are flat (no boxed cards inside the card) and rows sha
 test('match centre keeps only the everyday actions visible; the rest sit behind "More actions"',()=>{
  const v=read('views.js'),i=v.indexOf('mh-act'),j=v.indexOf('mh-more');assert.ok(i>0&&j>i);
  const prim=v.slice(i,j);for(const a of ['openscorer','"share"','resultcard'])assert.ok(prim.includes(a),a+' stays visible');
- const rest=v.slice(j,v.indexOf('</details>',j));for(const a of ['matchexport','overlaylink','postponematch','noresult','reopenmatch','delmatch'])assert.ok(rest.includes(a),a+' moved into More actions');
+ const rest=v.slice(j,v.indexOf('</details>',j));for(const a of ['matchexport','#/broadcast/','postponematch','noresult','reopenmatch','delmatch'])assert.ok(rest.includes(a),a+' moved into More actions');
  assert.ok(read('i18n-hi2.js').includes("'More actions'"));
 });
 test('header icon controls are ghost buttons in both the studio and the public arena',()=>{

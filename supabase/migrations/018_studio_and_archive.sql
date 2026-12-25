@@ -320,6 +320,8 @@ begin
     execute format('grant execute on function %s to authenticated', f.sig);
   end loop;
 end $$;
--- the visitor counter is public on purpose (013); re-running 006 or 011 takes this away
+-- public on purpose: the visitor counter (013) and the captains' toss links (011). Re-running 006 takes these grants away, so they are given again here.
 grant execute on function public.phccl_online_stats() to anon, authenticated;
 grant execute on function public.phccl_presence_ping(text,text) to anon, authenticated;
+grant execute on function public.phccl_toss_status_by_token(text) to anon, authenticated;
+grant execute on function public.phccl_toss_by_token(text,text,text) to anon, authenticated;

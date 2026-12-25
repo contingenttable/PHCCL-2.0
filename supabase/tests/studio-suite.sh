@@ -86,4 +86,5 @@ $DB -f ../migrations/018_studio_and_archive.sql >/dev/null 2>&1
 expect "re-running 018 closes them" "row-level security" "$(as authenticated $S1 "insert into public.phccl_public_scores(id,owner_id,published,score_snapshot) values(gen_random_uuid(),'$S1',true,'{}')")"
 expect "…and Health has no FAIL" "^0$" "$(as authenticated $SA "select count(*) from public.phccl_system_health() where status='FAIL'")"
 expect "…and the visitor counter still works" "online" "$(as anon '' "select public.phccl_online_stats()")"
+expect "…and captains' toss links still work without an account" "not valid|invalid|expired|not found" "$(as anon '' "select public.phccl_toss_status_by_token('nope')")"
 echo; echo "RESULT: $pass passed, $fail failed"; [ $fail -eq 0 ]

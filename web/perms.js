@@ -44,3 +44,5 @@ export const canDeclareXi=(team,f)=>open()||mayDeclareXi(ctx().roles,ctx().ids,t
 export const canSplitPlayer=pid=>open()||maySplitPlayer(ctx().roles,ctx().ids,S.db.teams.filter(t=>t.roster.includes(pid)));
 export const canReleasePlayer=t=>open()||mayReleasePlayer(ctx().roles,ctx().ids,t);
 export const canForceRelease=()=>open()||mayForceRelease(ctx().roles);
+/* Broadcast Studio: anyone who may score. The database re-checks that it is this match's scorer, its coordinator or an Admin. */
+export const canBroadcast=()=>open()||ctx().roles.some(r=>['super_admin','admin','team_admin','scorer'].includes(r));

@@ -128,6 +128,9 @@ export async function deletePublished(id){
    Pushes fixtures + unstarted matches as a special sentinel row so viewers
    on other devices can see upcoming matches without any extra DB table.
    Row ID is a fixed UUID that the viewer filters out of the scores list. */
+/* Broadcast settings of a match: overlay, public YouTube id, and when that video started (migration 018). */
+export const fetchBroadcast=id=>api(`/rest/v1/phccl_broadcasts?select=overlay,video_id,video_zero_at&match_id=eq.${encodeURIComponent(id)}`).then(a=>Array.isArray(a)?a[0]||null:null);
+export const setBroadcast=(id,{overlay=null,video=null,zero=null})=>api('/rest/v1/rpc/phccl_set_broadcast',{method:'POST',authenticated:true,body:{p_match_id:id,p_overlay:overlay,p_video_id:video,p_video_zero_at:zero}});
 export const SCHEDULE_ID='00000000-0000-0000-0000-000000000002';
 /* Read-only history for a linked player account; the schedule sentinel is not a match. */
 export const listPlayerPublic=()=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=neq.${SCHEDULE_ID}&order=updated_at.desc&limit=1000`);

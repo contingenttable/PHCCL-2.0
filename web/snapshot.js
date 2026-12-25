@@ -22,6 +22,11 @@ export function evOf(c,nm){
  return o;
 }
 
+/* Wickets, sixes and fours with the time they were scored, so a viewer can jump to them in the match video: [ball, kind, epoch seconds, player]. */
+const keyMoments=(list,nm)=>{const out=[];for(const c of list||[]){const e=c.event,t=Math.floor(Date.parse(e?.at||'')/1000);if(!t)continue;
+ if(e.wicket)out.push([c.ball,'w',t,nm(e.wicket.playerId||c.sid)]);else if((+e.bat===6||+e.bat===4)&&!e.overthrow)out.push([c.ball,String(e.bat),t,nm(c.sid)])}
+ return out.length?out.slice(-80):undefined};
+
 /* Build the public snapshot of one match. Never includes internal ids, tokens or audit data; players carry a one-way public code (pubid.js). */
 export function buildSnapshot(m,db,project){
  const nm=id=>db.players.find(p=>p.id===id)?.name||db.teams.find(t=>t.id===id)?.name||'Unknown';
@@ -40,6 +45,7 @@ export function buildSnapshot(m,db,project){
    thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    fow:p.fow.slice(0,11).map(f=>({r:f.runs,w:f.wicket,n:f.playerId?nm(f.playerId):'',b:f.ball})),
    commentary:p.commentary.slice(-40).map(x=>({ball:x.ball,text:x.text,ev:evOf(x,nm)})),
+   km:keyMoments(p.commentary,nm),
    ovr:overSeries(inn,m.rules).slice(0,40).map(o=>[o.runs,o.wickets])};
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',so:soBlock(db,m,project,nm),venue:m.venue||'',scheduledAt:atOf(m.scheduledAt),startedAt:atOf(m.createdAt),
@@ -68,6 +74,7 @@ export function normalizeRow(row){
    thisOver:ints(i?.thisOver,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    fow:ints(i?.fow,f=>({r:num(f?.r),w:num(f?.w),n:str(f?.n,60),b:num(f?.b)})),
    commentary:ints(i?.commentary,c=>({ball:str(c?.ball,8),text:str(c?.text,200),ev:cleanEv(c?.ev)})),
+   km:(Array.isArray(i?.km)?i.km:[]).slice(0,80).filter(Array.isArray).map(k=>[str(k[0],8),['w','6','4'].includes(k[1])?k[1]:'4',num(k[2]),str(k[3],60)]),
    ovr:(Array.isArray(i?.ovr)?i.ovr:[]).slice(0,40).map(o=>[num(o?.[0]),num(o?.[1])])}))}};
 }
 

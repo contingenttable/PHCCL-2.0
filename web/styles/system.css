@@ -454,6 +454,30 @@ select.sel{padding-right:36px;background-image:linear-gradient(45deg,transparent
 .banner.bad{border-color:color-mix(in srgb,var(--wicket) 55%,transparent);background:var(--danger-soft)}
 .conflict-pick{display:block;width:100%;text-align:left;margin-top:var(--sp-2);min-height:64px}
 .conflict-pick small{display:block}
-}
 /* the smallest phones: the account button must stay on screen */
 @media(max-width:350px){.golive-chip span{display:none}.top-in{gap:6px;padding-inline:8px}}
+/* ── Broadcast Studio ── */
+.bs{display:grid;gap:var(--sp-3)}.bs-pick{display:grid;gap:var(--sp-1);max-width:520px;font-size:13.5px;color:var(--muted)}
+.bs-grid{display:grid;gap:var(--sp-3)}.bs-main,.bs-side{display:grid;gap:var(--sp-3);align-content:start;min-width:0}
+@media(min-width:1000px){.bs-grid{grid-template-columns:minmax(0,1.55fr) minmax(320px,1fr)}.bs-mon{position:sticky;top:calc(var(--toph,61px) + 10px);z-index:5}}
+.bs .card{display:grid;gap:var(--sp-3);padding:var(--sp-4);margin:0}.bs .card h3{margin:0}.bs .card label:not(.chk){display:grid;gap:var(--sp-1);font-size:13.5px;color:var(--muted)}
+.bs-hint{margin:0;font-size:13px}.bs .row{display:flex;flex-wrap:wrap;gap:var(--sp-2)}
+.bs-mon-h{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3)}.bs-mon-h .seg{flex:1;max-width:260px;margin:0}.bs-mon-h select{width:auto;min-width:112px}
+.bs-frame{position:relative;aspect-ratio:16/9;border-radius:var(--r-sm);overflow:hidden;border:1px solid var(--line-2);background:#31593a}.bs-frame[data-bg=dark]{background:#10151f}.bs-frame[data-bg=light]{background:#e9e6dc}
+.bs-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none;color-scheme:normal}
+.bs-empty{margin:0;font-size:13.5px}.bs-empty:empty{display:none}
+.bs-take{display:flex;align-items:center;gap:var(--sp-2)}.bs-air{flex:1;min-width:0;display:grid;padding-left:14px;position:relative}.bs-air small{color:var(--muted);font-size:12.5px}.bs-air::before{content:'';position:absolute;left:0;top:7px;width:8px;height:8px;border-radius:50%;background:var(--dim)}.bs-air[data-on=true]::before{background:var(--wicket)}
+.bs-presets{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--sp-2)}
+.bs-presets button{display:grid;gap:2px;align-content:start;text-align:left;padding:10px 12px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface-3);color:var(--text);cursor:pointer}.bs-presets b{font-size:14.5px}.bs-presets small{color:var(--muted);font-size:12.5px;line-height:1.35}
+.bs-presets [aria-checked=true]{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+.bs-lower{display:grid;gap:var(--sp-3)}.bs-lower[hidden]{display:none}.bs-range span{display:flex;justify-content:space-between}.bs-range output{color:var(--text);font-weight:700}.bs-range input{padding:0;border:0;background:none;accent-color:var(--acc)}
+.bs-ev{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3)}.bs .chk{display:flex;align-items:center;gap:10px;min-height:44px;color:var(--text);font-size:14.5px}
+.bs details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px}.bs-obs{display:grid;grid-template-columns:90px 1fr auto;gap:var(--sp-2);align-items:end}.bs-obs[hidden]{display:none}.bs-scenes{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-bottom:var(--sp-3)}.bs-ok{display:flex;gap:8px;align-items:center;margin:0 0 var(--sp-3);font-weight:600}
+@media(max-width:480px){.bs-take{flex-wrap:wrap}.bs-air{flex-basis:100%}.bs-take .btn{flex:1}.bs-obs{grid-template-columns:90px 1fr}.bs-obs .btn{grid-column:1/-1}}
+.bs .chk{background:none;padding:0;border:0;min-height:36px}.bs .card label:not(.chk){text-transform:none;letter-spacing:0}.bs select{appearance:auto}.bs-presets button{font-family:inherit}.bs-ev .btn{min-height:36px}.bs-range output{text-transform:none}
+/* ── match video ── */
+#watchSlot:empty{display:none}.watch{padding:var(--sp-4);display:grid;gap:var(--sp-3);margin-top:var(--sp-3)}.watch-h{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3)}.watch-h div{display:grid}.watch-h small{color:var(--muted)}
+.watch-km{display:flex;gap:var(--sp-2);overflow-x:auto;scrollbar-width:thin;padding-bottom:4px}.wk{flex:none;display:grid;gap:1px;text-align:left;padding:8px 12px;min-width:118px;border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--surface-3);color:var(--text);cursor:pointer;font-family:inherit}.wk b{font-size:13px;color:var(--acc-text)}.wk b.w{color:var(--wicket-text,var(--text))}.wk span{font-size:13.5px;font-weight:600;white-space:nowrap}.wk small{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+#videoDock{background:#000;position:sticky;top:var(--toph,61px);z-index:35;aspect-ratio:16/9;width:100%}#videoDock iframe{width:100%;height:100%;border:0;display:block}#videoDock .icon-btn{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.7);color:#fff}
+@media(min-width:900px){#videoDock{position:fixed;top:auto;right:20px;bottom:20px;width:440px;border-radius:var(--r-md);overflow:hidden;border:1px solid var(--line-2)}}
+}

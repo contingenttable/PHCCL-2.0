@@ -1,5 +1,6 @@
 /* Viewer arena — the public, read-only experience. It only ever reads published snapshots
    (or, when Supabase is not connected, a preview built from this device). No scoring controls live here. */
+import {watchSlot} from './video-dock.js';
 import {whenParts,dayDistance} from './fixture-card.js';
 import {careerOf} from './career.js';
 import {getLang,HOOKS} from './lang.js';
@@ -613,7 +614,7 @@ export function match(id){
  if(!row)return vhead('Match centre','Match not found','',back)+`<div class="mt"><div class="vcard idle"><div class="idle-ball"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#tball"/></svg></div><h3>Match not found</h3><p class="muted">It may not be published yet or was removed.</p><a class="btn primary" href="#/v/live">Live scores</a></div></div>`;
  const s=row.snap,tab=['summary','scorecard','commentary','analysis','squads'].includes(S.pub.mtab)?S.pub.mtab:'summary';
  const body=tab==='scorecard'?tabScorecard(id,s):tab==='commentary'?tabCommentary(id,s):tab==='analysis'?tabAnalysis(id,s):tab==='squads'?tabSquads(id,s):tabSummary(id,s);
- return vhead('Match centre',`${s.teamA} vs ${s.teamB}`,'',back).replace('class="vhead"','class="vhead vh-sm"')+banner()+matchHero(id,s,tab)
+ return vhead('Match centre',`${s.teamA} vs ${s.teamB}`,'',back).replace('class="vhead"','class="vhead vh-sm"')+banner()+matchHero(id,s,tab)+watchSlot(id,s)
   +tabs([['summary','Summary'],['scorecard','Scorecard'],['commentary','Commentary'],['analysis','Analysis'],['squads','Squads']],tab,'vmtab','fit stick')
   +`<div class="mt stack">${body}</div>`;
 }

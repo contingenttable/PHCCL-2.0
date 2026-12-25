@@ -81,9 +81,12 @@ let toastT;export const notice=(msg,kind='',ms=3600)=>{const t=$('#toast');t.tex
    Three worlds share one page:  #/v/…  public viewer arena (read-only, no login)
                                  #/login  scorer gate
                                  #/home, #/score, …  scorer studio (requires sign-in) */
-const PAGES={me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),lineup:()=>W.lineup(),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
-const NAVKEY={match:'matches',team:'teams',player:'teams'};
-const TITLE={me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',lineup:'Playing XI',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
+/* Broadcast Studio loads on demand; until then the page shows a placeholder. It keeps its own preview running, so a saved ball refreshes the score in it instead of redrawing it. */
+let STUDIO=null;
+const studioPage=arg=>{if(!STUDIO){import('./studio-ui.js').then(m=>{STUDIO=m;if(route().page==='broadcast'){lastKey='';render()}}).catch(()=>notice('Could not load the studio. Check the connection and try again','bad'));return '<div class="boot" role="status" aria-label="Loading"><i></i><i></i><i></i></div>'}return STUDIO.shell(arg)};
+const PAGES={broadcast:studioPage,me:()=>W.me(),home:()=>V.home(),score:()=>V.score(),matches:()=>V.matches(),match:a=>V.match(a),teams:()=>W.teams(),team:a=>W.team(a),player:a=>W.player(a),lineup:()=>W.lineup(),tournaments:()=>W.tournaments(),stats:()=>W.stats(),settings:()=>W.settings()};
+const NAVKEY={broadcast:'score',match:'matches',team:'teams',player:'teams'};
+const TITLE={broadcast:'Broadcast Studio',me:'My account',home:'Home',score:'Live scoring',matches:'Matches',match:'Match centre',teams:'Teams',team:'Team',player:'Player',lineup:'Playing XI',tournaments:'Tournaments',stats:'Statistics',settings:'Settings'};
 
 /* Role-based page access — returns true if the current user can see this page */
 function canAccessPage(page){
@@ -93,7 +96,7 @@ function canAccessPage(page){
  const rs=myRoles();
  if(!rs.length)return page==='me'; // fail closed: an account with no role sees only its own account page
  if(page==='settings') return rs.some(r=>['admin','super_admin'].includes(r));
- if(page==='score') return rs.some(r=>['admin','super_admin','scorer','team_admin'].includes(r));
+ if(page==='score'||page==='broadcast') return rs.some(r=>['admin','super_admin','scorer','team_admin'].includes(r));
  if(page==='tournaments') return rs.some(r=>['admin','super_admin'].includes(r));
  if(page==='lineup') return rs.some(r=>['admin','super_admin','team_admin'].includes(r));
  return true; // home, matches, teams, stats, me …
@@ -202,6 +205,9 @@ export function render(){
 }function paint(r){
  const{page,arg}=r,view=$('#view'),key=r.mode+'/'+page+'/'+arg,keep=key===lastKey?window.scrollY:0;view?.removeAttribute('aria-busy');
  if(r.mode==='viewer'&&page==='live'&&key!==lastKey)S.pub.viewerTab='live';   // opening #/v/live must show Live, not whichever tab was open last
+ const inStudio=r.mode==='scorer'&&page==='broadcast'&&!!STUDIO;
+ if(inStudio&&key===lastKey&&view.querySelector('#bsRoot')){STUDIO.refresh();paintConn();return}
+ STUDIO?.unmount();
  const ae=document.activeElement,refocus=ae?.dataset?.input?{k:ae.dataset.input,s:ae.selectionStart}:null;
  view.toggleAttribute('data-stable',key===lastKey);document.body.dataset.mode=r.mode==='scorer'?'scorer':'viewer';document.body.dataset.page=r.page;document.body.classList.toggle('is-gate',r.mode==='gate');
  
@@ -246,6 +252,7 @@ export function render(){
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  }
  updateGoLive();presenceRoute(r.mode);paintAccount(r);if(r.mode==='scorer'&&r.page==='score')watchBoard();
+ if(inStudio){const b=view.querySelector('#bsRoot');if(b)STUDIO.mount(b,{notice,go:id=>{location.hash='#/broadcast/'+encodeURIComponent(id)}})}
 }
 function paintConn(){const c=$('#connection');if(!c)return;const on=navigator.onLine;const st=S.league?.state;
  let txt=on?(isSignedIn()?(cloudReady()?'Online':`Scorer · ${who()||'online'}`):'Online'):'Offline';
@@ -837,12 +844,6 @@ const A={
  },
  async standingscsv(el){const {standingsCsv,downloadText}=await EX();const t=S.db.tournaments.find(x=>x.id===el.dataset.id);if(!t)return;downloadText(`${t.name.replace(/[^\w\u0900-\u097F]+/g,'-')}-points-table.csv`,standingsCsv(S.db,t.id))},
  async playerscsv(el){const {playersCsv,downloadText}=await EX();const tid=el.dataset.id||'';downloadText(`phccl-players${tid?'-'+tid.slice(0,6):''}.csv`,playersCsv(S.db,tid))},
- async overlaylink(el){
-  const m=matchById(el.dataset.id);if(!m)return;
-  const url=new URL('overlay.html?m='+encodeURIComponent(m.id),location.href).href;
-  try{await navigator.clipboard.writeText(url);notice('Overlay link copied. In OBS add a Browser Source with this link (1280x720). Start Go live so scores publish.','ok')}
-  catch{await formSheet('Overlay link',[{name:'u',label:'Copy this link into an OBS Browser Source',value:url}],{submit:'Done'})}
- },
  async noresult(el){
   const id=el.dataset.id;const m=matchById(id);if(!m)return;
   if(isFinal(m))return notice('This match is already finished','bad');
@@ -1185,7 +1186,7 @@ const A={
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
   if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(['settings','me'].includes(route().page))render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
- navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
+ navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('broadcast')?[['broadcast','radio','Broadcast Studio']]:[]),...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const dark=document.documentElement.dataset.theme!=='light';
   const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}<button type="button" class="pick" data-act="toviewer" data-close>${icon('eye')}<span><b>Public viewer</b></span>${icon('next','chev')}</button><button type="button" class="pick" data-act="themetoggle" data-close>${icon(dark?'sun':'moon')}<span><b>${dark?'Light theme':'Dark theme'}</b></span></button></div>`,{cls:'sm'})},
  /* tabs & filters */
