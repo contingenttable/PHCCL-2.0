@@ -2,7 +2,7 @@
    rate()      pure: career profile → six attributes + overall + tier   (unit-tested)
    cardHtml()  the live 3-D holographic card (pointer tilt, tier-coloured foil)
    drawPng()   the same card painted on a canvas → PNG for WhatsApp / download
-   openUltimateCard(id) opens it in a sheet with Share + Download.        */
+   openUltimateCard(id) opens it in a sheet with Share + Download; showCard(profile) does the same for the public pages. */
 import {stampStr} from './dt.js';
 import {S} from './state.js';
 import {esc,avatar} from './util.js';
@@ -100,20 +100,23 @@ function tilt(card){
  card.addEventListener('pointermove',set);card.addEventListener('pointerleave',rst);card.addEventListener('pointerup',rst);card.addEventListener('pointercancel',rst);
 }
 export function openUltimateCard(id,notice=()=>{}){
- const raw=S.db.players.find(x=>x.id===id);if(!raw)return null;
- const p=playerProfile(S.db,id),r=rate(p);
- const sh=openSheet('Ultimate card',`<div class="uc-stage">${cardHtml(p,r)}</div>
+ return S.db.players.some(x=>x.id===id)?showCard(playerProfile(S.db,id),{notice}):null;
+}
+/* p: playerProfile() in the studio, cardProfile() (career.js) on the public pages. ref: what the public link to this player carries. */
+export function showCard(p,{ref=p.name,notice=()=>{}}={}){
+ const r=rate(p),link=pubUrl('player',ref);
+ const sh=openSheet('Player card',`<div class="uc-stage">${cardHtml(p,r)}</div>
   <p class="uc-note muted">${r.rookie?'Rookie card — play a match to earn a real rating.':`Overall ${r.ovr} · built from runs, strike rate, wickets, economy, fielding and MVP points.`}</p>
   <div class="uc-actions"><button type="button" class="btn primary" data-uc="share">Share card</button><button type="button" class="btn" data-uc="save">Save image</button></div>
   <details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to open this player</p><p class="mini muted c">Tap the QR code to share it</p></details>`,{cls:'ucard-sheet'});
  const card=sh.body.querySelector('.ucard');tilt(card);
- mountQr(sh.body.querySelector('.qr-box'),pubUrl('player',p.name),{kind:'player',title:p.name,notice}).catch(()=>{});
+ mountQr(sh.body.querySelector('.qr-box'),link,{kind:'player',title:p.name,notice}).catch(()=>{});
  const blobOf=(()=>{let b;return ()=>b||(b=drawPng(p,r))})();
  const file=async()=>new File([await blobOf()],`${p.name.replace(/[^\w]+/g,'-')}-PHCCL-card.png`,{type:'image/png'});
  sh.body.addEventListener('click',async e=>{const b=e.target.closest('[data-uc]');if(!b)return;
   b.dataset.busy='1';
   try{const f=await file();
-   if(b.dataset.uc==='share'&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:`${p.name} · PHCCL`,text:`🏏 ${p.name} — ${r.ovr} OVR ${r.tier.name} card\n⏱ As of ${stampStr(new Date())}\n🔗 ${pubUrl('player',p.name)}`}).catch(()=>{})}
+   if(b.dataset.uc==='share'&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:`${p.name} · PHCCL`,text:`🏏 ${p.name} — ${r.ovr} OVR ${r.tier.name} card\n⏱ As of ${stampStr(new Date())}\n🔗 ${link}`}).catch(()=>{})}
    else{const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);notice('Card saved as an image','ok')}
   }catch(err){notice('Could not make the image: '+(err?.message||err),'bad')}
   finally{delete b.dataset.busy}});

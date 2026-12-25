@@ -1,6 +1,6 @@
 /* Public snapshot: the ONLY shape of data that leaves the scorer's device, plus the read-side helpers the
    viewer arena uses. Pure functions (no DOM, no network) so they can be unit-tested. */
-import {outcome,lastOver,overSeries,playerOfMatch} from './insights.js';
+import {outcome,lastOver,overSeries,playerOfMatch,bowlerDots} from './insights.js';
 import {soWinner} from './engine.js';
 import {playerPid,cleanPid,peopleIndex} from './pubid.js';
 
@@ -34,13 +34,15 @@ export function buildSnapshot(m,db,project){
  const tour=db.tournaments.find(t=>t.id===m.tournamentId),o=outcome(m);
  const squadOf=tid=>(db.teams.find(t=>t.id===tid)?.roster||[]).slice(0,25).map(id=>db.players.find(p=>p.id===id)?.name).filter(Boolean);
  const innings=m.innings.filter((inn,i)=>i===0||inn.events.some(e=>e.type==='ball')).map((inn,i)=>{
-  const p=project(inn,m.rules);
+  const p=project(inn,m.rules),dots=bowlerDots(inn);
   return {
    batting:nm(inn.batting),bowling:nm(inn.bowling),runs:p.runs,wickets:p.wickets,overs:p.overs,balls:p.balls,nb:inn.events.filter(e=>e.type==='ball').length,
    runRate:+p.runRate.toFixed(2),target:inn.target||null,ovs:inn.revised?inn.revised.overs:undefined,ao:inn.allOut&&(i===0||p.runs<(inn.target||0))||undefined,live:inn.status==='live',fh:inn.status==='live'&&p.freeHit||undefined,extras:p.extras,
    striker:p.striker?nm(p.striker):'',nonStriker:p.nonStriker?nm(p.nonStriker):'',bowler:p.bowler?nm(p.bowler):'',
    batters:Object.entries(p.batters).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),pid:playerPid(pr||{id}),nick:pnick||undefined,runs:v.runs,balls:v.balls,fours:v.fours,sixes:v.sixes,out:v.out?v.out.kind:null}}),
-   bowlers:Object.entries(p.bowlers).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),pid:playerPid(pr||{id}),nick:pnick||undefined,balls:v.balls,runs:v.runs,wickets:v.wickets}}),
+   bowlers:Object.entries(p.bowlers).map(([id,v])=>{const pr=db.players.find(x=>x.id===id);const pnick=(pr?.nickName||'').trim().slice(0,24);return {name:nm(id),pid:playerPid(pr||{id}),nick:pnick||undefined,balls:v.balls,runs:v.runs,wickets:v.wickets,dots:dots[id]||undefined}}),
+   /* catches, stumpings, run-outs, assists per fielder: the player card rates fielding from them */
+   fld:Object.entries(p.fielders).map(([id,v])=>({name:nm(id),pid:playerPid(db.players.find(x=>x.id===id)||{id}),n:[v.catches,v.stumpings,v.runOuts,v.assists]})),
    recent:p.recent.map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    thisOver:lastOver(inn,m.rules).slice(-12).map(c=>c.e).map(x=>({ot:x.overthrow||0,bat:x.bat||0,wide:x.wide||0,noBall:x.noBall||0,bye:x.bye||0,legBye:x.legBye||0,wicket:x.wicket?.kind||null})),
    fow:p.fow.slice(0,11).map(f=>({r:f.runs,w:f.wicket,n:f.playerId?nm(f.playerId):'',b:f.ball})),
@@ -50,7 +52,7 @@ export function buildSnapshot(m,db,project){
  });
  return {teamA:nm(m.teamA),teamB:nm(m.teamB),teamALogo:teamLogo(m.teamA),teamBLogo:teamLogo(m.teamB),overs:m.overs,bp:m.rules.ballsPerOver||6,mw:m.rules.maxWickets||10,status:(m.soPending||m.so?.status==='live')?'live':(m.status==='no_result'||m.status==='abandoned')?'completed':m.status,result:m.result||'',nr:m.status==='no_result'||m.status==='abandoned'||undefined,ko:m.stage&&m.stage!=='group'||undefined,fin:m.stage==='final'||undefined,so:soBlock(db,m,project,nm),venue:m.venue||'',scheduledAt:atOf(m.scheduledAt),startedAt:atOf(m.createdAt),
   toss:m.toss?{winner:nm(m.toss.winner),elected:m.toss.elected==='bowl'?'bowl':'bat'}:undefined,
-  squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,led:m.ledView||undefined,pom:m.status==='completed'&&playerOfMatch(m)?nm(playerOfMatch(m).id):undefined,innings,updatedAt:new Date().toISOString()};
+  squads:{a:squadOf(m.teamA),b:squadOf(m.teamB)},xi:(()=>{const a=xiSide(db,m,m.teamA),b=xiSide(db,m,m.teamB);return a||b?{a,b}:undefined})(),tournament:tour?.name||'',winner:o?.winner?nm(o.winner):'',tie:!!o&&!o.winner,led:m.ledView||undefined,pom:m.status==='completed'&&playerOfMatch(m)?nm(playerOfMatch(m).id):undefined,pomPid:m.status==='completed'&&playerOfMatch(m)?playerPid(db.players.find(p=>p.id===playerOfMatch(m).id)):undefined,innings,updatedAt:new Date().toISOString()};
 }
 
 /* Public rows come from an open database: coerce every field to a safe type/length before it is rendered. */
@@ -59,7 +61,7 @@ export function normalizeRow(row){
  const ints=(a,f)=>(Array.isArray(a)?a:[]).slice(0,40).map(f);
  return {id:str(row?.id,40),updatedAt:str(row?.updated_at||x.updatedAt,40),snap:{
   teamA:str(x.teamA),teamB:str(x.teamB),teamALogo:logoData(x.teamALogo),teamBLogo:logoData(x.teamBLogo),overs:num(x.overs),bp:Math.min(12,Math.max(1,num(x.bp,6)))||6,mw:x.mw?Math.min(11,Math.max(1,num(x.mw))):0,status:x.status==='completed'?'completed':'live',result:str(x.result,160),nr:x.nr===true||x.status==='completed'&&!x.winner&&/^(?:No result|Match abandoned)\b/.test(str(x.result,160)),ko:x.ko===true,fin:x.fin===true||undefined,so:cleanSo(x.so),
-  led:['score','intro','break','potm'].includes(x.led)?x.led:'',pom:x.pom?str(x.pom,60):'',
+  led:['score','intro','break','potm'].includes(x.led)?x.led:'',pom:x.pom?str(x.pom,60):'',pomPid:cleanPid(x.pomPid),
   venue:str(x.venue),scheduledAt:str(x.scheduledAt,40),startedAt:str(x.startedAt,40),tournament:str(x.tournament),winner:str(x.winner),tie:!!x.tie,
   toss:x.toss?{winner:str(x.toss.winner),elected:x.toss.elected==='bowl'?'bowl':'bat'}:null,
   xi:cleanXi(x.xi),
@@ -69,7 +71,8 @@ export function normalizeRow(row){
    striker:str(i?.striker),nonStriker:str(i?.nonStriker),bowler:str(i?.bowler),
    extras:{wide:num(i?.extras?.wide),noBall:num(i?.extras?.noBall),bye:num(i?.extras?.bye),legBye:num(i?.extras?.legBye),penalty:num(i?.extras?.penalty),overthrow:num(i?.extras?.overthrow)},
    batters:ints(i?.batters,b=>({name:str(b?.name),pid:cleanPid(b?.pid),nick:b?.nick?str(b.nick,24):undefined,runs:num(b?.runs),balls:num(b?.balls),fours:num(b?.fours),sixes:num(b?.sixes),out:b?.out?str(b.out,20):null})),
-   bowlers:ints(i?.bowlers,b=>({name:str(b?.name),pid:cleanPid(b?.pid),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets)})),
+   bowlers:ints(i?.bowlers,b=>({name:str(b?.name),pid:cleanPid(b?.pid),nick:b?.nick?str(b.nick,24):undefined,balls:num(b?.balls),runs:num(b?.runs),wickets:num(b?.wickets),dots:num(b?.dots)})),
+   fld:ints(i?.fld,f=>({name:str(f?.name),pid:cleanPid(f?.pid),n:[0,1,2,3].map(k=>Math.min(99,Math.max(0,num(f?.n?.[k]))))})),
    recent:ints(i?.recent,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    thisOver:ints(i?.thisOver,r=>({ot:num(r?.ot),bat:num(r?.bat),wide:num(r?.wide),noBall:num(r?.noBall),bye:num(r?.bye),legBye:num(r?.legBye),wicket:r?.wicket?str(r.wicket,20):null})),
    fow:ints(i?.fow,f=>({r:num(f?.r),w:num(f?.w),n:str(f?.n,60),b:num(f?.b)})),

@@ -33,6 +33,7 @@ export function makeViewerActions({notice,swapTab}){
   vshare(el){VW.shareMatch(el.dataset.id)},
   vsshare(el){VW.shareRivalry(el.dataset.a,el.dataset.b)},
   vplayershare(el){VW.sharePlayer(el.dataset.name)},
+  async vplayercard(el){const c=VW.playerCardOf(el.dataset.name);if(c)(await import('./ultimate-card.js')).showCard(c.profile,{ref:c.ref,notice})},
   vfollow(el){const on=VW.toggleFollow(el.dataset.t);notice(on?`Following ${el.dataset.t}`:`Unfollowed ${el.dataset.t}`,'ok');swapTab(el)},
   vmine(el){const on=VW.toggleMine();if(on===null)return notice('Tap a team first to follow it');swapTab(el)},
   vcal(el){const ok=VW.addToCalendar(el);notice(ok?'Calendar file downloaded':'No match time set yet',ok?'ok':'bad')},
