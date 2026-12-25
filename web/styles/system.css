@@ -123,7 +123,7 @@ main{padding-block:var(--sp-4) var(--sp-6)}
 .golive-chip{background:transparent}
 .golive-chip[aria-pressed=true]{background:color-mix(in srgb,var(--live) 16%,transparent);border-color:var(--live);color:var(--live)}
 @media(max-width:720px){
- html body header.top .top-r :is(.status,[data-act=toviewer],#themeBtn){display:none!important}
+ html body header.top .top-r :is(.status,#themeBtn){display:none!important}
  html body header.top .bt small{display:none}
  html body header.vtop .vtop-r .btn.sm:not(.vstudio) span{display:none}
  html body header.vtop .vtop-r .btn.sm:not(.vstudio){width:44px;padding:0;justify-content:center}
@@ -517,4 +517,56 @@ body[data-mode=viewer] .vday .lgrid{gap:10px}
 }
 /* ── the photo in the share sheet ── */
 .led-photo-box{aspect-ratio:1200/630;display:grid;place-items:center;border-radius:var(--r-sm);overflow:hidden;background:#0a101e;color:#aab4c6;font-size:14px;margin:0 0 var(--sp-3)}.led-photo{display:block;width:100%;height:100%}
+/* ── one alignment rule for every control: icons sit in the middle of their box, neighbours share a height and a centre line ── */
+.icon-btn{display:grid;place-items:center;flex:none}
+:is(.top-r,.vtop-r)>*{flex:none}
+:is(.top-r,.vtop-r) .btn.sm,.top-r .pres-pill{min-height:44px;height:44px}
+@media(max-width:899px){.top .btn.hide-s{display:none}}
+@media(max-width:899px){.ni.on:before,.vn.on:before{transform:none}}
+/* a field and its button in one row: the field's own form margin must not push it off the line */
+:is(.inline,.qm-link,.api-base,.gs-field,.chk,.checks label)>input{margin-block:0}
+:is(.inline,.qm-link,.api-base){align-items:stretch}:is(.inline,.qm-link,.api-base)>.btn{height:auto;flex:none}
+.pactions .btn.sm{min-height:44px}
+.mc:not(.vmh) .mc-foot .btn.sm:not(.mc-start){width:44px;height:44px;border-radius:var(--r-sm)}
+.mc:not(.vmh) .mc-foot .btn.sm.mc-start{height:44px;border-radius:var(--r-sm)}
+.mc-foot .btn .chev{width:18px;height:18px;margin:0;opacity:1}
+.fx-more>summary.btn.sm{width:44px;height:44px;padding:0;display:grid;place-items:center}
+.fx-a .btn.sm{min-height:44px}
+.bs-ev .chk{margin:0}.bs-ev .btn{min-height:44px}
+.assigned-card>h3{display:flex;align-items:center;gap:8px}.assigned-card>h3 .ic{flex:none;margin:0}
+:is(.thisover,.lc-over) .to-l{margin:0;line-height:1}
+.row.between>.pl-h{margin-block:0}.row.between>.plink:has(.chev){display:inline-flex;align-items:center;gap:4px;min-height:44px}
+/* #view>*+* clears every top margin, so stacked sections get their gap back here */
+#view>.sect{margin-top:var(--sp-6)}
+#view>:is(.card,.seg)+.card{margin-top:var(--sp-3)}
+#view>.leaders+.pulse{margin-top:var(--sp-4)}
+/* the fade spacer belongs only to a tab strip that really scrolls; elsewhere it left an empty strip on the right */
+:is(div.seg:not(.fit),.vseg):not([data-lx-l="1"],[data-lx-r="1"])::after{content:none}
+.phead:has(>.icon-btn){align-items:center}
+.mh-row{align-items:start}.mh-row>:not(.mh-t){align-self:center}
+.bp-t>.btn{margin-top:var(--sp-3)}
+.fx-a>.chip{flex:none}
+.pad3 .btn{justify-content:center}
+@media(max-width:560px){.scoregrid .pad3 .btn{justify-content:flex-start;padding-top:8px}}
+@media(max-width:560px){
+ .sheet-actions .btn{padding-inline:var(--sp-2);white-space:normal;line-height:1.2}
+ .fxc-side{gap:var(--sp-2)}.fxc-side .btn{flex:none;padding-inline:10px}
+ .rs-actions .btn.lg{padding-inline:var(--sp-2);font-size:14px}
+ .vhead:has(>.icon-btn) .sync-pill{margin-left:56px}
+ .fx-a:has(>.btn.primary)>.chip{margin-right:100%}
+ html body .fxrow.fxp[data-status=played]:has(.fx-more){grid-template-columns:auto 1fr}
+ html body .fxrow.fxp[data-status=played]:has(.fx-more) .fx-a{grid-column:1/-1;padding-top:10px;border-top:1px solid var(--line)}
+}
+.pactions:empty{display:none}
+.home-flow .sect{min-height:44px}
+.fx>span{white-space:normal;overflow-wrap:anywhere}
+html body #view .fx-xi .btn.sm{width:auto;flex:1 1 92px;max-width:140px}
+/* tablet: the side rail marks the open page on its left edge, and the header keeps every button on screen */
+@media(min-width:700px) and (max-width:899px){
+ html body header.top .bt small{display:none}
+ :is(.ni.on,.ni.fab.on):before{left:0;top:50%;width:3px;height:28px;margin:-14px 0 0;border-radius:0 3px 3px 0}
+ html body .fxrow.fxp:has(.fx-a>.chip){grid-template-columns:auto 1fr}html body .fxrow.fxp:has(.fx-a>.chip) .fx-a{grid-column:1/-1;justify-content:flex-start;padding-top:10px;border-top:1px solid var(--line)}
+}
+@media(max-width:899px){body[data-page=score] .ni.fab.on:before{display:block}}
+.gs-field>input,.gs-field>input:focus{border:0;background:none;min-height:0;box-shadow:none}
 }

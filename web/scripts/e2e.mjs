@@ -3,7 +3,7 @@
    Serves dist/ (run `npm run build` first, or use `npm run e2e`), opens the REAL app in a headless browser in local mode
    (no Supabase), seeds the demo league and visits every studio screen on a phone (dark) and a desktop (light).
    Per screen it fails on: uncaught errors, console errors, horizontal overflow, icon-only buttons with no accessible name,
-   images with no alt, and any visual change against visual/baseline/*.png.
+   images with no alt, icons or header buttons out of line, and any visual change against visual/baseline/*.png.
      node scripts/e2e.mjs            compare with the baseline
      node scripts/e2e.mjs --update   accept the current look as the new baseline
      node scripts/e2e.mjs --only=team   run screens whose name contains "team"
@@ -84,7 +84,11 @@ const audit=()=>{
  const iw=window.innerWidth,contained=el=>{for(let p=el.parentElement;p&&p!==document.body&&p!==document.documentElement;p=p.parentElement){const o=getComputedStyle(p).overflowX;if(o!=='visible'&&p.getBoundingClientRect().right<=iw+1)return true}return false};
  const wide=[...document.body.querySelectorAll('*')].filter(el=>{if(!vis(el)||el.closest('svg')||getComputedStyle(el).position==='fixed')return false;const r=el.getBoundingClientRect();return r.right>iw+1&&!contained(el)});
  const over=wide.length?Math.round(Math.max(...wide.map(e=>e.getBoundingClientRect().right))-iw):0;
- return {overflow:over,overflowEl:wide[0]?wide[0].tagName.toLowerCase()+'.'+String(wide[0].className).split(' ')[0]:'',unnamed,noAlt};
+ /* alignment: an icon-only button holds its icon in the middle, and buttons side by side in the header share one centre line and stay on screen */
+ const mid=el=>{const r=el.getBoundingClientRect();return[(r.left+r.right)/2,(r.top+r.bottom)/2]},tag=el=>(el.dataset.act||el.getAttribute('aria-label')||el.className).slice(0,40),askew=[];
+ for(const b of document.querySelectorAll('.icon-btn,.btn')){const i=b.children;if(!vis(b)||b.textContent.trim()||i.length!==1||i[0].tagName!=='svg')continue;const[x,y]=mid(b),[p,q]=mid(i[0]);if(Math.abs(x-p)>1||Math.abs(y-q)>1)askew.push(`${tag(b)} icon off by ${Math.round(p-x)},${Math.round(q-y)}px`)}
+ for(const row of document.querySelectorAll('.top-r,.vtop-r')){const k=[...row.children].filter(vis);for(const b of k)if(Math.abs(mid(b)[1]-mid(k[0])[1])>1||b.getBoundingClientRect().right>iw)askew.push(`${tag(b)} is out of line in the header`)}
+ return {askew,overflow:over,overflowEl:wide[0]?wide[0].tagName.toLowerCase()+'.'+String(wide[0].className).split(' ')[0]:'',unnamed,noAlt};
 };
 const png=async f=>PNG.sync.read(await readFile(f));
 
@@ -114,6 +118,7 @@ await Promise.all(VIEWPORTS.flatMap(vp=>[[vp,db,`http://localhost:${port}/`,list
   const a=await page.evaluate(audit),problems=[];let note='';
   if(errs.length)problems.push(...errs.slice(0,3));
   if(a.overflow>1)problems.push(`horizontal overflow by ${a.overflow}px (${a.overflowEl})`);
+  if(a.askew.length)problems.push(`${a.askew.length} control(s) out of line, e.g. ${a.askew[0]}`);
   if(a.unnamed.length)problems.push(`${a.unnamed.length} control(s) with no accessible name, e.g. ${a.unnamed[0]}`);
   if(a.noAlt.length)problems.push(`${a.noAlt.length} image(s) without alt`);
   const h=Math.min(MAX_H,await page.evaluate(()=>document.documentElement.scrollHeight));
