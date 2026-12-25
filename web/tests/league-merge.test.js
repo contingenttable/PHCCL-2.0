@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {mergeLeague,track,isDeleted,stable} from '../league-merge.js';
+import {mergeLeague,track,isDeleted,stable,removeForGood,takeDeletions} from '../league-merge.js';
 import {blank,team,match,setPosition,record,updatePlayer} from '../engine.js';
 const copy=x=>JSON.parse(JSON.stringify(x));
 const mk=()=>{const db=blank();const a=team(db,'A',['p1','p2','p3']),b=team(db,'B',['q1','q2','q3']);const m=match(db,a.id,b.id,5);
@@ -45,4 +45,24 @@ test('the same team created on two devices becomes one, and its matches follow',
  const a=mk(),b=mk();ball(b);const j=mergeLeague(a,b);
  assert.equal(j.db.teams.length,2);assert.equal(j.db.players.length,6);assert.equal(j.db.matches.length,2);
  const ids=new Set(j.db.players.map(p=>p.id));for(const m of j.db.matches)for(const e of m.innings[0].events)if(e.strikerId)assert.ok(ids.has(e.strikerId));
+});
+test('a match a person deleted stays deleted even when another phone scored in it afterwards',()=>{
+ const base=mk(),st={},here=copy(base),there=copy(base),id=base.matches[0].id;
+ track(here,st);here.matches=[];removeForGood(here,id,'2026-01-01T10:06:00Z');track(here,st,'2026-01-01T10:06:00Z');
+ ball(there);there.matches[0].mt='2026-01-01T11:00:00Z';there.updatedAt='2026-01-01T11:00:00Z';
+ for(const j of[mergeLeague(here,there),mergeLeague(there,here)]){assert.equal(j.db.matches.length,0);assert.ok(isDeleted(j.db,'removed',id))}
+ const backup={...copy(base),epoch:9};assert.equal(mergeLeague(here,backup).db.matches.length,1,'a restored backup still brings it back');
+});
+test('a tab left open takes over what another tab deleted, and frees the fixture',()=>{
+ const base=mk(),id=base.matches[0].id;base.fixtures=[{id:'f1',matchId:id,status:'live'}];const tab=copy(base),saved=copy(base);
+ saved.matches=[];removeForGood(saved,id);assert.equal(takeDeletions(tab,saved),true);
+ assert.equal(tab.matches.length,0);assert.deepEqual(tab.fixtures[0],{id:'f1',matchId:null,status:'scheduled'});assert.equal(takeDeletions(tab,saved),false);
+ const restored={...copy(base),epoch:9};takeDeletions(restored,saved);assert.equal(restored.matches.length,1,'a league restored from a backup is left alone');
+});
+test('waiting to be deleted, and keeping the match after all, both travel to the other copy',()=>{
+ const db=mk(),st={};track(db,st);const other=copy(db);other.updatedAt='2026-01-03T00:00:00Z';
+ db.matches[0].deletePending='x';track(db,st,'2026-01-01T10:06:00Z');
+ assert.ok(mergeLeague(db,other).db.matches[0].deletePending,'a later save elsewhere does not cancel the deletion');
+ const tab=copy(other);assert.equal(takeDeletions(tab,db),true);assert.ok(tab.matches[0].deletePending);
+ delete db.matches[0].deletePending;track(db,st,'2026-01-01T10:07:00Z');assert.equal(takeDeletions(tab,db),true);assert.ok(!tab.matches[0].deletePending);
 });
