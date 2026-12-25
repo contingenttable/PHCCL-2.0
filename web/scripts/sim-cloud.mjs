@@ -30,6 +30,7 @@ export async function startSim({ttl=90,roles=['scorer','admin']}={}){
   phccl_save_report:b=>{db.reports.set(b.p_match_id,{match_id:b.p_match_id,title:b.p_title,body:b.p_body,status:'draft',updated_at:stamp()});return{ok:true}},
   phccl_approve_report:b=>{const r=db.reports.get(b.p_match_id);if(r.updated_at!==b.p_seen)fail('This report was changed after you opened it');r.status=b.p_approve?'approved':'draft';r.updated_at=stamp();return{ok:true}},
   phccl_archive_season:b=>{db.archives.unshift({id:crypto.randomUUID(),name:b.p_name,payload:b.p_payload,created_at:stamp()});return{ok:true}},
+  phccl_set_broadcast:b=>{if(b.p_overlay?.liveMode)db.mode=b.p_overlay.liveMode;return{ok:true,overlay:b.p_overlay}},
   phccl_delete_archive:b=>{db.archives=db.archives.filter(a=>a.id!==b.p_id)},
  };
  const eq=(u,k)=>{const v=u.searchParams.get(k);return v?.startsWith('eq.')?v.slice(3):v?.startsWith('in.(')?v.slice(4,-1).split(','):null};
@@ -49,6 +50,7 @@ export async function startSim({ttl=90,roles=['scorer','admin']}={}){
  };
  const server=createServer(async(req,res)=>{
   const u=new URL(req.url,'http://sim'),send=(s,x)=>{res.writeHead(s,{'content-type':'application/json','cache-control':'no-store'});res.end(JSON.stringify(x??null))};
+  if(u.pathname==='/api/live'){const rows=[...db.scores.values()].sort((a,b)=>b.updated_at.localeCompare(a.updated_at)),{mode='auto'}=db;db.feeds=(db.feeds||0)+1;return send(200,{mode,rows:rows.map(({id,updated_at})=>({id,updated_at})),live:rows.filter(r=>r.score_snapshot?.type!=='schedule').slice(0,4)})}
   if(u.pathname.startsWith('/_c/')){
    db.calls++;let t='';for await(const c of req)t+=c;const body=t?JSON.parse(t):{},signed=/^Bearer (?!proxy)/.test(req.headers.authorization||'');
    try{

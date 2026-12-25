@@ -136,7 +136,7 @@ export async function mount(root,{notice,go}){
  paint();paintObs();
  const poll=async()=>{if(document.hidden||local(me.id))return;try{const r=await fetchPublicOne(me.id);if(st===me&&r){st.remote=r;preview()}}catch{}};
  if(cloudReady()){
-  poll();fetchBroadcast(me.id).then(r=>{if(st!==me||!r)return;st.video=r.video_id||'';st.zero=r.video_zero_at||'';if(r.overlay&&Object.keys(r.overlay).length){st.air=cleanConfig({...r.overlay,play:null});st.draft=st.air;st.sent=true}paint()}).catch(()=>{});
+  poll();fetchBroadcast(me.id,{fresh:loggedIn()}).then(r=>{if(st!==me||!r)return;st.video=r.video_id||'';st.zero=r.video_zero_at||'';if(r.overlay&&Object.keys(r.overlay).length){st.air=cleanConfig({...r.overlay,play:null});st.draft=st.air;st.sent=true}paint()}).catch(()=>{});
  }
  timers=[setInterval(poll,5000),setInterval(push,5000)];
 }

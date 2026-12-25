@@ -15,7 +15,9 @@ import {initInstall} from './install.js';
 import {fixHeadings} from './a11y.js';
 import {momentsBetween,showMoments} from './moments.js';
 import {presenceRoute} from './presence-ui.js';
-import {cloudReady,syncPublic,scheduleOf,restoreSession,SCHEDULE_ID} from './cloud.js';
+import {P} from './presence.js';
+import {paceMs} from './live-pace.js';
+import {cloudReady,loggedIn,isScorerRole,hasFeed,syncPublic,scheduleOf,restoreSession,SCHEDULE_ID} from './cloud.js';
 import {isSignedIn,who} from './gate.js';
 import {makeViewerActions,startReminders} from './viewer-actions.js';
 import {isViewerHash} from './route-mode.js';
@@ -108,34 +110,37 @@ const badge=()=>{const n=VW.liveCount(),b=$('#liveBadge');if(b){b.hidden=!n;b.te
 
 /* ---------- viewer data (public, read-only): same polling rules as app.js ---------- */
 let pubFull=0,pubBusy=false,pubCache=new Map();
+/* A pause is for spectators. Signed-in scorers and Admins, and a ground screen they are signed in on, keep getting every ball. */
+const heeds=mode=>mode==='off'&&!(loggedIn()&&isScorerRole());
 async function refreshPub(){
- if(!cloudReady()||pubBusy)return;pubBusy=true;
- const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
+ if(!cloudReady()||pubBusy)return;pubBusy=true;lastPoll=Date.now();
+ const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,oldMode=S.pub.mode,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
  try{
-  const full=Date.now()-pubFull>60000;                          // whole season once a minute, newest rows in between
-  const all=await syncPublic(pubCache,{quick:!full,onPart:first?part=>{S.pub.rows=part.filter(r=>r.id!==SCHEDULE_ID);S.pub.schedule=scheduleOf(part);S.pub.at=Date.now();const r=route();if(r.mode==='viewer')paint(r)}:null});
+  const full=!pubFull||!heeds(S.pub.mode)&&Date.now()-pubFull>(hasFeed()?300000:60000);   // the whole season now and then, the live feed in between
+  const all=await syncPublic(pubCache,{quick:!full,heeds,onMode:m=>{S.pub.mode=m;S.pub.paused=heeds(m)},onPart:first?part=>{S.pub.rows=part.filter(r=>r.id!==SCHEDULE_ID);S.pub.schedule=scheduleOf(part);S.pub.at=Date.now();const r=route();if(r.mode==='viewer')paint(r)}:null});
   if(full)pubFull=Date.now();
   if(all.some(r=>pubCache.get(r.id)?.updated_at!==r.updated_at))S.pub.changedAt=Date.now();
   pubCache=new Map(all.map(r=>[r.id,r]));
   S.pub.rows=all.filter(r=>r.id!==SCHEDULE_ID);
   S.pub.schedule=scheduleOf(all);
-  S.pub.err='';S.pub.okAt=Date.now();
+  S.pub.err='';if(!heeds(S.pub.mode))S.pub.okAt=Date.now();
  }catch(err){S.pub.err=err.message;S.pub.rows??=[];S.pub.schedule??=null}
- S.pub.at=Date.now();pubBusy=false;
+ if(!S.pub.paused)S.pub.at=Date.now();pubBusy=false;
  const r=route();
  if(oldRows&&!S.pub.err){try{showMoments(momentsBetween(oldRows,VW.snaps()))}catch{}}
- const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':'live';
- if(first||oldErr!==S.pub.err){paint(r);return}
+ const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':S.pub.paused?'idle':'live';
+ if(first||oldErr!==S.pub.err||heeds(oldMode)!==heeds(S.pub.mode)){paint(r);return}
  if(VW.sigOf()===oldSig)return;
  badge();
  if(!VW.patch(r.page,r.arg,prev))paint(r);
 }
 setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickCountdowns()},1000);
+/* Ask for the score as often as the page and the audience call for (live-pace.js). */
 let lastPoll=0;
-setInterval(()=>{if(document.hidden||!navigator.onLine)return;
- const quiet=Date.now()-(S.pub.changedAt||0)>3*60*1000;
- const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000)/(route().page==='led'?2:1):30000;
- if(Date.now()-lastPoll<want-400)return;lastPoll=Date.now();refreshPub()},2500);
+const hot=r=>r.page==='live'||r.page==='led'||r.page==='match'&&VW.isLiveId(r.arg);
+setInterval(()=>{if(document.hidden||!navigator.onLine)return;const r=route();
+ const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',online:P.online,since:Date.now()-(S.pub.changedAt||0)});
+ if(Date.now()-lastPoll<want-400)return;refreshPub()},1000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshPub()});
 addEventListener('phccl:refresh',refreshPub);
 addEventListener('phccl:repaint',()=>render());

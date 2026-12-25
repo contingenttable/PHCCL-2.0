@@ -20,7 +20,7 @@ test('anonymous call: server key is injected, query is forwarded, upstream heade
   assert.equal(seen.h.apikey,'SERVER-KEY');assert.equal(seen.h.authorization,'Bearer SERVER-KEY');
   assert.equal(seen.h['x-evil'],undefined);assert.equal(seen.h.cookie,undefined);
   for(const n of ['sb-gateway-version','x-supabase-api-version','server','cf-ray','set-cookie'])assert.equal(r.headers.get(n),null,n);
-  assert.equal(r.headers.get('content-range'),'0-0/1');assert.match(r.headers.get('cache-control'),/s-maxage=4/);
+  assert.equal(r.headers.get('content-range'),'0-0/1');assert.match(r.headers.get('cache-control'),/s-maxage=2, stale-while-revalidate=2$/);
 });
 test('signed-in calls are never cached',async()=>{
   const r=await call('p=rest/v1/phccl_public_scores&select=id',{headers:{apikey:'proxy',authorization:'Bearer user-token'}});

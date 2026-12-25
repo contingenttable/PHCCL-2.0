@@ -48,6 +48,7 @@ function roleBook(){
 const roleText=x=>[x.role,x.tag!==x.role?x.tag:''].filter(Boolean);
 const roleChips=x=>(x.role?`<span class="chip chip-xs role">${icon(roleIcon(x.role),'chip-sm-ic')}${esc(x.role)}</span>`:'')+(x.tag&&x.tag!==x.role?`<span class="chip chip-xs gold">${esc(x.tag)}</span>`:'');
 const roleLine=x=>x.role||x.tag?`<small class="rl">${x.role?`${icon(roleIcon(x.role),'chip-sm-ic')}<span>${esc(x.role)}</span>`:''}${x.tag&&x.tag!==x.role?`${x.role?'<i aria-hidden="true">·</i>':''}<span>${esc(x.tag)}</span>`:''}</small>`:'';
+export const isLiveId=id=>snaps().some(x=>x.id===id&&isLive(x.snap));
 export const liveCount=()=>snaps().filter(x=>isLive(x.snap)).length;
 import {chaseMeter} from './lux-math.js';
 import {winProbability} from './winprob.js';
@@ -88,11 +89,11 @@ const skA11y=label=>`role="status" aria-live="polite" aria-label="${label}"`;
 export const skelLive=()=>`<div class="sk-wrap" ${skA11y('Loading live matches')}><div class="sk-sect sk"></div><div class="lgrid">${Array.from({length:2},()=>`<div class="vcard sk-live" aria-hidden="true"><div class="sk-row"><i class="sk sk-pill"></i><i class="sk w40"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w40 h"></i><i class="sk sk-score"></i></div><div class="sk-row sp"><i class="sk sk-logo"></i><i class="sk w55 h"></i><i class="sk sk-score"></i></div><i class="sk sk-bar"></i></div>`).join('')}</div><div class="sk-sect sk"></div><div class="vcard sk-sched" aria-hidden="true"><i class="sk w40"></i><div class="sk-row sp"><i class="sk sk-logo lg"></i><i class="sk sk-pill w40"></i><i class="sk sk-logo lg"></i></div><i class="sk w55"></i></div></div>`;
 export const skelBoard=()=>`<div class="sk-wrap" ${skA11y('Loading leaderboards')}><div class="sk-podium" aria-hidden="true"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>${Array.from({length:7},(_,i)=>`<div class="sk-lrow" aria-hidden="true"><i class="sk sk-rank"></i><i class="sk sk-avatar"></i><i class="sk w40"></i><i class="sk sk-bar" style="--w:${92-i*10}%"></i></div>`).join('')}</div>`;
 export const skelSquad=(n=6)=>`<div class="sk-wrap" ${skA11y('Loading squads')}><div class="pdir-grid">${Array.from({length:n},()=>`<div class="pcd sk-pcd" aria-hidden="true"><div class="sk-row"><i class="sk sk-avatar lg"></i><div class="sk-col"><i class="sk w70"></i><i class="sk w40"></i></div></div><i class="sk sk-pill w40"></i><i class="sk sk-bar"></i></div>`).join('')}</div></div>`;
-const vpill=()=>`<span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':liveCount()?'live':'idle'}"><i></i><em>${S.pub.err?'Offline':!cloudReady()?'Preview':liveCount()?'Live':'Updated'}</em> · <span id="vago">${ago(S.pub.at)}</span></span>`;
+const vpill=()=>`<span class="sync-pill" id="vsync" data-state="${loading()?'syncing':S.pub.err?'error':S.pub.paused?'idle':liveCount()?'live':'idle'}"><i></i><em>${S.pub.err?'Offline':S.pub.paused?'Paused':!cloudReady()?'Preview':liveCount()?'Live':'Updated'}</em> · <span id="vago">${ago(S.pub.at)}</span></span>`;
 const vqr=(k,v,l,corner)=>`<button type="button" class="icon-btn${corner?' bp-qr':''}" data-act="qrshow" data-k="${k}" data-v="${esc(v)}" data-l="${esc(l||v)}" aria-label="QR code">${icon('qr')}</button>`;
 const vhead=(eyebrow,title,sub='',back='',extra='')=>`<div class="vhead">${back?`<a class="icon-btn" href="${back}" aria-label="Back">${icon('back')}</a>`:''}<div><span class="eyebrow">${esc(eyebrow)}</span><h1>${esc(title)}</h1>${sub?`<p class="muted">${esc(sub)}</p>`:''}</div>${extra}${vpill()}</div>`;
 const banner=()=>S.pub.err?(S.pub.rows?.length&&S.pub.okAt?`<div class="banner warn" role="status">${icon('info')}<div><b>Reconnecting…</b><small>Showing the last update from ${esc(timeStr(S.pub.okAt))}. Trying again automatically.</small></div></div>`:`<div class="banner warn">${icon('info')}<div><b>Could not reach the scoreboard</b><small>${esc(friendlyErr(S.pub.err))}</small></div><button type="button" class="btn sm" data-act="retrypub">Retry</button></div>`)
- :''; // preview mode is already shown by the status pill
+ :S.pub.paused?`<div class="banner warn" role="status">${icon('pause')}<div><b>Live updates are paused</b><small>The match is still being scored. This score is from ${esc(timeStr(S.pub.okAt))}. It moves again when updates are switched back on.</small></div></div>`:''; // preview mode is already shown by the status pill
 
 const chaseText=(s,i)=>{if(!i.target)return '';const need=i.target-i.runs,left=(i.ovs||s.overs)*bpOf(s)-i.balls;
  return need>0?`Need <b>${need}</b> from <b>${Math.max(0,left)}</b> balls`:'Target reached'};
@@ -367,7 +368,7 @@ export function live(){
  const H={all:['Matches','PHCCL Live','Live, upcoming and completed in one place'],live:['Live & upcoming','PHCCL Live','Follow every ball · fixtures and countdowns'],recent:['Completed','Match results','Tap a result to open the match centre']}[tab];
  /* Compact top: tabs + status pill on one row, matches first, the "glance" summary below them (was: eyebrow + big title + subtitle + banner + tabs + glance + chips before the first score). */
  return `<div class="vbar"><h1 class="sr-only">${esc(H[1])} — ${esc(H[0])}</h1>${tabs([['all','All'],['live','Live & Upcoming'],['recent','Completed']],tab,'vtab','fit')}${vpill()}</div>`
-  +(S.pub.err?banner():'')
+  +(S.pub.err||S.pub.paused?banner():'')
   +`<div class="mt">${followBar([...all.flatMap(x=>[x.snap.teamA,x.snap.teamB]),...allUp.flatMap(upTeams)])}${content}${tab==='live'&&!loading()?glance(all):''}</div>`;
 }
 
@@ -498,7 +499,7 @@ function ledShell({state,top,live=false,teams,status,stats='',bot='',qrUrl='',id
  const snd=`<button type="button" class="led-snd" data-act="ledsnd" aria-label="Turn sound on">${icon('sound')}</button>`;
  const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small></div>`:'';
  return `<div class="led-root" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${snd}${fs}
-  <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?'<em class="led-live">LIVE</em>':''}<i class="led-seam"></i></div>
+  <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?`<em class="led-live">${S.pub.paused?'PAUSED':'LIVE'}</em>`:''}<i class="led-seam"></i></div>
   <div class="led-teams">${teams}</div>
   <div class="led-status"><span>${esc(status)}</span></div>
   ${stats?`<div class="led-stats">${stats}</div>`:''}

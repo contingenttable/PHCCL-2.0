@@ -36,10 +36,11 @@ export default async function handler(req){
   }catch(e){return e?.name==='TimeoutError'?json(504,{message:'Service timed out'}):json(502,{message:'Service unavailable'})}
 
   // Public, read-only scoreboard reads are identical for every viewer, so let the CDN answer most of them:
-  // many viewers -> one upstream call every few seconds (keeps free-plan quotas safe).
+  // many viewers -> one upstream call every few seconds (keeps free-plan quotas safe). Kept short: an old copy would show an old score.
+  // The CDN only does this for requests without an Authorization header, so the app leaves it out for visitors (cloud.js).
   const anon=!auth||auth==='Bearer proxy';
   const shared=req.method==='GET'&&anon&&res.ok&&/^rest\/v1\/phccl_(public_scores|broadcasts|match_reports|season_archives)$/.test(p);
-  const out=new Headers({'cache-control':shared?'public, max-age=0, s-maxage=4, stale-while-revalidate=15':'no-store'});
+  const out=new Headers({'cache-control':shared?'public, max-age=0, s-maxage=2, stale-while-revalidate=2':'no-store'});
   for(const n of PASS_RES){const v=res.headers.get(n);if(v)out.set(n,v)}
   return new Response(req.method==='HEAD'?null:res.body,{status:res.status,headers:out});
 }

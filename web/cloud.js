@@ -1,6 +1,7 @@
 // local public score publishing through Supabase REST (PostgREST + GoTrue). Only the publishable/anon key is ever used.
 import {sideLabel} from './side-label.js';
 import {buildSnapshot} from './snapshot.js';
+import {cleanMode} from './live-pace.js';
 import {passwordIssue,canEmailReset,NO_MAILBOX_MSG} from './account.js';
 
 /* Username login: "vikash" is turned into vikash@<userDomain>. The matching Supabase Auth user is created by supabase/migrations/001_complete.sql (section 5).
@@ -47,7 +48,9 @@ S_={token:r.access_token,refresh:r.refresh_token||null,exp:Date.now()+(+r.expire
 
 async function raw(path,{method='GET',body,bearer,headers={}}={}){
  const {url,key}=getCloud();if(!url||!key)throw Error('Save the cloud connection details first');
- const res=await fetch(url+path,{method,headers:{apikey:key,Authorization:'Bearer '+(bearer||key),'Content-Type':'application/json',...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+ /* Through the gateway a visitor's request carries no Authorization: the CDN never keeps an answer to a request that has one, and then every spectator reaches the database. */
+ const auth=bearer||viaGateway()?bearer:key;
+ const res=await fetch(url+path,{method,headers:{apikey:key,...(auth?{Authorization:'Bearer '+auth}:{}),'Content-Type':'application/json',...headers},...(body!==undefined?{body:JSON.stringify(body)}:{})});
  let data=await res.text();try{data=JSON.parse(data)}catch{}
  if(!res.ok)throw Object.assign(Error((typeof data==='object'&&data&&(data.msg||data.message||data.error_description||data.error))||`Server HTTP ${res.status}`),{status:res.status});return data;
 }
@@ -131,7 +134,8 @@ export async function publish(m,db,project){
   body:{id:m.id,owner_id:S_.userId,published:true,score_snapshot:snapshot,updated_at:new Date().toISOString()}});
 }
 /* One match, fetched right now (used when sharing, so the image shows the score at that moment, not the last list refresh). */
-export const fetchPublicOne=id=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=eq.${encodeURIComponent(id)}&limit=1`).then(a=>Array.isArray(a)?a[0]||null:null);
+/* fresh: ask the database itself (signed-in staff), not the shared copy that can be a few seconds old. */
+export const fetchPublicOne=(id,{fresh:now=false}={})=>api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=eq.${encodeURIComponent(id)}&limit=1`,{authenticated:now}).then(a=>Array.isArray(a)?a[0]||null:null);
 export const listPublic=()=>api('/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&order=updated_at.desc&limit=40');
 const unpublishLegacy=id=>api(`/rest/v1/phccl_public_scores?id=eq.${encodeURIComponent(id)}`,{method:'PATCH',authenticated:true,headers:{Prefer:'return=minimal'},body:{published:false,updated_at:new Date().toISOString()}});
 export async function unpublish(id){
@@ -159,8 +163,12 @@ export async function deletePublished(id){
    on other devices can see upcoming matches without any extra DB table.
    Row ID is a fixed UUID that the viewer filters out of the scores list. */
 /* Broadcast settings of a match: overlay, public YouTube id, and when that video started (migration 018). */
-export const fetchBroadcast=id=>api(`/rest/v1/phccl_broadcasts?select=overlay,video_id,video_zero_at&match_id=eq.${encodeURIComponent(id)}`).then(a=>Array.isArray(a)?a[0]||null:null);
+export const fetchBroadcast=(id,{fresh:now=false}={})=>api(`/rest/v1/phccl_broadcasts?select=overlay,video_id,video_zero_at&match_id=eq.${encodeURIComponent(id)}`,{authenticated:now}).then(a=>Array.isArray(a)?a[0]||null:null);
 export const setBroadcast=(id,{overlay=null,video=null,zero=null})=>api('/rest/v1/rpc/phccl_set_broadcast',{method:'POST',authenticated:true,body:{p_match_id:id,p_overlay:overlay,p_video_id:video,p_video_zero_at:zero}});
+/* How spectators get live updates: auto, slow or off. Kept in the broadcast settings under the schedule row's id. No match has that id, so the database
+   lets only an Admin write it; api/live.js reads it for everybody. */
+export const getLiveMode=()=>fetchBroadcast(SCHEDULE_ID,{fresh:true}).then(r=>cleanMode(r?.overlay?.liveMode));
+export const setLiveMode=mode=>setBroadcast(SCHEDULE_ID,{overlay:{liveMode:cleanMode(mode)}}).then(r=>cleanMode(r?.overlay?.liveMode));
 /* Match reports and season archives (migration 018). Drafts come only through phccl_list_reports; the public reads approved rows. */
 const post=(fn,body)=>api('/rest/v1/rpc/'+fn,{method:'POST',authenticated:true,body});
 export const fetchReport=id=>api(`/rest/v1/phccl_match_reports?select=title,body,approved_at&status=eq.approved&match_id=eq.${encodeURIComponent(id)}`).then(a=>Array.isArray(a)?a[0]||null:null);
@@ -294,23 +302,40 @@ export const fetchSchedule=()=>api(`/rest/v1/phccl_public_scores?select=score_sn
    Keeps data use small even with many viewers on a free plan. prev = Map(id -> row) from the last sync.
    The whole season is listed, page by page; there is no "newest 150" cut-off. onPart(rows) is called while a long first download is still running.
    With quick:true only the newest rows are listed (a cheap poll during a live match); older rows are kept as they were. */
+/* The live feed (api/live.js): the newest rows, the full score of the matches being played, and the Admin's setting, in one request.
+   null = this site has no such endpoint (direct connection, local development): the caller lists the rows itself. */
+let noFeed=false;
+export const hasFeed=()=>viaGateway()&&!noFeed;
+async function liveFeed(){
+ if(!hasFeed())return null;
+ const res=await fetch('/api/live'),f=await res.json().catch(()=>null);
+ if(res.status===404||res.ok&&!Array.isArray(f?.rows)){noFeed=true;return null}
+ if(!res.ok)throw Object.assign(Error(f?.message||`Server HTTP ${res.status}`),{status:res.status});
+ return{mode:cleanMode(f.mode),rows:f.rows,live:Array.isArray(f.live)?f.live:[]};
+}
+const older=(a,b)=>Date.parse(a.updated_at)<Date.parse(b.updated_at);
 const PAGE=500,CHUNK=40,QUICK=40;
-export async function syncPublic(prev=new Map(),{quick=false,onPart=null}={}){
+export async function syncPublic(prev=new Map(),{quick=false,onPart=null,onMode=null,heeds=null}={}){
  const list=(limit,offset)=>api(`/rest/v1/phccl_public_scores?select=id,updated_at&published=eq.true&order=updated_at.desc,id.asc&limit=${limit}${offset?`&offset=${offset}`:''}`);
- let idx=[];
+ let idx=[];const fm=new Map();
  if(quick&&prev.size){
-  idx=await list(QUICK,0);if(!Array.isArray(idx))throw Error('Unexpected response');
+  const f=await liveFeed();
+  if(f){onMode?.(f.mode);if(heeds?.(f.mode))return [...prev.values()];for(const r of f.live)fm.set(r.id,r)}      // paused: keep what is on screen
+  idx=f?f.rows:await list(QUICK,0);if(!Array.isArray(idx))throw Error('Unexpected response');
   if(idx.length===QUICK){const have=new Set(idx.map(r=>r.id)),oldest=idx.at(-1).updated_at;for(const r of prev.values())if(!have.has(r.id)&&r.updated_at<=oldest)idx.push({id:r.id,updated_at:r.updated_at})}
  }else for(let off=0;off<20000;off+=PAGE){
   const p=await list(PAGE,off);if(!Array.isArray(p))throw Error('Unexpected response');
   idx.push(...p);if(p.length<PAGE)break;
  }
  {const seen=new Set();idx=idx.filter(r=>!seen.has(r.id)&&seen.add(r.id))}      // a row can move between pages while we read
- const need=idx.filter(r=>{const o=prev.get(r.id);return !o||o.updated_at!==r.updated_at}).map(r=>r.id);
- const fm=new Map(),out=()=>idx.map(r=>fm.get(r.id)||prev.get(r.id)).filter(Boolean);
+ /* shared copies can differ in age by a few seconds: a score on screen is never replaced by an older one */
+ idx=idx.map(r=>{const o=prev.get(r.id);return o&&older(r,o)?{id:o.id,updated_at:o.updated_at}:r});
+ const need=idx.filter(r=>{const o=prev.get(r.id);return (!o||o.updated_at!==r.updated_at)&&fm.get(r.id)?.updated_at!==r.updated_at}).map(r=>r.id);
+ for(const [id,r] of fm)if(prev.has(id)&&older(r,prev.get(id)))fm.delete(id);
+ const out=()=>idx.map(r=>fm.get(r.id)||prev.get(r.id)).filter(Boolean);
  for(let i=0;i<need.length;i+=CHUNK){
   const ids=need.slice(i,i+CHUNK).sort();
-  for(const r of await api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=in.(${ids.join(',')})`)||[])fm.set(r.id,r);
+  for(const r of await api(`/rest/v1/phccl_public_scores?select=id,score_snapshot,updated_at&published=eq.true&id=in.(${ids.join(',')})`)||[])if(!prev.has(r.id)||!older(r,prev.get(r.id)))fm.set(r.id,r);
   if(onPart&&i+CHUNK<need.length)onPart(out());
  }
  return out();

@@ -25,6 +25,11 @@ expect "…and the video stays when only the overlay changes" "dQw4w9WgXcQ" "$(a
 expect "another scorer cannot" "Only this match" "$(as authenticated $S2 "select public.phccl_set_broadcast('$M1','{}')")"
 expect "a player cannot" "Only this match" "$(as authenticated $PLY "select public.phccl_set_broadcast('$M1','{}')")"
 expect "anon cannot" "permission denied" "$(as anon '' "select public.phccl_set_broadcast('$M1','{}')")"
+CTL=00000000-0000-0000-0000-000000000002
+as authenticated $ADM "insert into public.phccl_public_scores(id,owner_id,published,score_snapshot,updated_at) values('$CTL','$ADM',true,'{\"type\":\"schedule\",\"items\":[]}'::jsonb,now())" >/dev/null
+expect "viewers' live switch: a scorer cannot set it" "Only this match" "$(as authenticated $S1 "select public.phccl_set_broadcast('$CTL','{\"liveMode\":\"off\"}')")"
+expect "viewers' live switch: an Admin can" '"ok": true' "$(as authenticated $ADM "select public.phccl_set_broadcast('$CTL','{\"liveMode\":\"slow\"}')")"
+expect "viewers' live switch: everybody can read it" "slow" "$(as anon '' "select overlay->>'liveMode' from public.phccl_broadcasts where match_id='$CTL'")"
 expect "a stream key field is refused" "not allowed" "$(as authenticated $S1 "select public.phccl_set_broadcast('$M1','{\"streamKey\":\"abcd\"}')")"
 expect "a bad video id is refused" "not a YouTube" "$(as authenticated $S1 "select public.phccl_set_broadcast('$M1',null,'https://evil.example')")"
 expect "oversize overlay is refused" "too large" "$(as authenticated $S1 "select public.phccl_set_broadcast('$M1',jsonb_build_object('pad',repeat('x',5000)))")"
