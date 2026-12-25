@@ -55,6 +55,7 @@ import {normalizeRules,toEngineRules,wideEvent,noBallEvent,mayRetire} from './qm
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
 import {diffOps,ackOps,batches,toWire,reconcile,takeServer} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
+import {mountQr} from './qr-share.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
 import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
@@ -794,7 +795,8 @@ const A={
   }catch(err){notice(err.message,'bad')}
  },
  async share(el){const m=matchById(el.dataset.id);if(!m)return;const text=shareText(m);
-  const link=matchLink(m.id),s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button>${link?'<button class="btn" data-link>Copy link</button>':''}${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>${link?`<details class="qr-d" open><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match">${qrSvg(link)}</div><p class="muted c">Scan to follow this match live</p></details>`:''}`,{cls:'sm'});
+  const link=matchLink(m.id),s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button>${link?'<button class="btn" data-link>Copy link</button>':''}${navigator.share?'<button class="btn" data-native>More…</button>':''}</div>${link?`<details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to follow this match live</p><p class="mini muted c">Tap the QR code to share it</p></details>`:''}`,{cls:'sm'});
+  if(link)mountQr(s.body.querySelector('.qr-box'),link,{kind:'match',title:`${name(m.teamA)} vs ${name(m.teamB)}`,sub:'Scan to follow this match',text,notice}).catch(()=>{});
   const cl=s.body.querySelector('[data-link]');if(cl)cl.onclick=async()=>{try{await navigator.clipboard.writeText(link);notice('Link copied — it shows the score card when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
   s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{await shareResultCard(m,S.db,notice)}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
   const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});

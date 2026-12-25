@@ -22,6 +22,7 @@ import {cloudReady,fetchPublicOne} from './cloud.js';
 import {buildSnapshot,normalizeRow,ballFace,aggregate,isLive,isDone,started} from './snapshot.js';
 import {tabs,tile,tbl,formChips} from './ui.js';
 import {openSheet} from './sheets.js';
+import {mountQr,pubUrl} from './qr-share.js';
 import {worm,manhattan,donut} from './charts.js';
 const notice=(m,k='')=>{const t=document.getElementById('toast');if(!t)return;t.textContent=m;t.className='toast show '+k;setTimeout(()=>t.classList.remove('show'),3600)};
 
@@ -636,8 +637,8 @@ async function freshRow(id){
 export function shareMatch(id){
  let row=snaps().find(x=>x.id===id);if(!row)return;
  let text=shareTextOf(row.snap,id);
- const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button><button class="btn" data-link>Copy link</button><button class="btn" data-vs>Rivalry VS card</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d" open><summary>Show QR code</summary><div class="qr-box" role="img" aria-label="QR code that opens this match"></div><p class="muted c">Scan to follow this match live</p></details>`,{cls:'sm'});
- import('./qm-ui.js').then(m=>{const b=s.body.querySelector('.qr-box');if(b)b.innerHTML=m.qrSvg(shareUrl(id))}).catch(()=>{});   /* QR library (~8 KB) only downloads when a share sheet opens */
+ const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button><button class="btn" data-link>Copy link</button><button class="btn" data-vs>Rivalry VS card</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to follow this match live</p><p class="mini muted c">Tap the QR code to share it</p></details>`,{cls:'sm'});
+ mountQr(s.body.querySelector('.qr-box'),shareUrl(id),{kind:'match',title:`${row.snap.teamA} vs ${row.snap.teamB}`,sub:'Scan to follow this match',text:()=>text,notice}).catch(()=>{});
  const pre=s.body.querySelector('.sharebox');
  const adopt=r=>{if(!r||r.id!==id)return row;row=r;text=shareTextOf(r.snap,id);if(pre)pre.textContent=text;return row};
  freshRow(id).then(adopt);   // the sheet text catches up to the live score within a moment
@@ -720,7 +721,8 @@ const plink=(ref,inner)=>`<a class="plink" href="#/v/player/${encodeURIComponent
 export function player(name){
  if(loading())return vhead('Player','Player','','#/v/stats')+skelBoard();
  const c=careerOf(snaps(),name),back='#/v/stats';
- if(!c){const ok=name&&name.length<40&&!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(name);return vhead('Player',ok?name:'Player not found','',back)+banner()+`<div class="vcard"><p class="muted pad">No published matches for this player yet.</p></div>`}
+ if(!c){const ok=name&&name.length<40&&!/^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(name);const sq=ok&&leagueModel().players.find(p=>p.name===name);   // in a published squad but yet to play: still has a page, and a QR for it
+  return vhead('Player',ok?name:'Player not found','',back)+banner()+(sq?`<section class="banner-p pv2 card">${vqr('player',sq.name,sq.name,1)}<div class="bp-bg" style="--h:${hueOf(sq.name)}"></div><div class="bp-in">${avatar(sq.name,'xl')}<div class="bp-t"><span class="eyebrow">Player</span><h1>${esc(sq.name)}</h1><div class="chips"><a class="chip link" href="#/v/team/${encodeURIComponent(sq.team)}">${esc(sq.team)}</a></div></div></div></section>`:'')+`<div class="vcard"><p class="muted pad">No published matches for this player yet.</p></div>`}
  const t=(l,v,ic)=>`<div class="vtile vcard"><em class="vt-ic">${icon(ic)}</em><span>${l}</span><strong>${v}</strong></div>`,d=v=>v==null?'–':v;
  const b=c.bat,w=c.bowl,tab=['overview','batting','bowling','matches'].includes(S.pub.pTab)?S.pub.pTab:'overview';
  const logRow=x=>`<a class="plog" href="#/v/match/${encodeURIComponent(x.id)}"><span>${x.kind==='bat'?icon('bat'):icon('ball')}</span><b>${x.kind==='bat'?`${x.runs}${x.out?'*':''} <small>(${x.balls})</small>`:`${x.wkts}/${x.runs} <small>(${oversOf(x.balls,w.bp)})</small>`}</b><small>vs ${esc(x.vs)}</small></a>`;
@@ -748,8 +750,9 @@ export const season=id=>loading()?vhead('Season','Season','','#/v/tournaments')+
 export function sharePlayer(name){
  const c=careerOf(snaps(),name);if(!c)return;
  const parts=[];if(c.bat.inns)parts.push(`${c.bat.runs} runs`+(c.bat.avg!=null?` · avg ${c.bat.avg}`:'')+(c.bat.sr!=null?` · SR ${c.bat.sr}`:''));if(c.bowl.inns)parts.push(`${c.bowl.wkts} wickets`+(c.bowl.econ!=null?` · econ ${c.bowl.econ}`:''));
- const text=`🏏 ${c.name} (${c.teams.join(', ')})\n${parts.join('\n')}\n⏱ As of ${stampStr(new Date())}\n🔗 See full stats: ${location.href.split('#')[0]}#/v/player/${encodeURIComponent(c.ref)}`;
- const sh=openSheet('Share player',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-share>Share</button></div>`,{cls:'sm'});
+ const text=`🏏 ${c.name} (${c.teams.join(', ')})\n${parts.join('\n')}\n⏱ As of ${stampStr(new Date())}\n🔗 See full stats: ${pubUrl('player',c.ref)}`;
+ const sh=openSheet('Share player',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-share>Share</button></div><details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to open this player</p><p class="mini muted c">Tap the QR code to share it</p></details>`,{cls:'sm'});
+ mountQr(sh.body.querySelector('.qr-box'),pubUrl('player',c.ref),{kind:'player',title:c.name,text,notice}).catch(()=>{});
  sh.body.querySelector('[data-share]').onclick=async()=>{if(navigator.share){try{await navigator.share({text})}catch{}return}try{await navigator.clipboard.writeText(text);notice('Copied — paste it anywhere','ok')}catch{notice('Could not share — select the text manually','bad')}};
 }
 
