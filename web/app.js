@@ -66,7 +66,7 @@ import {diffOps,ackOps,batches,toWire,reconcile,takeServer} from './qm-events.js
 import {qrSvg} from './qm-ui.js';
 import {mountQr} from './qr-share.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
-import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,changingResult,setKnockoutWinner,setWalkover,undoWalkover,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
+import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,changingResult,setKnockoutWinner,setWalkover,undoWalkover,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen,sideLabel} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
@@ -1132,16 +1132,18 @@ const A={
    copyXiToMatch(m,f);f.matchId=m.id;f.status='live';S.selected=m.id;save();await registerForMatch(m);location.hash='#/score';render();setTimeout(()=>A.setup(),250)
   }catch(err){notice(err.message,'bad')}},
  async editfix(el){const f=S.db.fixtures.find(x=>x.id===el.dataset.id);if(!f)return;
+  /* A knockout place nobody has reached yet stays open: picking the first team in the list by itself would put a wrong team in the draw. */
+  const ids=S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[],teamsFor=s=>[...(f[s]?[]:[['',sideLabel(f,s,S.db.fixtures)]]),...ids.map(id=>[id,name(id)])];
   const v=await formSheet('Edit fixture',[
-   {name:'home',label:'Team A',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.home,required:true},
-   {name:'away',label:'Team B',type:'select',options:(S.db.tournaments.find(x=>x.id===f.tournamentId)?.teamIds||[]).map(id=>[id,name(id)]),value:f.away,required:true},
+   {name:'home',label:'Team A',type:'select',options:teamsFor('home'),value:f.home,required:!!f.home},
+   {name:'away',label:'Team B',type:'select',options:teamsFor('away'),value:f.away,required:!!f.away},
    {name:'d',label:'Date / time',value:f.startsAt,placeholder:'e.g. 2026-11-10 10:00'},
    {name:'venue',label:'Venue',value:f.venue,maxlength:80,placeholder:'e.g. Sector 21 Ground'},
    {name:'s',label:'Status',type:'select',value:f.status,options:[['scheduled','Scheduled'],['postponed','Postponed'],['cancelled','Cancelled']]},
    {name:'r',label:'Reason for change (required)',required:true},
   ]);
   if(!v)return;if(!v.r)return notice('Reason is required','bad');
-  if(v.home===v.away)return notice('Home and away must be different teams','bad');
+  if(v.home&&v.home===v.away)return notice('Home and away must be different teams','bad');
   f.history.push({at:new Date().toISOString(),reason:v.r,old:{home:f.home,away:f.away,startsAt:f.startsAt,venue:f.venue,status:f.status}});
   S.db.audit.push({id:uid(),fixtureId:f.id,action:'edit',reason:v.r,at:new Date().toISOString()});
   f.home=v.home;f.away=v.away;f.startsAt=v.d;f.venue=v.venue||'';f.status=v.s;save();
