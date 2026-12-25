@@ -46,6 +46,26 @@ async function deleteOn(page,sim,id){
  if(!await b.isVisible())await page.locator('details summary').first().tap();await b.tap();await page.locator('#sheetRoot .btn.danger').tap()}
 
 const TESTS={
+ /* a spectator, not signed in: the Player card opens from the public player page, before and after a player's first match */
+ async 'a spectator opens the Player card, and a new player has a Rookie card'(){
+  const sim=await startSim(),db=league(),{buildScheduleSnapshot,SCHEDULE_ID}=await import('../cloud.js'),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js'),{playerProfile}=await import('../insights.js'),{rate}=await import('../ultimate-card.js');
+  const p=db.players.find(x=>playerProfile(db,x.id).matches),ovr=rate(playerProfile(db,p.id)).ovr;
+  db.players.push({...p,id:'new-1',cid:undefined,name:'Naya Khiladi',role:'Bowler',designation:'Vice-Captain',phone:'SECRET'});db.teams[0].roster.push('new-1');
+  for(const m of db.matches)sim.db.scores.set(m.id,{id:m.id,published:true,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)});
+  sim.db.scores.set(SCHEDULE_ID,{id:SCHEDULE_ID,published:true,updated_at:new Date().toISOString(),score_snapshot:buildScheduleSnapshot(db)});
+  for(const [lang,width] of [['en',390],['hi',360]]){
+   const ctx=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true,reducedMotion:'reduce',serviceWorkers:'block',deviceScaleFactor:2}),page=await ctx.newPage(),errs=[];page.on('pageerror',e=>errs.push(e.message));
+   await page.addInitScript(l=>localStorage.setItem('phccl-lang',l),lang);
+   for(const [name,want,tier] of [[p.name,ovr,''],['Naya Khiladi',50,'ROOKIE']]){
+    await page.goto(sim.url+'#/v/player/'+encodeURIComponent(name));await page.locator('[data-act=vplayercard]').waitFor();await page.waitForTimeout(400);await shot(page,`card-page-${lang}-${want}`);
+    await page.locator('[data-act=vplayercard]').tap();await page.locator('.ucard').waitFor();await page.locator('.qr-box svg').waitFor();await page.waitForTimeout(500);await shot(page,`card-open-${lang}-${want}`);
+    assert.equal(await page.locator('.uc-ovr b').textContent(),String(want));assert.equal((await page.locator('.uc-name').textContent()).trim(),name);if(tier)assert.equal(await page.locator('.uc-tier').textContent(),tier);
+    assert.ok(await page.evaluate(()=>{const b=s=>document.querySelector(s).getBoundingClientRect();return b('.uc-stats').bottom<=b('.uc-foot').top}),'the figures stay clear of the bottom line');
+    const [dl]=await Promise.all([page.waitForEvent('download'),page.locator('[data-uc=save]').tap()]);assert.match(dl.suggestedFilename(),/-PHCCL-card\.png$/);if(process.env.SHOTS)await dl.saveAs(process.env.SHOTS+`/png-${lang}-${want}.png`);
+    await page.goto(sim.url+'robots.txt')}
+   assert.deepEqual(errs,[]);await ctx.close()}
+  sim.close();
+ },
  /* two boards that have nothing in common, and a second turn on each: one film, in the colours of the two teams */
  async 'LED board: every screen plays the same opening every time, with the names and crests of the match'(){
   const sim=await startSim(),db=league(),{buildScheduleSnapshot,SCHEDULE_ID}=await import('../cloud.js'),[h,x]=db.teams;

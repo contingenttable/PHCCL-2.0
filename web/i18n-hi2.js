@@ -92,6 +92,8 @@ export const HI2={
  'career wickets':'करियर विकेट','All-rounder':'ऑलराउंडर','Wicket-keeper':'विकेटकीपर','Captain':'कप्तान','Vice-Captain':'उप-कप्तान','More than one player has this name. Choose the team.':'इस नाम के एक से ज़्यादा खिलाड़ी हैं। टीम चुनें।','Search name, team or role':'नाम, टीम या भूमिका खोजें','Any role':'कोई भी भूमिका','Regular':'नियमित','Boundary hitter':'बाउंड्री हिटर','Six machine':'छक्का मशीन','Safe hands':'भरोसेमंद हाथ','Bowlers on top':'गेंदबाज़ आगे','Centurion':'शतकवीर','Half-century':'अर्धशतक',
  'Have played':'खेल चुके','Everyone in the league':'लीग के सभी खिलाड़ी','All players':'सभी खिलाड़ी','Players not in any squad':'बिना टीम वाले खिलाड़ी','Cards':'कार्ड','List':'सूची','Clashes':'भिड़ंत',
  '3-fers':'3 विकेट हॉल','3-wicket haul':'3 विकेट हॉल','50+ score':'50+ स्कोर','100+ score':'100+ स्कोर','5+ catches':'5+ कैच','25+ fours':'25+ चौके','10+ sixes':'10+ छक्के','10+ wickets':'10+ विकेट','10+ matches':'10+ मैच',
+ /* player card */
+ 'Share card':'कार्ड शेयर करें','Save image':'इमेज सेव करें','Card saved as an image':'कार्ड इमेज के रूप में सेव हो गया','Rookie card — play a match to earn a real rating.':'नया खिलाड़ी कार्ड: असली रेटिंग पहला मैच खेलने के बाद बनेगी।',
  /* match / scoring */
  'Scorecard':'स्कोरकार्ड','Fixtures':'मैच कार्यक्रम','Fixtures & results':'मैच कार्यक्रम और नतीजे','Schedule':'कार्यक्रम','Result card':'नतीजा कार्ड','Full match centre':'पूरा मैच सेंटर','Live scoring':'लाइव स्कोरिंग','Live broadcast':'लाइव प्रसारण',
  'Live & Upcoming':'लाइव और आने वाले','Completed':'पूरे हुए','Continue scoring':'स्कोरिंग जारी रखें','Wide added':'वाइड जोड़ी गई','Add runs':'रन जोड़ें','The next ball is already scored. Use Undo to change the wide':'अगली गेंद स्कोर हो चुकी है। वाइड बदलने के लिए Undo दबाएँ','End match':'मैच खत्म करें','New match':'नया मैच','Swap strike':'स्ट्राइक बदलें','Undo':'पूर्ववत',
@@ -293,6 +295,7 @@ const ST={complete:'पूरा',completed:'पूरा',live:'लाइव',u
 const LBL={Running:'रन आउट',Caught:'कैच आउट',Fours:'चौके',Sixes:'छक्के',Stumped:'स्टंप आउट',Lbw:'एलबीडब्ल्यू',Bowled:'बोल्ड'};
 /* PAT functions receive (match, tr) so they can translate nested pieces such as a format name. */
 export const PAT2=[
+ [/^Overall (\d+) · built from runs, strike rate, wickets, economy, fielding and MVP points\.$/,m=>`ओवरऑल ${m[1]} · रन, स्ट्राइक रेट, विकेट, इकॉनमी, फ़ील्डिंग और MVP पॉइंट्स से बना`],
  [/^Correct ball (\d+\.\d+)$/,m=>`गेंद ${m[1]} सुधारें`],
  [/^The strike changes from this ball on\. (.+)$/,(m,t)=>`इस गेंद से स्ट्राइक बदलेगी। ${t(m[1])}`],
  [/^(\d+) later balls? moves? to (?:the other|another) batter\.$/,m=>`बाद की ${m[1]} गेंद दूसरे बल्लेबाज़ के नाम होगी।`],
