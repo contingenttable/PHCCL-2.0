@@ -3,7 +3,7 @@ import {project} from './engine.js';
 import {slot,slotRgb} from './accent.js';
 import {buildSnapshot,normalizeRow} from './snapshot.js';
 import {cardModel} from './api/_card.js';
-import {shareCard,cardArgs,captionOf,matchLink} from './sharecard.js';
+import {captionOf,matchLink} from './sharecard.js';
 import {outcome,resultText,playerOfMatch} from './insights.js';
 export function cardData(m,db){
  const nm=id=>db.players.find(p=>p.id===id)?.name||db.teams.find(t=>t.id===id)?.name||'—',bp=m.rules?.ballsPerOver||6;
@@ -44,17 +44,17 @@ export async function drawResultPng(d){
  c.fillStyle='#6f819b';c.font='600 28px "DM Sans", system-ui, sans-serif';c.fillText('Scored live on PHCCL',70,H-60);
  return await new Promise((res,rej)=>cv.toBlob(b=>b?res(b):rej(Error('Could not render image')),'image/png'));
 }
-/* Scorer-side "Share image" / "Result card": built from the SAME public snapshot + card as the viewer, so both sides share an identical card:
-   always both teams, LIVE / UPCOMING / RESULT from what really happened, and the time it was made. */
-export async function shareResultCard(m,db,notice=()=>{}){
- const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap;
- const model=cardModel({score_snapshot:snap}),url=matchLink(m.id),asOf=new Date(),text=captionOf(model,{url,asOf});
- const r=await shareCard(cardArgs(model,{url,text,asOf}),`PHCCL-${model.sides.map(t=>t.name.replace(/\W+/g,'-')).join('-vs-')}.png`);
- if(r==='saved'){if(url){try{await navigator.clipboard.writeText(url)}catch{}}notice(url?'Image saved · link copied — paste it with the image':'Result card saved as an image','ok')}
+/* The public snapshot, caption and link of a match on the scorer's device: the same photo and words as the viewer sends. */
+export function shareDataOf(m,db){
+ const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap,model=cardModel({score_snapshot:snap}),url=matchLink(m.id,snap);
+ return{snap,url,title:model.title,text:captionOf(model,{url,asOf:new Date()})};
 }
-
-/** Caption text for a match on the scorer's device (same words as the image caption). */
-export function captionForMatch(m,db){
- const snap=normalizeRow({id:m.id,updated_at:new Date().toISOString(),score_snapshot:buildSnapshot(m,db,project)}).snap;
- return captionOf(cardModel({score_snapshot:snap}),{url:matchLink(m.id),asOf:new Date()});
+export async function shareResultCard(m,db,notice=()=>{}){
+ const {ledPhoto}=await import('./ledcard.js');await afterShare(await ledPhoto(null,async()=>shareDataOf(m,db)).share(),notice);
+}
+/** Where a phone or computer cannot share pictures, the photo was saved instead: put the link on the clipboard and say so. */
+export async function afterShare(r,notice){
+ if(r.how!=='saved')return;
+ if(r.url)try{await navigator.clipboard.writeText(r.url)}catch{}
+ notice(r.url?'Photo saved · link copied. Paste it with the photo':'Photo saved','ok');
 }

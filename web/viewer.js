@@ -10,7 +10,9 @@ import {getLang,HOOKS} from './lang.js';
 import {topPerformer,dayHighlights} from './highlights.js';
 import {awardsOf} from './awards.js';
 import {storyOf} from './story.js';
-import {shareCard,cardArgs,captionOf} from './sharecard.js';
+import {captionOf,scoreKey} from './sharecard.js';
+import {ledPhoto} from './ledcard.js';
+import {ledStatus} from './api/_led.js';
 import {whenStr,timeStr,stampStr,matchAt,matchWhenStr,absStr} from './dt.js';
 import {vsModel,shareVs} from './vscard.js';
 import {cardModel} from './api/_card.js';
@@ -560,16 +562,9 @@ export function led(id){
  const pre=!row?findUpcoming(id)||findUpcoming(S.pub.schedule?.moved?.[id]):started(row.snap)?null:itemOfRow(row);
  if(pre)return ledSoon(pre,id,row?.snap?.toss,row?ledScene(row.snap,null,false):'');
  if(!row)return `<div class="led-root"><a class="led-x" href="#/v/live" aria-label="Back">${icon('back')}</a><p class="led-msg">Match not found<small>It may not be published yet</small></p></div>`;
- const s=row.snap,bp=bpOf(s),A=s.teamA,B=s.teamB,innOf=t=>s.innings.find(i=>i.batting===t),cur=curInn(s),done=isDone(s),live=isLive(s);
- const chasing=!done&&cur&&cur.target?cur:null;
- const need=chasing?chasing.target-chasing.runs:0,left=chasing?Math.max(0,s.overs*bp-chasing.balls):0;
- const status=done?(s.result||(s.winner?`${s.winner} won`:s.tie?'Match tied':'Match completed'))
-  :chasing?(need<=0?`${chasing.batting} won the chase`:`${chasing.batting} need ${need} from ${left} ball${left===1?'':'s'}`)
-  :live&&cur?`${cur.batting} batting`
-  :s.toss?.winner?`${s.toss.winner} won the toss${s.toss.elected?` · chose to ${s.toss.elected}`:''}`:'Match about to start';
+ const s=row.snap,bp=bpOf(s),A=s.teamA,B=s.teamB,innOf=t=>s.innings.find(i=>i.batting===t),{cur,done,live,chasing,rrr,clutch,text:status}=ledStatus(s);
  const side=t=>{const i=innOf(t),on=cur&&cur.batting===t&&live,has=i&&(i.balls>0||i.live);
-  return `<div class="led-team${on?' on':''}${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'xl')}<span class="led-tn">${esc(t)}</span><b class="led-sc">${has?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${has?`${esc(i.overs)} / ${s.overs} ov`:'Yet to bat'}</small>${on?`<span class="led-bar"><i style="width:${Math.min(100,i.balls/(s.overs*bp||1)*100)}%"></i></span>`:''}</div>`};
- const rrr=chasing&&left>0&&need>0?(need*bp/left).toFixed(2):'';
+  return `<div class="led-team${on?' on':''}${s.winner===t?' win':''}">${matchTeamAvatar(s,t,'xl')}<span class="led-tn">${esc(t)}</span><b class="led-sc">${has?`${i.runs}<i>/</i>${i.wickets}`:'–'}</b><small class="led-ov">${has?`${esc(i.overs)} / ${i.ovs||s.overs} ov`:'Yet to bat'}</small>${on?`<span class="led-bar"><i style="width:${Math.min(100,i.balls/((i.ovs||s.overs)*bp||1)*100)}%"></i></span>`:''}</div>`};
  const bt=n=>cur?.batters?.find(x=>x.name===n),bw=cur?.bowlers?.find(x=>x.name===cur.bowler);
  const pl=(n,star)=>{const b=n&&bt(n);return n?`<div class="led-p"><span>${esc(n)}${star?' *':''}</span><b>${b?`${b.runs}<small>(${b.balls})</small>`:'–'}</b></div>`:''};
  const over=(cur?.thisOver?.length?cur.thisOver:(cur?.recent||[]).slice(-6)),dots=live?over.map(e=>{const f=ballFace(e);return `<span class="led-b ${f.c}">${esc(f.t)}</span>`}).join(''):'';
@@ -577,7 +572,7 @@ export function led(id){
  const stats=chasing?ledStat('Target',chasing.target)+ledStat('CRR',f2(chasing.runRate))+ledStat('RRR',rrr):cur&&live?ledStat('CRR',f2(cur.runRate))+ledStat('Overs',cur.overs):'';
  const bot=live&&cur?`<div class="led-bot"><div class="led-pl">${pl(cur.striker,1)}${pl(cur.nonStriker,0)}${cur.bowler?`<div class="led-p bowl"><span>${esc(cur.bowler)}</span><b>${bw?`${bw.wickets}/${bw.runs}`:'–'}</b></div>`:''}</div>${dots?`<div class="led-over" aria-label="This over">${dots}</div>`:''}</div>`:'';
  return ledShell({id,state:done?'done':live?'live':'soon',live,top:`${esc(s.tournament||'Friendly')}${s.venue?` · ${esc(s.venue)}`:''}`,
-  clutch:!!chasing&&live&&need>0&&left>0&&left<=2*bp,extra:ledScene(s,cur,done)+ledMoment(id,s,cur,done),
+  clutch,extra:ledScene(s,cur,done)+ledMoment(id,s,cur,done),
   teams:(t=>`${side(t)}<span class="led-vs">VS</span>${side(t===A?B:A)}`)(live&&cur?cur.batting:A),status,stats,bot,qrUrl:shareUrl(id)});
 }
 
@@ -648,7 +643,7 @@ export function match(id){
 /* Share (WhatsApp / copy / native) and Export (CSV / print) for a published match — built from the public snapshot only. */
 /* Shared link: /m/<id> is a server page with Open Graph tags (score image preview in WhatsApp/Telegram/X), then opens the match. Offline preview has no server page, so it keeps the plain #/ link. */
 export const shareUrl=id=>cloudReady()?`${location.origin}/m/${encodeURIComponent(id)}`:`${location.href.split('#')[0]}#/v/match/${encodeURIComponent(id)}`;
-const shareTextOf=(s,id)=>captionOf(cardModel({score_snapshot:s}),{url:shareUrl(id),asOf:new Date()});
+const shareTextOf=(s,id)=>captionOf(cardModel({score_snapshot:s}),{url:shareUrl(id)+(cloudReady()?scoreKey(s):''),asOf:new Date()});
 /* The newest snapshot of one match, fetched at the moment of sharing: the list on screen can be a refresh behind, which is how a share image
    could show an old score or "not started". Falls back to what is on screen when offline. */
 async function freshRow(id){
@@ -659,15 +654,15 @@ async function freshRow(id){
 export function shareMatch(id){
  let row=snaps().find(x=>x.id===id);if(!row)return;
  let text=shareTextOf(row.snap,id);
- const s=openSheet('Share match',`<pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share</button><button class="btn" data-link>Copy link</button><button class="btn" data-vs>Rivalry VS card</button>${navigator.share?'<button class="btn" data-native>More…</button>':''}</div><details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to follow this match live</p><p class="mini muted c">Tap the QR code to share it</p></details>`,{cls:'sm'});
+ const s=openSheet('Share match',`<div class="led-photo-box" data-photo role="status">Making the photo…</div><pre class="sharebox">${esc(text)}</pre><div class="sheet-actions"><button class="btn primary" data-img>Share photo</button><button class="btn" data-link>Copy link</button><button class="btn" data-vs>Rivalry VS card</button></div><details class="qr-d" open><summary>Show QR code</summary><div class="qr-box"></div><p class="muted c">Scan to follow this match live</p><p class="mini muted c">Tap the QR code to share it</p></details>`,{cls:'sm'});
  mountQr(s.body.querySelector('.qr-box'),shareUrl(id),{kind:'match',title:`${row.snap.teamA} vs ${row.snap.teamB}`,sub:'Scan to follow this match',text:()=>text,notice}).catch(()=>{});
  const pre=s.body.querySelector('.sharebox');
  const adopt=r=>{if(!r||r.id!==id)return row;row=r;text=shareTextOf(r.snap,id);if(pre)pre.textContent=text;return row};
- freshRow(id).then(adopt);   // the sheet text catches up to the live score within a moment
- s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=adopt(await freshRow(id)),m=cardModel({score_snapshot:r.snap}),url=shareUrl(id);const res=await shareCard(cardArgs(m,{url,text,asOf:new Date()}),'result.png');if(res==='saved'){try{await navigator.clipboard.writeText(url)}catch{}notice('Image saved · link copied — paste it with the image','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
+ const link=()=>shareUrl(id)+(cloudReady()?scoreKey(row.snap):'');
+ const photo=ledPhoto(s.body.querySelector('[data-photo]'),async()=>{const r=adopt(await freshRow(id));return{snap:r.snap,url:link(),text,title:`${r.snap.teamA} vs ${r.snap.teamB}`}});
+ s.body.querySelector('[data-img]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=await photo.share();if(r.how==='saved'){try{await navigator.clipboard.writeText(r.url)}catch{}notice('Photo saved · link copied. Paste it with the photo','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
  s.body.querySelector('[data-vs]').onclick=async e=>{const b=e.currentTarget;b.disabled=true;try{const r=adopt(await freshRow(id)),res=await shareVs(vsModel(snaps(),r.snap,{id,url:shareUrl(id)}),'rivalry.png');if(res==='saved'){try{await navigator.clipboard.writeText(shareUrl(id))}catch{}notice('Rivalry card saved · link copied','ok')}}catch(err){notice(friendlyErr(err.message),'bad')}b.disabled=false};
- s.body.querySelector('[data-link]').onclick=async()=>{try{await navigator.clipboard.writeText(shareUrl(id));notice('Link copied — it shows the score card when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
- const n=s.body.querySelector('[data-native]');if(n)n.onclick=()=>navigator.share({text}).catch(()=>{});
+ s.body.querySelector('[data-link]').onclick=async()=>{try{await navigator.clipboard.writeText(link());notice('Link copied — it shows the scoreboard when pasted','ok')}catch{notice('Copy failed — select the text manually','bad')}};
 }
 /* Rivalry card for two teams (from the Rivalry page): built around their most recent published match. */
 export async function shareRivalry(a,b){
