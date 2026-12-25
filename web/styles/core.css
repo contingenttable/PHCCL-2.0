@@ -438,7 +438,6 @@ body[data-mode=viewer]{overscroll-behavior-y:contain}
  .seg button,.vseg button{min-height:44px}
  .opt{min-height:46px}.pick{min-height:54px}
 }
-body.fx-shake #view{animation:fxShake .42s cubic-bezier(.36,.07,.19,.97)}
 .ptr{position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;width:40px;height:40px;margin-left:-20px;z-index:70;pointer-events:none;opacity:0;transform:translateY(-60px) scale(.6);transition:opacity .2s,transform .35s var(--spring);filter:none}
 .ptr.on{opacity:1}.ptr.drag{transition:opacity .1s}
 .ptr.spin svg{animation:fxSpin .8s linear infinite}.ptr svg{width:100%;height:100%;display:block}
@@ -447,8 +446,7 @@ body.fx-shake #view{animation:fxShake .42s cubic-bezier(.36,.07,.19,.97)}
  .lcard:hover,.ccard:hover{transform:translateY(-3px)}
 }
 @media(prefers-reduced-motion:reduce){
- .fx-float,.fx-flash,.ptr{display:none!important}
- body.fx-shake #view{animation:none}
+ .ptr{display:none!important}
  .pressed{transition:none!important}
 }
 .banner-p.pv2{border-radius:var(--r-lg)}
@@ -1078,7 +1076,7 @@ html.lx-theme *,html.lx-theme *::before,html.lx-theme *::after{
  background:conic-gradient(from var(--px-ang),transparent 0 62%,color-mix(in srgb,var(--acc) 85%,transparent) 80%,var(--px-four) 90%,transparent 100%);
  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);
  --px-ang:40deg;opacity:.9}
-.board.ev-six:after,.board.ev-four:after,.board.ev-wicket:after,.lcard[class*="ev-"]:after,.vt-hero[class*="ev-"]:after{animation:pxSpin 1.6s linear 2}
+.lcard[class*="ev-"]:after,.vt-hero[class*="ev-"]:after{animation:pxSpin 1.6s linear 2}
 .px-ev{position:absolute;left:50%;top:46%;z-index:6;pointer-events:none;white-space:nowrap;font:900 clamp(38px,12vw,76px)/1 Manrope,'DM Sans',system-ui,sans-serif;letter-spacing:-.04em;text-transform:uppercase;
  animation:pxEv 1.5s var(--px-out) both;-webkit-text-stroke:1.5px rgba(255,255,255,.55);paint-order:stroke fill}
 .px-ev.four{color:var(--px-four);text-shadow:none}
@@ -1089,13 +1087,9 @@ html.lx-theme *,html.lx-theme *::before,html.lx-theme *::after{
 .px-wash.four{background:none}
 .px-wash.six{background:none}
 .px-wash.wicket{background:none}
-.board.ev-wicket,.lcard.ev-wicket,.vt-hero.ev-wicket{animation:pxShake .6s both}
-.ev-six .big,.ev-six .lc-score{animation:pxPop .7s var(--px-spring)}
-.ev-four .big,.ev-four .lc-score{animation:pxPop .6s var(--px-spring)}
-.ev-six .big{text-shadow:none}
-.ev-four .big{text-shadow:none}
-.ev-wicket .big{text-shadow:none}
-.big.px-tick{animation:pxPop .5s var(--px-spring)}
+.lcard.ev-wicket,.vt-hero.ev-wicket{animation:pxShake .6s both}
+.ev-six .lc-score{animation:pxPop .7s var(--px-spring)}
+.ev-four .lc-score{animation:pxPop .6s var(--px-spring)}
 .board .chase .bar i:after,.lp-bar i:after,.mt-bar i:after{content:"";position:absolute;inset:0 auto 0 0;width:38%;background:rgba(255,255,255,.55);animation:pxGleam 2.2s ease-in-out 3}
 .px-orbs{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;z-index:0}
 .px-orbs i{position:absolute;bottom:-18px;width:var(--s,16px);height:var(--s,16px);border-radius:50%;background:none;opacity:0;filter:blur(.3px);animation:pxFloat var(--t,9s) linear 3;animation-delay:var(--d,0s)}
@@ -1116,7 +1110,7 @@ html.lx-theme *,html.lx-theme *::before,html.lx-theme *::after{
 .rd-av,.rd-hav,.rl-av{display:inline-grid;place-items:center;flex:none}
 @media(prefers-reduced-motion:reduce){
  .board:after,.lcard:after,.vt-hero:after,.px-orbs i,.px-ev,.px-wash,.board .chip.live,.lcard .chip.live,.mt-bar i,.board .chase .bar i:after,.lp-bar i:after,.mt-bar i:after,.sc-strip span,.padb,.lgrid.stg .lcard,.sq-grid .sq-item,.oncrease .oc:nth-child(1):after,.vt-hero .vm-t.win,.thisover .balls .ball:last-child,.lc-over.upd .ball,.comm .cm:first-child{animation:none!important}
- .board.ev-wicket,.lcard.ev-wicket,.vt-hero.ev-wicket,.ev-six .big,.ev-four .big{animation:none!important}
+ .lcard.ev-wicket,.vt-hero.ev-wicket{animation:none!important}
 }
 .px-sr{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .px-nb{display:none}

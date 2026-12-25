@@ -1,0 +1,119 @@
+/* The full-screen moments of the LED board. Markup: led-moments.js. --age is how long ago the moment began (negative), --T how long it lasts.
+   The resting style of every part is the finished picture and the keyframes only say where it comes from, so with animations off each moment is a still card. */
+@layer base{
+.led-moment{--field:#0B1120;--ink:#F7F6F2;--slant:21.256vh;--in:.7s;position:absolute;inset:0;z-index:3;overflow:hidden;color:var(--ink);pointer-events:none}
+.led-moment.six{--field:#D6BC8E;--ink:#0B1120}.led-moment.four{--field:#132A52}.led-moment.wkt{--field:#7A1022}
+/* in and out: a slanted gold edge crosses the screen, cut at the angle of the stroke in the score */
+.lm-f{position:absolute;inset:0;background:var(--field);clip-path:polygon(0 0,calc(100vw + var(--slant)) 0,100vw 100%,calc(0vw - var(--slant)) 100%);
+ animation:lmin var(--in) var(--age) cubic-bezier(.6,0,.2,1) backwards,lmout .7s calc(var(--T) - .7s + var(--age)) cubic-bezier(.6,0,.2,1) forwards}
+@keyframes lmin{from{clip-path:polygon(0 0,0vw 0,calc(0vw - var(--slant)) 100%,calc(0vw - var(--slant)) 100%)}}
+@keyframes lmout{to{clip-path:polygon(calc(100vw + var(--slant)) 0,calc(100vw + var(--slant)) 0,100vw 100%,100vw 100%)}}
+.lm-bar{position:absolute;top:0;bottom:0;left:0;width:calc(7*var(--u) + var(--slant));margin-left:calc(-7*var(--u) - var(--slant));background:var(--sb-acc);clip-path:polygon(var(--slant) 0,100% 0,calc(100% - var(--slant)) 100%,0 100%);transform:translateX(-10vw);
+ animation:lmbar var(--in) var(--age) cubic-bezier(.6,0,.2,1),lmbar .7s calc(var(--T) - .7s + var(--age)) cubic-bezier(.6,0,.2,1)}
+.lm-bar:before{content:"";position:absolute;inset:0 auto 0 0;width:calc(1.6*var(--u) + var(--slant));background:var(--sb-deep);clip-path:inherit}
+@keyframes lmbar{from{transform:translateX(3.5vw)}to{transform:translateX(calc(103.5vw + var(--slant)))}}
+.lm-in{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:calc(2.4*var(--u));padding:calc(3*var(--u)) calc(6*var(--u))}
+.lm-head{position:relative}
+.lm-word{display:block;font-size:min(27*var(--u),88*var(--u)/(var(--c)*.74));line-height:.95;font-weight:800;letter-spacing:-.03em;white-space:nowrap}
+.lm-word span{display:block;overflow:hidden;overflow:clip;overflow-clip-margin:.03em}.lm-word i{display:inline-block;font-style:normal}
+
+/* who, and the figures */
+.lm-cap{position:relative;display:flex;align-items:flex-end;flex-wrap:wrap;gap:calc(1*var(--u)) calc(3.4*var(--u));font-size:max(14px,2.4*var(--u));font-weight:700;line-height:1.15;animation:lmup .8s calc(var(--cd,1.7s) + var(--age)) var(--ease) backwards}
+.lm-who{min-width:0}.lm-who strong{display:block;font-size:max(24px,4.6*var(--u));font-weight:800;letter-spacing:-.015em;line-height:1.1}
+.lm-cap small{display:block;--sz:max(14px,calc(2*var(--u)));font-weight:700;opacity:.82}
+.lm-fact b{font-size:max(24px,4.6*var(--u));font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.lm-tot{margin-left:auto;text-align:right}.lm-tot b{font-size:max(24px,4.6*var(--u));font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+@keyframes lmup{from{opacity:0;transform:translateY(calc(4*var(--u)))}}
+
+/* the ball */
+.lm-ball{position:absolute;max-width:none;max-height:none;overflow:visible}.lm-ball circle{fill:#F3E9D2}
+.lm-ball path{fill:none;stroke:#A5854D;stroke-width:1.6}.lm-ball .t{stroke-width:11;stroke-dasharray:1.8 5.4}
+
+/* SIX: the ball goes up out of the ground and comes down into the lens, until its seam frames the word */
+.lm-ball.big{left:50%;top:50%;width:max(128vw,128vh);height:max(128vw,128vh);margin:calc(max(128vw,128vh)/-2) 0 0 calc(max(128vw,128vh)/-2);transform:rotate(8deg);animation:lmsix 1.35s calc(.3s + var(--age)) backwards,lmdrift 6s calc(1.65s + var(--age)) linear}
+.lm-ball.big circle{fill:#D6BC8E}.lm-ball.big path{stroke:#8A6A33;stroke-width:.8}.lm-ball.big .t{stroke-width:5.6;stroke-dasharray:1 3.2}
+.led-moment.six .lm-f{background:#0B1120}
+@keyframes lmsix{0%{transform:translate(-44vw,58vh) rotate(-520deg) scale(.03);animation-timing-function:cubic-bezier(.2,.7,.5,1)}46%{transform:translate(-9vw,-31vh) rotate(-240deg) scale(.055);animation-timing-function:cubic-bezier(.6,0,.75,.6)}100%{transform:rotate(0) scale(1)}}
+@keyframes lmdrift{from{transform:rotate(0)}to{transform:rotate(8deg)}}
+.six .lm-head,.six .lm-cap{--cd:2.05s}.six .lm-in{align-items:stretch;padding-inline:calc(14*var(--u))}
+.six .lm-cap{width:min(100%,57vw);margin:0 auto}
+.six .lm-word{text-align:center;font-size:min(34*var(--u),96*var(--u)/(var(--c)*.74));animation:lmhit .5s calc(1.55s + var(--age)) var(--ease) backwards}
+.six .lm-word i{animation:lmslam .55s calc(1.5s + var(--i)*.1s + var(--age)) cubic-bezier(.2,1.2,.4,1) backwards}
+.six .lm-word span{overflow:visible}
+@keyframes lmslam{from{opacity:0;transform:translateY(-55%) scale(1.5)}}
+@keyframes lmhit{from{transform:scale(1.04)}}
+
+/* FOUR: along the ground to the rope; the word stands up behind the ball */
+.lm-ground{position:absolute;left:0;top:62%;width:91vw;height:calc(.45*var(--u));background:var(--sb-acc);transform-origin:left;animation:lmground 1.15s calc(.45s + var(--age)) cubic-bezier(.25,.6,.35,1) backwards}
+@keyframes lmground{from{transform:scaleX(0)}}
+.lm-ball.roll{left:calc(91vw - 6*var(--u));top:62%;width:calc(6*var(--u));height:calc(6*var(--u));margin-top:calc(-6*var(--u));transform:translateX(calc(-3*var(--u))) rotate(-40deg);animation:lmroll 1.15s calc(.45s + var(--age)) cubic-bezier(.25,.6,.35,1) backwards,lmback .7s calc(1.6s + var(--age)) var(--ease)}
+@keyframes lmroll{from{transform:translateX(-100vw) rotate(-1500deg)}to{transform:none}}
+@keyframes lmback{from{transform:none}to{transform:translateX(calc(-3*var(--u))) rotate(-40deg)}}
+.lm-rope{position:absolute;left:91vw;top:-4%;height:108%;width:calc(2.4*var(--u));background:repeating-linear-gradient(155deg,#F3E9D2 0 calc(1.5*var(--u)),#A5854D 0 calc(1.8*var(--u)));border-radius:99px;animation:lmup .6s calc(.4s + var(--age)) var(--ease) backwards,lmrope .8s calc(1.55s + var(--age)) ease-out}
+@keyframes lmrope{0%{transform:none}14%{transform:translateX(calc(2*var(--u))) scaleX(.8)}38%{transform:translateX(calc(-.9*var(--u)))}62%{transform:translateX(calc(.4*var(--u)))}100%{transform:none}}
+.four .lm-head{position:absolute;left:calc(6*var(--u));bottom:calc(38% + .2*var(--u))}
+.four .lm-word{font-size:min(28*var(--u),76vw/(var(--c)*.74));line-height:.76}.four .lm-word span{padding-top:.04em}
+.four .lm-word i{animation:lmstand .75s calc(.62s + var(--i)*.14s + var(--age)) var(--ease) backwards}
+@keyframes lmstand{from{transform:translateY(105%)}}
+.four .lm-cap{position:absolute;left:calc(6*var(--u));right:calc(100vw - 86vw);top:calc(62% + 4*var(--u))}
+
+/* WICKET: the stumps go, the bails fly, the word is thrown clear */
+.lm-stumps{position:absolute;right:9vw;bottom:24%;width:calc(17*var(--u));height:calc(33*var(--u))}
+.lm-stumps:after{content:"";position:absolute;left:-8vw;right:-9vw;top:100%;height:calc(.45*var(--u));background:#F3E9D2}
+.lm-stumps>i{position:absolute;bottom:0;left:calc(var(--p)*1%);width:calc(2.5*var(--u));height:100%;margin-left:calc(-1.25*var(--u));background:#F3E9D2;border-right:calc(.7*var(--u)) solid #CDBB94;border-radius:calc(1.2*var(--u)) calc(1.2*var(--u)) 0 0;transform-origin:50% 100%;transform:rotate(var(--a)) translate(var(--dx,0),0);animation:lmstump .7s calc(1.05s + var(--age)) cubic-bezier(.15,.9,.3,1.15) backwards}
+.lm-stumps>i:nth-child(1){--p:14;--a:-9deg}.lm-stumps>i:nth-child(3){--p:86;--a:12deg}
+.lm-stumps>i:nth-child(2){--p:50;transform:none;opacity:0;animation:lmcart 1.15s calc(1.05s + var(--age)) linear backwards;transform-origin:50% 50%}
+@keyframes lmcart{0%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}45%{opacity:1;transform:translate(calc(6*var(--u)),calc(-20*var(--u))) rotate(200deg);animation-timing-function:cubic-bezier(.5,0,.9,.5)}100%{opacity:1;transform:translate(calc(14*var(--u)),calc(52*var(--u))) rotate(470deg)}}
+@keyframes lmstump{from{transform:none}}
+.lm-stumps>b{position:absolute;top:calc(-1.1*var(--u));width:calc(6.4*var(--u));height:calc(1.1*var(--u));border-radius:9px;background:var(--sb-acc);opacity:0;animation:lmbail1 1.5s calc(1.05s + var(--age)) linear backwards}
+.lm-stumps>b:nth-of-type(1){left:13%}.lm-stumps>b:nth-of-type(2){left:49%;animation-name:lmbail2}
+@keyframes lmbail1{0%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}42%{opacity:1;transform:translate(calc(-7*var(--u)),calc(-13*var(--u))) rotate(-330deg);animation-timing-function:cubic-bezier(.5,0,.9,.5)}100%{opacity:1;transform:translate(calc(-14*var(--u)),calc(48*var(--u))) rotate(-760deg)}}
+@keyframes lmbail2{0%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}46%{opacity:1;transform:translate(calc(5*var(--u)),calc(-16*var(--u))) rotate(410deg);animation-timing-function:cubic-bezier(.5,0,.9,.5)}100%{opacity:1;transform:translate(calc(11*var(--u)),calc(48*var(--u))) rotate(980deg)}}
+.lm-ball.fast{right:calc(9vw + 7*var(--u));bottom:calc(24% + 15*var(--u));width:calc(5*var(--u));height:calc(5*var(--u));opacity:0;animation:lmfast .5s calc(.57s + var(--age)) cubic-bezier(.4,.2,.9,.8),lmoff .5s calc(1.07s + var(--age)) ease-out}
+@keyframes lmfast{0%{opacity:1;transform:translate(-96vw,calc(-9*var(--u))) rotate(0)}62%{opacity:1;transform:translate(-30vw,calc(14.4*var(--u))) rotate(500deg)}100%{opacity:1;transform:none}}
+@keyframes lmoff{0%{opacity:1;transform:none}100%{opacity:1;transform:translate(34vw,calc(-9*var(--u))) rotate(600deg)}}
+.wkt .lm-in{padding-right:calc(9vw + 20*var(--u));animation:lmshake .45s calc(1.05s + var(--age)) linear}
+@keyframes lmshake{0%,100%{transform:none}15%{transform:translate(calc(1.1*var(--u)),calc(-.4*var(--u)))}35%{transform:translate(calc(-.8*var(--u)),calc(.3*var(--u)))}60%{transform:translate(calc(.4*var(--u)),0)}80%{transform:translate(calc(-.2*var(--u)),0)}}
+.wkt .lm-word{font-size:min(20*var(--u),62*var(--u)/(var(--c)*.7))}
+.wkt .lm-word i{animation:lmthrow .7s calc(1.08s + (10 - var(--i))*.028s + var(--age)) var(--ease) backwards}
+@keyframes lmthrow{from{opacity:0;transform:translateX(45vw) skewX(-18deg)}}
+.wkt .lm-cap{--cd:1.9s}
+
+/* FIFTY, HUNDRED, MAIDEN: the drums turn, then the balls that made it are laid out */
+.lm-stitch{position:absolute;left:0;right:0;bottom:9%;height:calc(1.5*var(--u));background:repeating-linear-gradient(90deg,var(--sb-deep) 0 calc(.6*var(--u)),transparent 0 calc(2.4*var(--u)));transform:skewX(-32deg);animation:ledin 2.2s calc(.5s + var(--age)) var(--ease) backwards}
+.lm-drum{display:flex;font-size:calc(34*var(--u));line-height:1;font-weight:800;letter-spacing:-.04em;font-variant-numeric:tabular-nums;color:var(--sb-acc)}
+.lm-drum span{display:block;height:.86em;overflow:hidden}.lm-drum i{display:block;font-style:normal;margin-top:-.07em;transform:translateY(calc(var(--k)*-1em));animation:lmdrum calc(1.5s + var(--i)*.3s) calc(.5s + var(--age)) cubic-bezier(.3,0,.1,1) backwards}
+@keyframes lmdrum{from{transform:none}}
+.mile .lm-word{color:var(--sb-acc)}.mile .lm-word i{animation:lmstand .8s calc(.6s + var(--i)*.07s + var(--age)) var(--ease) backwards}
+.mile .lm-in{padding-bottom:calc(9*var(--u))}.mile .lm-cap{align-items:center}
+.count .lm-in{flex-direction:row;align-items:center;justify-content:center;gap:calc(5*var(--u))}
+.count .lm-cap{flex:0 1 auto;max-width:46vw;flex-direction:column;align-items:flex-start;gap:calc(1.6*var(--u))}.count .lm-tot{margin:0;text-align:left}
+.lm-pips{display:flex;flex-wrap:wrap;gap:calc(.7*var(--u))}
+.lm-pips i{display:grid;place-items:center;width:max(26px,4*var(--u));height:max(26px,4*var(--u));border-radius:4px;font-style:normal;font-size:max(14px,2.1*var(--u));font-weight:800;background:#26344F;animation:lmpip .45s calc(2.1s + var(--i)*.09s + var(--age)) cubic-bezier(.3,1.5,.5,1) backwards}
+.lm-pips .p4{background:#2A6F9E}.lm-pips .p6{background:var(--sb-acc);color:#17120A}
+@keyframes lmpip{from{opacity:0;transform:scale(0) rotate(-40deg)}}
+
+/* VICTORY: the crest, the name, and gold ribbon coming down */
+.win .lm-in{align-items:center;text-align:center}
+.lm-crest{width:max-content;margin:0 auto;padding:calc(.7*var(--u));border:calc(.5*var(--u)) solid var(--sb-acc);border-radius:50%;animation:lmcrest 1s calc(.55s + var(--age)) cubic-bezier(.2,1.3,.4,1) backwards}
+.lm-crest .av{--s:calc(16*var(--u));display:grid}
+@keyframes lmcrest{from{opacity:0;transform:scale(.3) rotate(-25deg)}}
+.lm-team{display:block;margin-top:calc(2.4*var(--u));font-size:min(11*var(--u),84*var(--u)/(var(--c)*.6));line-height:1.05;font-weight:800;letter-spacing:-.025em;animation:lmopen 1.1s calc(1s + var(--age)) var(--ease) backwards}
+@keyframes lmopen{from{clip-path:inset(0 50%);transform:scale(1.12)}}
+.lm-res{margin:0;font-size:max(16px,3.2*var(--u));line-height:1.25;font-weight:700;color:var(--sb-acc);animation:lmup .9s calc(1.6s + var(--age)) var(--ease) backwards}
+.lm-rib{position:absolute;inset:0}
+.lm-rib i{position:absolute;top:0;left:calc(var(--x)*1%);opacity:0;animation:lmfall var(--t) calc(.7s + var(--dl) + var(--age)) linear 2}
+.lm-rib b{display:block;width:calc(1.1*var(--u));height:calc(var(--h)*1*var(--u));background:var(--sb-acc);animation:lmflip .9s calc(var(--dl) + var(--age)) ease-in-out infinite alternate}
+.lm-rib .c1 b{background:var(--sb-lite);animation-duration:1.15s}.lm-rib .c2 b{background:var(--sb-deep);animation-duration:.75s}
+@keyframes lmfall{from{opacity:1;transform:translateY(-12vh)}to{opacity:1;transform:translate(calc(5*var(--u)),108vh) rotate(70deg)}}
+@keyframes lmflip{from{transform:rotate(-28deg) scaleX(1)}to{transform:rotate(24deg) scaleX(-.35)}}
+
+@media (max-aspect-ratio:1/1){
+ .led-moment{--slant:10vh;--u:min(1.5vw,.9vh)}
+ .lm-in,.six .lm-in,.wkt .lm-in{padding:24px}.six .lm-cap{width:auto;margin:0}.lm-tot{margin:0;text-align:left;flex-basis:100%}
+ .six .lm-word,.lm-word{font-size:min(30vh,88vw/(var(--c)*.74))}.four .lm-word{font-size:calc(80vw/(var(--c)*.74))}.wkt .lm-word{font-size:calc(88vw/(var(--c)*.74))}
+ .wkt .lm-in{justify-content:flex-end}.lm-stumps{bottom:58%}.lm-ball.fast{bottom:calc(58% + 15*var(--u))}
+ .count .lm-in{flex-direction:column;align-items:flex-start}.count .lm-cap{max-width:none}
+ .lm-team{font-size:min(12vw,150vw/var(--c));text-wrap:balance}
+}
+}

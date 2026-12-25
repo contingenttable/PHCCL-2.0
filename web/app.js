@@ -32,6 +32,7 @@ const EX=()=>import('./exporter.js');
 import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,onSessionChange,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
+import {ledMotion} from './led-motion.js';
 import {momentsBetween,showMoments} from './moments.js';
 import * as BC from './broadcast.js';
 import * as TOUCH from './touch.js';
@@ -255,7 +256,7 @@ export function render(){
  if(refocus){const el=document.querySelector(`[data-input="${refocus.k}"]`);if(el){el.focus();try{el.setSelectionRange(refocus.s,refocus.s)}catch{}}}
  paintConn();
  if(r.mode==='viewer'||r.mode==='broadcast'){
-  VW.initRolls(view);badge();
+  VW.initRolls(view);ledMotion(view);badge();
   if(S.vtId)view.querySelector(`[data-vt="${CSS.escape(S.vtId)}"]`)?.style.setProperty('view-transition-name','vt-card');
   if(cloudReady()&&S.pub.rows===null&&!S.pub.err)refreshPub();
  }
@@ -315,7 +316,7 @@ setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickC
 let lastPoll=0;
 setInterval(()=>{if(document.hidden||!navigator.onLine||route().mode!=='viewer')return;
  const quiet=Date.now()-(S.pub.changedAt||0)>3*60*1000; // nothing changed for 3 min -> relax
- const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000):30000;
+ const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000)/(route().page==='led'?2:1):30000;
  if(Date.now()-lastPoll<want-400)return;lastPoll=Date.now();refreshPub()},2500);
 setInterval(()=>{if(document.hidden||route().mode!=='scorer'||document.querySelector('#sheetRoot .sheet-wrap'))return;if(['home','score'].includes(route().page)&&cloudReady()&&loggedIn()&&isScorerRole())refreshAssigned().catch(()=>{})},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
@@ -575,9 +576,9 @@ function closeInnings(){
   const pm=S.db.matches.find(x=>x.id===m.parentId);
   if(pm){pm.result=resultText(pm,name);const w=soWinner(pm);if(w)pm.soPending=false;
    const f=S.db.fixtures.find(x=>x.matchId===pm.id),tt=f&&S.db.tournaments.find(x=>x.id===f.tournamentId);if(w&&f){f.status='played';if(tt)resolveBracket(S.db,tt)}
-   save();notice(w?`${name(w)} won the Super Over`:'Super Over tied too','ok');if(w)FX.burst({big:true});else setTimeout(()=>askSO(pm),400)}
+   save();notice(w?`${name(w)} won the Super Over`:'Super Over tied too','ok');if(!w)setTimeout(()=>askSO(pm),400)}
   else save()}
- else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(needsSO(m))m.soPending=true;if(f&&!m.soPending){f.status='played';const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();autoSnapshot(S.db,{force:true}).then(ok=>ok&&refreshSnaps());if(needsDownloadReminder(lastExport(),S.db.matches.length))setTimeout(()=>notice('Match saved — download a backup file from Settings','ok'),4500);const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');if(m.soPending)setTimeout(()=>askSO(m),700);else FX.burst({big:true})}
+ else{inn.status='completed';m.status='completed';m.result=resultText(m,name);const f=S.db.fixtures.find(x=>x.matchId===m.id);if(needsSO(m))m.soPending=true;if(f&&!m.soPending){f.status='played';const tt=S.db.tournaments.find(x=>x.id===f.tournamentId);if(tt)resolveBracket(S.db,tt)}save();autoSnapshot(S.db,{force:true}).then(ok=>ok&&refreshSnaps());if(needsDownloadReminder(lastExport(),S.db.matches.length))setTimeout(()=>notice('Match saved — download a backup file from Settings','ok'),4500);const pom=playerOfMatch(m);notice(`${m.result||'Match complete'}${pom?` · POM ${name(pom.id)}`:''}`,'ok');if(m.soPending)setTimeout(()=>askSO(m),700)}
 }
 /* Tied match: offer a Super Over (the public result stays "live" until the scorer decides, because finished results are locked on the server). */
 async function askSO(m){
@@ -757,7 +758,8 @@ const A={
  },
  async setup(){await ensurePlayers()},
  pick(el){return pickRole(el.dataset.role)},
- run(el){if(+el.dataset.v===6&&el.getBoundingClientRect){FX.burstAt(el);FX.floatAt(el,'+6');FX.flash('six')}else if(+el.dataset.v===4&&el.getBoundingClientRect){FX.floatAt(el,'+4');FX.flash('four')}else if(+el.dataset.v>0){FX.floatAt(el,'+'+el.dataset.v)}return addBall({bat:+el.dataset.v})},
+ /* The scorer's screen stays calm: no celebration on a four, six, wicket or win. Those play on the LED scoreboard (led-moments.js). */
+ run(el){return addBall({bat:+el.dataset.v})},
  /* A plain wide is the commonest extra, so it is scored on the tap. Runs taken on it are added from the message, while it is still the last ball. */
  async extra(el){
   const c=current(),rules=c?.m.rules;
@@ -776,7 +778,6 @@ const A={
   const c=current();if(!c||c.inn.status!=='live')return;const p=project(c.inn,c.m.rules);if(!p.striker||!p.nonStriker||!p.bowler){if(!(await ensurePlayers()))return}
   const q=project(c.inn,c.m.rules),roster=[...new Set([...squadFor(S.db,c.m,c.inn.bowling)])];
   const r=await wicketSheet({striker:q.striker,nonStriker:q.nonStriker,fielders:roster,freeHit:q.freeHit,bowler:q.bowler});if(!r)return;
-  FX.flash('wicket');
   let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder,c.inn.bowling);addToRoster(c.inn.bowling,fid)}
   const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
   {const rl=c.m.rules,n=r.kind==='run_out'?(r.runs||0):0;if(r.delivery==='wide')Object.assign(d,wideEvent(rl,n));else if(r.delivery==='noBall')Object.assign(d,noBallEvent(rl,n));else if(n)d.bat=n}

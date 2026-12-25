@@ -15,7 +15,7 @@ function announce(text){
  r.textContent='';setTimeout(()=>{r.textContent=text},40);
 }
 
-/* Banner + colour wash + shake/pop on a board / live card / match hero. */
+/* Banner + colour wash + shake/pop on a live card / match hero of the public pages. */
 export function react(el,ev){
  if(!el||!ev||ev==='run')return;
  const clear=()=>{el.classList.remove('ev-four','ev-six','ev-wicket');el.querySelectorAll(':scope>.px-ev,:scope>.px-wash').forEach(n=>n.remove())};
@@ -42,9 +42,7 @@ function scoreBoard(){
  const key=b.dataset.mid+':'+b.dataset.ri,now={r:+m[1],w:+m[2]},ev=eventOf(lastScore.get(key),now,b.dataset.lev);
  lastScore.set(key,now);
  if(!ev||!touched())return;
- if(ev==='run'){t.classList.add('px-tick');return}
- react(b,ev);announce(`${SAY[ev]} ${now.r} for ${now.w}`);
- if(ev==='six')buzz([30,40,30]);if(ev==='wicket')buzz([70,40,70]);
+ if(ev!=='run')announce(`${SAY[ev]} ${now.r} for ${now.w}`);      // spoken for screen readers only: the scorer's screen shows no celebration
 }
 
 /* ── Viewer: one hidden delivery marker per live innings ── */
