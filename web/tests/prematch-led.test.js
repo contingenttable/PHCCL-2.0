@@ -73,9 +73,9 @@ test('pre-match hero matches the live hero and carries a QR for the match page',
  assert.match(h,/Scoreboard/);assert.doesNotMatch(h,/LED/);
  const b=VW.PAGES.led('fx9');assert.match(b,/#\/v\/fixture\/fx9/);assert.match(b,/<svg viewBox/);   // QR drawn on the board
 });
-test('the QR on the board shows no share button, but a press on it opens the ways to share that match',async()=>{
+test('the QR on the board shows no share button, but a press on it opens the ways to share that scoreboard',async()=>{
  S.db=db();publish(db());
  const d=document.createElement('div');d.innerHTML=VW.PAGES.led('fx9');const b=d.querySelector('.led-qr .led-qrb');
- assert.equal(b.dataset.act,'qrshow');assert.equal(b.dataset.k,'fixture');assert.equal(b.dataset.v,'fx9');assert.equal(b.dataset.l,'Alpha v Bravo');assert.equal(b.textContent,'','nothing to see');assert.equal(b.getAttribute('aria-label'),'Share this match');
+ assert.equal(b.dataset.act,'qrshow');assert.equal(b.dataset.k,'board');assert.equal(b.dataset.v,'fx9');assert.equal(b.dataset.l,'Alpha v Bravo');assert.equal(b.textContent,'','nothing to see');assert.equal(b.getAttribute('aria-label'),'Share this scoreboard');
  const {read}=await import('./_css.js');assert.match(read('styles/led.css'),/\.led-qrb\{[^}]*background:none/);
 });
