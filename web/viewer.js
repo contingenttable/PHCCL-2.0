@@ -498,14 +498,14 @@ function tabSquads(id,s){
    A clean full-screen board of one match for a TV / projector / big phone: open it on the display and leave it running.
    Built from the same published snapshot as the match page, so it updates itself like every other viewer page.
    Before the match goes live it still opens: both teams and "Match not started yet" (never an error). */
-const fixtureLink=id=>pubUrl('fixture',id);
+const boardLink=id=>pubUrl('board',id);
 function ledShell({state,top,vs='',live=false,teams,status,stats='',bot='',qrUrl='',id,clutch=false,extra=''}){
  const exit=`<a class="led-x" href="#/v/${state==='soon'?'fixture':'match'}/${encodeURIComponent(id)}" aria-label="Back to match">${icon('back')}</a>`;
  const fs=`<button type="button" class="led-fs" data-act="ledfs" aria-label="Full screen">${icon('expand')}</button>`;
  const dsn=`<button type="button" class="led-dsn" data-act="ledlook" aria-label="Board design">${icon('swatches')}<span>Design</span></button>`;
  const set=`<button type="button" class="led-set" data-act="ledset" aria-label="Board controls">${icon('sliders')}</button>`;
  const snd=`<button type="button" class="led-snd" data-act="ledsnd" aria-label="Turn sound on">${icon('sound')}</button>`;
- const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small><button type="button" class="led-qrb" data-act="qrshow" data-k="${state==='soon'?'fixture':'match'}" data-v="${esc(id)}" data-l="${esc(vs)}" aria-label="Share this match"></button></div>`:'';
+ const qr=qrUrl?`<div class="led-qr"><div class="led-qrc">${qrSvg(qrUrl)}</div><small>Scan to follow</small><button type="button" class="led-qrb" data-act="qrshow" data-k="board" data-v="${esc(id)}" data-l="${esc(vs)}" aria-label="Share this scoreboard"></button></div>`:'';
  return `<div class="led-root" data-design="${ledSet().design}" data-id="${esc(id)}" data-state="${state}"${clutch?' data-clutch':''}>${exit}${dsn}${set}${snd}${fs}
   <div class="led-top"><strong class="led-brand">PHCCL</strong><span>${top}</span>${live?`<em class="led-live">${S.pub.paused?'PAUSED':'LIVE'}</em>`:''}<i class="led-seam"></i></div>
   <div class="led-teams">${teams}</div>
@@ -548,7 +548,7 @@ function ledSoon(it,id,toss,extra="",snap=null){
  return ledShell({id,extra,vs:`${it.home} v ${it.away}`,state:'soon',top:`${esc(it.tournament||'Friendly')}${it.venue?` · ${esc(it.venue)}`:''}`,
   teams:`${side(it.home,it.homeLogo)}<span class="led-vs">VS</span>${side(it.away,it.awayLogo)}`,
   status:pp?'Match postponed':'Match not started yet',
-  bot:`<div class="led-bot led-pre">${pp?'':ledCount(it.startsAt)}<div class="led-stats">${ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt)}</div></div>`,qrUrl:fixtureLink(id)});
+  bot:`<div class="led-bot led-pre">${pp?'':ledCount(it.startsAt)}<div class="led-stats">${ledStat('When',when)+ledStat('Overs',it.overs)+ledStat('Toss',tossTxt)}</div></div>`,qrUrl:boardLink(id)});
 }
 export function led(id){
  if(id==='sim'&&!simRow())return `<div class="led-root" data-design="${ledSet().design}" data-sim><p class="led-msg">Test match</p></div>`;
@@ -572,7 +572,7 @@ export function led(id){
  putFeed({id,state:done?'done':'live',teams:[A,B].map((t,x)=>({name:t,logo:x?s.teamBLogo:s.teamALogo,crest:matchTeamAvatar(s,t,'xl')})),snap:s,bug:bugOf&&!done?{name:bugOf.batting,score:`${bugOf.runs}/${bugOf.wickets}`,sub:`${bugOf.overs} ov`}:{name:s.tournament||'PHCCL'},...ledEvents(id,s)});
  return ledShell({id,state:done?'done':live?'live':'soon',live,top:`${esc(s.tournament||'Friendly')}${s.venue?` · ${esc(s.venue)}`:''}`,
   clutch,extra:ledScene(s,cur,done),
-  teams:(t=>`${side(t)}<span class="led-vs">VS</span>${side(t===A?B:A)}`)(live&&cur?cur.batting:A),vs:`${A} v ${B}`,status,stats,bot,qrUrl:shareUrl(id)});
+  teams:(t=>`${side(t)}<span class="led-vs">VS</span>${side(t===A?B:A)}`)(live&&cur?cur.batting:A),vs:`${A} v ${B}`,status,stats,bot,qrUrl:boardLink(id)});
 }
 
 /* ---------- MATCH NOT STARTED (pre-match centre) ----------

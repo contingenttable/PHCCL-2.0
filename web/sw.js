@@ -9,7 +9,7 @@ const saved=r=>caches.match(r,{ignoreVary:true}).then(m=>m||(r.mode==='navigate'
 const keep=(r,res)=>{if(res.ok&&res.status===200){const copy=res.clone();return caches.open(CACHE).then(c=>c.put(r,copy)).catch(()=>{})}};
 self.addEventListener('fetch',e=>{const r=e.request,u=new URL(r.url);if(r.method!=='GET'||u.origin!==self.location.origin)return;
  /* never keep API answers (they can hold signed-in data) in the offline cache; the app keeps its own copy of the league */
- if(u.pathname.startsWith('/_c/')||u.pathname.startsWith('/api/')||u.pathname.startsWith('/m/'))return;
+ if(u.pathname.startsWith('/_c/')||u.pathname.startsWith('/api/')||u.pathname.startsWith('/m/')||u.pathname.startsWith('/b/'))return;
  /* a hashed file never changes under the same name: the saved copy is always right, and instant */
  if(u.pathname.includes('/assets/')){e.respondWith(saved(r).then(m=>m||fetch(r).then(res=>{keep(r,res);return res})));return}
  e.respondWith((async()=>{

@@ -27,7 +27,7 @@ A look is one block of variables and its layout in `web/styles/led-designs.css` 
 
 ## QR code
 
-The code in the corner of the board opens the match when scanned. It carries no button, but a click or tap on it opens the share options: phone share sheet, WhatsApp, copy link, download.
+The code in the corner of the board opens this same board when scanned (`/b/<id>`, a short link with the score photo as its preview). `/m/<id>` still opens the match page. It carries no button, but a click or tap on it opens the share options: phone share sheet, WhatsApp, copy link, download.
 
 ## Logos
 

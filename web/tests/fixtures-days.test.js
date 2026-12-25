@@ -63,3 +63,15 @@ test('the preview picture is a real picture, for a fixture and for an unknown li
  try{for(const id of[uid(0),'missing']){const b=new Uint8Array(await (await og(new Request('https://site.test/api/og?id='+id))).arrayBuffer());assert.deepEqual([...b.slice(1,4)],[80,78,71]);assert.ok(b.length>5000)}}
  finally{globalThis.fetch=real}
 });
+test('a link shared from the board opens the board of that match, with the same preview; a match link still opens the match',async()=>{
+ assert.equal(pubUrl('board',uid(0)),`https://site.test/b/${uid(0)}`);
+ const {readFileSync}=await import('node:fs'),read=f=>readFileSync(new URL('../'+f,import.meta.url),'utf8');
+ assert.ok(JSON.parse(read('vercel.json')).rewrites.some(r=>r.source==='/b/:id'&&r.destination==='/api/share?id=:id&to=board'));assert.match(read('sw.js'),/startsWith\('\/b\/'\)/);
+ const share=(await import('../api/share.js')).default,d=league(2),id='dddddddd-0000-4000-8000-000000000001';d.fixtures[0].matchId=id;const s=buildScheduleSnapshot(d),real=globalThis.fetch,rows={[SCHEDULE_ID]:{id:SCHEDULE_ID,score_snapshot:s,updated_at:'x'},[id]:{id,score_snapshot:{teamA:'Team A',teamB:'Team B',innings:[]},updated_at:'y'}};
+ globalThis.fetch=async u=>{const r=rows[/id=eq\.([^&]+)/.exec(u)?.[1]];return new Response(JSON.stringify(r?[r]:[]))};
+ try{
+  const page=async q=>(await share(new Request('https://site.test/api/share?'+q))).text(),b=await page(`id=${uid(0)}&to=board`),m=await page(`id=${uid(0)}`);
+  assert.ok(b.includes(`url=https://site.test/#/v/led/${id}"`),'the match made from the fixture');assert.match(b,/og:title" content="Team A vs Team B/);assert.ok(b.includes(`og:url" content="https://site.test/b/${uid(0)}"`));
+  assert.ok(m.includes(`url=https://site.test/#/v/match/${id}"`));assert.ok(!m.includes('/v/led/'));
+ }finally{globalThis.fetch=real}
+});

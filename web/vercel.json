@@ -80,6 +80,10 @@
     {
       "source": "/m/:id",
       "destination": "/api/share?id=:id"
+    },
+    {
+      "source": "/b/:id",
+      "destination": "/api/share?id=:id&to=board"
     }
   ]
 }

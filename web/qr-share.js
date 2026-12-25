@@ -6,11 +6,12 @@ import {openSheet} from './sheets.js';
 import {cloudReady} from './cloud.js';
 import {waLink} from './reminder.js';
 
-const NOUN={match:'Match',fixture:'Match',team:'Team',player:'Player'};
+const NOUN={match:'Match',fixture:'Match',board:'Scoreboard',team:'Team',player:'Player'};
 /* Same links the share sheet and the viewer router already use. */
 export const pubUrl=(kind,key)=>{
  const k=encodeURIComponent(key);
  if((kind==='match'||kind==='fixture')&&cloudReady())return `${location.origin}/m/${k}`;   // short link that also shows the score card in chat previews
+ if(kind==='board')return cloudReady()?`${location.origin}/b/${k}`:`${location.href.split('#')[0]}#/v/led/${k}`;   // the same, but it opens the LED board of the match
  return `${location.href.split('#')[0]}#/v/${kind}/${k}`;
 };
 const looksLocal=()=>location.protocol==='file:'||/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname);
