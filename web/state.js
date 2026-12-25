@@ -1,5 +1,5 @@
 import {blank} from './engine.js';
-import {track} from './league-merge.js';
+import {track,takeDeletions} from './league-merge.js';
 import {idbAvailable,idbGet,idbSet,idbDel} from './idb.js';
 export const KEY='phccl2-data';
 export const S={db:blank(),selected:'',ui:{matchTab:'summary',teamTab:'overview',playerTab:'overview',statsTab:'leaders',statsT:'',matchFilter:'all',playerQ:'',playerTeam:'all',playerSort:'name',playerRole:'all',playerView:(()=>{try{return localStorage.getItem('phccl-pview')==='list'?'list':'grid'}catch{return'grid'}})()},
@@ -25,7 +25,7 @@ export function rememberPlace(){
 export function load(){
  try{const u=JSON.parse(sessionStorage.getItem(UI)||'null');if(u&&typeof u==='object')Object.assign(S.ui,u)}catch{}
  let raw=null;
- try{raw=localStorage.getItem(KEY);S.db=migrateDb(JSON.parse(raw||'null')||blank())}
+ try{raw=onDisk=localStorage.getItem(KEY);S.db=migrateDb(JSON.parse(raw||'null')||blank())}
  catch{
   /* Corrupt JSON must NOT be silently replaced by an empty league (the next save would destroy it). Keep the raw text aside and tell the user. */
   S.db=blank();
@@ -43,14 +43,24 @@ export async function hydrateOverflow(){
 export const hooks={persist:[],fallback:null}; // listeners run after every successful save (used for live broadcasting)
 export const leagueEmpty=db=>!(db?.teams?.length||db?.matches?.length||db?.players?.length||db?.tournaments?.length);
 const tracker={};
+/* The saved text as this tab last read or wrote it. Anything else on the disk was saved by another tab. */
+let onDisk=null;
+export const diskIsOurs=()=>{try{return localStorage.getItem(KEY)===onDisk}catch{return true}};
+/* Another tab saved: take over the matches it deleted, or this tab would bring them back with its next save. */
+export function followOtherTab(){
+ if(diskIsOurs())return false;
+ try{const raw=localStorage.getItem(KEY);if(!takeDeletions(S.db,JSON.parse(raw||'null')))return false}catch{return false}
+ if(S.selected&&!matchById(S.selected))S.selected=S.db.matches.at(-1)?.id||'';
+ return true;
+}
 export function persist({touch=true}={}){
  let json;
  try{
-  track(S.db,tracker);
+  followOtherTab();track(S.db,tracker);
   if(touch)S.db.updatedAt=new Date().toISOString();
   json=JSON.stringify(S.db);
   try{
-   localStorage.setItem(KEY,json);
+   localStorage.setItem(KEY,json);onDisk=json;
    if(S.storage==='idb'){S.storage='ls';idbDel(KEY)}        // it fits again (data shrank / space freed) - drop the overflow copy
   }catch(err){
    if(!idbAvailable())return false;                          // nowhere else to save: caller shows "Storage full"

@@ -37,6 +37,13 @@ const shot=(p,n)=>process.env.SHOTS?p.screenshot({path:process.env.SHOTS+'/'+n+'
 const until=async(f,what,ms=12000)=>{const t=Date.now();while(!await f()){if(Date.now()-t>ms)throw Error('Timed out: '+what);await new Promise(r=>setTimeout(r,100))}};
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 
+const doneOf=db=>db.matches.find(m=>m.status==='completed');
+const onPhone=(page,id)=>page.evaluate(id=>JSON.parse(localStorage.getItem('phccl2-data')).matches.some(m=>m.id===id),id);
+const inCloud=(sim,id)=>!!sim.db.league?.payload.matches.some(m=>m.id===id);
+async function deleteOn(page,sim,id){
+ await page.goto(sim.url+'#/match/'+id);const b=page.locator(`[data-act=delmatch][data-id="${id}"]`).first();await b.waitFor({state:'attached'});
+ if(!await b.isVisible())await page.locator('details summary').first().tap();await b.tap();await page.locator('#sheetRoot .btn.danger').tap()}
+
 const TESTS={
  async 'offline scoring, reload without signal, then reconnect'(){
   const sim=await startSim(),db=league(),id=liveOf(db).id;sim.db.assign.set(id,{session:null,at:0});
@@ -89,6 +96,46 @@ const TESTS={
   sim.db.failDelete=false;await a.net(false);await a.page.waitForTimeout(500);await del();await a.page.waitForTimeout(400);assert.ok(await has(),'kept, marked as waiting');assert.ok(sim.db.scores.has(id));
   await a.net(true);await until(()=>!sim.db.scores.has(id),'server deleted');await until(async()=>!await has(),'gone from the phone');
   await a.ctx.close();sim.close();
+ },
+ /* A deleted match must stay deleted, whichever copy of the league is saved next. */
+ async 'deleted match stays deleted: a second tab that was open all along'(){
+  const sim=await startSim(),db=league(),id=doneOf(db).id;sim.db.assign.set(id,{session:null,at:0});sim.db.assign.set(liveOf(db).id,{session:null,at:0});
+  const a=await phone(sim,db),p2=await a.ctx.newPage();await p2.goto(sim.url+'#/score');await p2.waitForSelector('[data-act=run]');
+  await until(()=>inCloud(sim,id),'league saved to the cloud');await p2.waitForTimeout(1500);
+  await deleteOn(a.page,sim,id);await until(()=>!inCloud(sim,id),'removed from the cloud');
+  await p2.locator('[data-act=run][data-v="1"]').tap();await p2.waitForTimeout(800);assert.ok(!await onPhone(p2,id),'the second tab did not write it back on the phone');
+  await a.page.goto('about:blank');await p2.reload();await p2.waitForTimeout(2500);
+  assert.ok(!await onPhone(p2,id),'still gone after a reload');assert.ok(!inCloud(sim,id),'still gone from the cloud');
+  await a.ctx.close();sim.close();
+ },
+ async 'deleted match stays deleted: another phone scores a ball in it afterwards'(){
+  const sim=await startSim({ttl:0}),db=league(),id=liveOf(db).id;sim.db.assign.set(id,{session:null,at:0});
+  const a=await phone(sim,db),b=await phone(sim,db);await until(()=>inCloud(sim,id),'league saved to the cloud');
+  await b.net(false);await deleteOn(a.page,sim,id);await until(()=>!inCloud(sim,id),'removed from the cloud');
+  await b.run(1);await b.net(true);await until(async()=>!await onPhone(b.page,id),'gone from the other phone');
+  await b.page.waitForTimeout(2500);assert.ok(!inCloud(sim,id),'still gone from the cloud');
+  await a.ctx.close();await b.ctx.close();sim.close();
+ },
+ async 'delete without signal, app closed, another phone saves: still deleted when the app opens again'(){
+  const sim=await startSim(),db=league(),id=doneOf(db).id;for(const m of db.matches)sim.db.assign.set(m.id,{session:null,at:0});
+  sim.db.scores.set(id,{id,published:true,score_snapshot:{status:'completed',innings:[]},updated_at:'2026-01-01'});
+  const a=await phone(sim,db,{sw:true});await a.page.evaluate(()=>navigator.serviceWorker.ready);await until(()=>inCloud(sim,id),'league saved to the cloud');
+  await a.net(false);await deleteOn(a.page,sim,id);await a.page.waitForTimeout(400);assert.ok(await onPhone(a.page,id),'waiting for the server');
+  await a.page.goto('about:blank');
+  const at=sim.db.league.updated_at,b=await phone(sim,db);await b.run(1);await b.page.evaluate(()=>{Object.defineProperty(document,'hidden',{value:true});document.dispatchEvent(new Event('visibilitychange'))});
+  await until(()=>sim.db.league.updated_at!==at,'the other phone saved');
+  await a.net(true);await a.page.goto(sim.url+'#/matches');await until(()=>!sim.db.scores.has(id),'server deleted');
+  await until(async()=>!await onPhone(a.page,id)&&!inCloud(sim,id),'gone from the phone and the cloud');
+  await a.ctx.close();await b.ctx.close();sim.close();
+ },
+ async 'cancelling a match offers to remove its scorecard too'(){
+  const sim=await startSim(),db=league(),id=doneOf(db).id;sim.db.assign.set(id,{session:null,at:0});const a=await phone(sim,db);
+  const cancel=async()=>{await a.page.evaluate(id=>{const b=document.createElement('button');b.dataset.act='cancelassign';b.dataset.id=id;b.dataset.t='A v B';document.body.append(b);b.click();b.remove()},id);
+   await a.page.locator('#sheetRoot [name=reason]').fill('Duplicate entry');await a.page.locator('#sheetRoot .btn.danger').tap();await a.page.getByText('Remove it from your matches too?').waitFor()};
+  await cancel();await shot(a.page,'cancel');await a.page.getByText('Keep the scorecard').tap();await a.page.waitForTimeout(700);assert.ok(await onPhone(a.page,id),'kept');
+  await a.page.goto(sim.url+'#/matches');await a.page.reload();await a.page.waitForTimeout(700);
+  await cancel();await a.page.getByText('Delete the match',{exact:true}).tap();await until(async()=>!await onPhone(a.page,id)&&!inCloud(sim,id),'removed');
+  assert.deepEqual(a.errs,[]);await a.ctx.close();sim.close();
  },
  async 'match report: draft, approve, public page'(){
   const sim=await startSim(),db=league(),m=db.matches.find(m=>m.status==='completed');const {buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');

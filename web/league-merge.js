@@ -3,6 +3,8 @@
 
    Before this, the newer copy simply replaced the older one, so a match scored offline on one phone vanished when another phone had saved later.
      - lists are joined by id; a deleted record stays deleted (db.deleted keeps a small tombstone per id)
+     - a match that left this device can come back when it changes later (given up, then claimed again); one a person DELETED is also listed in
+       db.deleted.removed and never comes back, even if another phone scored in it afterwards. Restoring a backup still brings it back (new epoch)
      - the same record on both sides: the newer league copy wins, except matches, which carry their own change stamp (m.mt)
      - a match whose balls differ on both sides is reported in `conflicts`; the copy with the later stamp is used, the caller keeps the other in a backup
      - a deliberate replacement (erase, restore a backup) starts a new `epoch`: the higher epoch wins whole, nothing is joined back in */
@@ -12,7 +14,7 @@ export const LISTS=['players','teams','tournaments','fixtures','matches','releas
 const TOMB_KEEP=400,TRACKED=['players','teams','tournaments','fixtures','matches'];
 const ts=v=>Date.parse(v)||0;
 const uidsOf=m=>[...(m?.innings||[]),...(m?.so?.innings||[])].flatMap(i=>(i.events||[]).map(e=>e.id).filter(Boolean));
-const sigOf=m=>{const ids=uidsOf(m);return [ids.length,ids.at(-1)||'',m.status,m.result||'',(m.innings||[]).length,m.scheduledAt||'',m.so?.status||''].join('|')};
+const sigOf=m=>{const ids=uidsOf(m);return [ids.length,ids.at(-1)||'',m.status,m.result||'',(m.innings||[]).length,m.scheduledAt||'',m.so?.status||'',m.deletePending||''].join('|')};
 
 /* Called before every save. Stamps each match that changed since the last save (m.mt) and writes a tombstone for every record that is gone,
    whichever screen removed it. `st` is kept by the caller for the life of the page; a replaced league (restore, join) starts it afresh. */
@@ -30,6 +32,29 @@ export function tombstone(db,list,id,at=new Date().toISOString()){
  if(!id)return db;const d=db.deleted??={};(d[list]??={})[id]=at;
  const e=Object.entries(d[list]);if(e.length>TOMB_KEEP)d[list]=Object.fromEntries(e.sort((a,b)=>ts(b[1])-ts(a[1])).slice(0,TOMB_KEEP));
  return db;
+}
+/* A person deleted this match: final, on every device. */
+export const removeForGood=(db,id,at)=>tombstone(db,'removed',id,at);
+/* Matches of `db` that its own list of deletions says are gone are taken out, and their fixtures are free again. */
+function dropDeleted(db){
+ const gone=m=>isDeleted(db,'removed',m.id)||isDeleted(db,'matches',m.id)&&ts(m.mt)<=ts(db.deleted.matches[m.id]);
+ const out=new Set(db.matches.filter(gone).map(m=>m.id));if(!out.size)return false;
+ db.matches=db.matches.filter(m=>!out.has(m.id));
+ for(const f of db.fixtures||[])if(out.has(f.matchId)){f.matchId=null;f.status='scheduled'}
+ return true;
+}
+/* Two tabs share one saved copy. Before this tab writes over what another tab saved, it takes over the deletions made there, and
+   whether a match is waiting to be deleted. Changes `db` in place, because a match may be open on screen. → true when something changed. */
+export function takeDeletions(db,saved){
+ if(!saved||(+saved.epoch||0)!==(+db.epoch||0))return false;
+ for(const l of['matches','removed'])for(const [id,at] of Object.entries(saved.deleted?.[l]||{}))if(ts(at)>ts(db.deleted?.[l]?.[id]))tombstone(db,l,id,at);
+ let changed=dropDeleted(db);
+ for(const s of saved.matches||[]){
+  const m=db.matches.find(x=>x.id===s.id);
+  if(!m||!s.deletePending===!m.deletePending||ts(s.mt)<=ts(m.mt)||String(uidsOf(s))!==String(uidsOf(m)))continue;
+  if(s.deletePending)m.deletePending=s.deletePending;else delete m.deletePending;m.mt=s.mt;changed=true;
+ }
+ return changed;
 }
 export const isDeleted=(db,list,id)=>!!db?.deleted?.[list]?.[id];
 
@@ -62,6 +87,7 @@ function pickMatch(a,b,aNewer){
  let useA;
  if(sa!==sb&&(sa&&sb||conflict))useA=sa>sb;                 // both sides know when they last changed the match
  else if(onlyA!==onlyB)useA=onlyA>onlyB;                     // no stamps: keep the copy with more balls
+ else if(sa!==sb)useA=sa>sb;                                 // same balls: the copy that was changed (postponed, waiting to be deleted …)
  else useA=aNewer;
  return{use:useA?a:b,other:useA?b:a,conflict,onlyA,onlyB};
 }
@@ -82,6 +108,7 @@ export function mergeLeague(local,remote){
   for(const x of [...first,...second]){
    const id=key(x);if(seen.has(id))continue;seen.add(id);
    const a=lm.get(id),b=rm.get(id),gone=out.deleted[list]?.[id];
+   if(list==='matches'&&out.deleted.removed?.[id])continue;
    if(gone){if(Math.max(ts(a?.mt),ts(b?.mt))<=ts(gone))continue;delete out.deleted[list][id]}      // opened again after it was removed
    if(a&&b){
     if(list==='matches'){const p=pickMatch(a,b,localNewer);res.push(p.use);if(p.conflict)conflicts.push({id,here:uidsOf(a).length,there:uidsOf(b).length,used:p.use===a?'here':'there',other:p.other})}

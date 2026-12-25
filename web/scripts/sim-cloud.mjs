@@ -25,6 +25,7 @@ export async function startSim({ttl=90,roles=['scorer','admin']}={}){
    a.session=b.p_session;a.at=Date.now();return{ok:true,stored:n,last_seq:top}},
   phccl_pull_events:b=>[...(db.log.get(b.p_match_id)||new Map())].filter(([s])=>s>(b.p_since||0)).sort((x,y)=>x[0]-y[0]).map(([seq,op])=>({seq,op})),
   phccl_delete_match:b=>{if(db.failDelete)fail('Permission denied');db.scores.delete(b.p_match_id);db.log.delete(b.p_match_id);return{ok:true}},
+  phccl_cancel_match:()=>null,phccl_list_match_assignments:()=>[],
   phccl_list_reports:()=>[...db.reports.values()],
   phccl_save_report:b=>{db.reports.set(b.p_match_id,{match_id:b.p_match_id,title:b.p_title,body:b.p_body,status:'draft',updated_at:stamp()});return{ok:true}},
   phccl_approve_report:b=>{const r=db.reports.get(b.p_match_id);if(r.updated_at!==b.p_seen)fail('This report was changed after you opened it');r.status=b.p_approve?'approved':'draft';r.updated_at=stamp();return{ok:true}},

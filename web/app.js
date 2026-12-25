@@ -1,5 +1,5 @@
 /* PHCCL app shell: router, theme, event delegation, scoring flows. */
-import {mergeLeague,tombstone,isDeleted} from './league-merge.js';
+import {mergeLeague,tombstone,removeForGood,isDeleted} from './league-merge.js';
 import {paintBallSync,watchBoard} from './score-context.js';
 import {watchUpdates} from './update.js';
 import {initInstall} from './install.js';
@@ -11,7 +11,7 @@ import {HOOKS} from './lang.js';
 import {makeViewerActions,startReminders} from './viewer-actions.js';
 import {snapLineHi} from './hindi-commentary.js';
 HOOKS.commentary=snapLineHi;   /* Hindi ball-by-ball lines in the viewer's Commentary tab */
-import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow,rememberPlace} from './state.js';
+import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrateDb,hydrateOverflow,rememberPlace,KEY,diskIsOurs,followOtherTab} from './state.js';
 import {LAST_PAGE} from './route-mode.js';
 import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {fixHeadings} from './a11y.js';
@@ -368,13 +368,19 @@ hooks.persist.push(()=>{if(skipCloud||!cloudReady()||!loggedIn()||!isScorerRole(
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&leagueTimer)pushLeagueNow()});
 addEventListener('pagehide',()=>{if(leagueTimer)pushLeagueNow()});
 let dirAt=0;document.addEventListener('visibilitychange',()=>{if(document.hidden||!cloudReady()||!loggedIn()||isScorerRole()||Date.now()-dirAt<60000)return;dirAt=Date.now();mergeServerTeams().catch(()=>{})});
-addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});queueEventSync();if(loggedIn())hydrateLeague().then(finishDeletes).catch(()=>{})});
+addEventListener('online',()=>{if(bcId)scheduleBroadcast();publishSchedule(S.db).catch(()=>{});queueEventSync();if(loggedIn())hydrateLeague().catch(()=>{})});
 
 /* ---- League sync. Two copies are JOINED (league-merge.js), never swapped: a match scored offline here survives a newer save from another phone.
    A save only goes through if the cloud still holds the copy this device last saw; otherwise the two are joined first, then saved. ---- */
 const SEENKEY='phccl-league-seen';
-const getSeen=()=>{try{const v=JSON.parse(localStorage.getItem(SEENKEY)||'null');return v&&v.u===loginUser()?v.at:''}catch{return ''}};
-const setSeen=at=>{try{localStorage.setItem(SEENKEY,JSON.stringify({u:loginUser(),at}))}catch{}};
+/* Each tab remembers which cloud copy ITS league came from; the stored stamp always belongs to the stored league. With one shared stamp, a tab left
+   open in the background passed for up to date and wrote its old league over the cloud, deleted matches included. */
+let seen=null;try{seen=JSON.parse(localStorage.getItem(SEENKEY)||'null')}catch{}
+const getSeen=()=>seen&&seen.u===loginUser()?seen.at:'';
+const storeSeen=()=>{try{if(seen)localStorage.setItem(SEENKEY,JSON.stringify(seen))}catch{}};
+const setSeen=at=>{seen={u:loginUser(),at};if(diskIsOurs())storeSeen()};
+hooks.persist.push(storeSeen);
+addEventListener('storage',e=>{if(e.key===KEY&&followOtherTab()&&!sheetOpen())render()});
 const sheetOpen=()=>!!document.querySelector('#sheetRoot .sheet-wrap');
 function adoptLeague(db){                                   // the copy being replaced goes to the on-device backups first (Settings → Automatic backups)
  autoSnapshot(JSON.parse(JSON.stringify(S.db)),{force:true,tag:'before-sync'}).then(ok=>ok&&refreshSnaps());
@@ -532,6 +538,7 @@ async function hydrateLeague({announce=false,replace=false}={}){
   publishSchedule(S.db).catch(e=>console.warn('schedule publish',e.message));
   queueEventSync(300);                       // balls left over from the last time the app was open
   S.league={state:'ok',at:Date.now(),err:''};if(announce&&!leagueNotice){leagueNotice=true;notice('League saved to the cloud','ok')}
+  finishDeletes().catch(()=>{});
  }catch(err){skipCloud=false;S.league={state:'error',at:Date.now(),err:err.message};if(announce)notice('Cloud save failed: '+err.message,'bad')}
  if(['settings','me'].includes(route().page))render();
 }
@@ -686,19 +693,39 @@ const clashText=c=>{const [a,b]=c.fixtureIds.map(id=>S.db.fixtures.find(f=>f.id=
 const COLS={OK:'#34e5a0',WARN:'#ff9f43',FAIL:'#ff5d6c',INFO:'#4d7cff'};
 const checkRowsHtml=rows=>(rows||[]).map(r=>`<div class="pick" style="flex-direction:column;align-items:stretch;gap:4px"><span><span class="status-badge" style="background:color-mix(in srgb,${COLS[r.status]||'#666'} 18%,transparent);color:${COLS[r.status]||'var(--dim)'};border-color:color-mix(in srgb,${COLS[r.status]||'#666'} 38%,transparent)">${esc(r.status)}</span> <b>${esc(r.chk)}</b><small style="display:block">${esc(r.area)} · ${esc(r.detail||'')}</small></span></div>`).join('');
 const isNetErr=err=>err instanceof TypeError||/failed to fetch|networkerror|load failed|network request/i.test(String(err?.message));
-function markDelete(m){m.deletePending=new Date().toISOString();save();render();notice('You are offline. The match will be deleted as soon as the server confirms it','ok')}
+function markDelete(id){const m=matchById(id);if(!m)return;m.deletePending=new Date().toISOString();save();render();notice('You are offline. The match will be deleted as soon as the server confirms it','ok')}
 function removeMatch(id){
  if(bcId===id){clearTimeout(bcTimer);setBc('');setSync('off')}
  if(S.pub.rows)S.pub.rows=S.pub.rows.filter(r=>r.id!==id);pubCache.delete(id);
- S.db.matches=S.db.matches.filter(x=>x.id!==id);
+ S.db.matches=S.db.matches.filter(x=>x.id!==id);removeForGood(S.db,id);
  for(const f of S.db.fixtures)if(f.matchId===id){f.matchId=null;f.status='scheduled'}
  if(S.selected===id)S.selected=S.db.matches.at(-1)?.id||'';
- save();
+ save();if(leagueTimer)pushLeagueNow();                       // at once: a live match would otherwise hold the save back for 20 s
 }
+/* Confirmed by the person already; now by the server. */
+async function deleteMatch(id){
+ const online=cloudReady();
+ if(online){
+  if(!navigator.onLine)return markDelete(id);
+  try{await deletePublished(id)}
+  catch(err){
+   if(isNetErr(err))return markDelete(id);
+   if(!await confirmSheet('The server did not delete this match',`${classify(err).text}. Nothing has been removed. You can take it off this device only; other people may still see it.`,{ok:'Remove from this device only',danger:true}))return;
+  }
+ }
+ removeMatch(id);location.hash='#/matches';notice(online?'Match deleted. The server confirmed it':'Match deleted','ok');
+}
+/* Cancelling a match on the server leaves its scorecard on this phone, so it kept showing up after being cancelled as a duplicate. Ask. */
+async function offerRemoval(id){
+ if(!S.db.matches.some(x=>x.id===id))return;
+ if(await confirmSheet('Remove it from your matches too?','The match is cancelled. Its scorecard is still in your match list. Delete it if it was a duplicate or a test; keep it for a match that was really called off.',{ok:'Delete the match',cancel:'Keep the scorecard',danger:true}))await deleteMatch(id);
+}
+/* Runs whenever the league was joined with the cloud: signal is back, the app was opened, or somebody signed in. */
 async function finishDeletes(){
+ if(!loggedIn()||!isScorerRole())return;
  for(const m of S.db.matches.filter(x=>x.deletePending)){
   try{await deletePublished(m.id);removeMatch(m.id);notice('Match deleted. The server confirmed it','ok');render()}
-  catch(err){if(isNetErr(err))return;delete m.deletePending;save();render();notice('The server did not delete the match: '+classify(err).text,'bad')}
+  catch(err){if(isNetErr(err))return;const now=matchById(m.id);if(now)delete now.deletePending;save();render();notice('The server did not delete the match: '+classify(err).text,'bad')}
  }
 }
 const VA=makeViewerActions({notice,swapTab});   /* every spectator tap (tabs, share, follow, calendar, reminder...) lives in viewer-actions.js, shared with the lite viewer */
@@ -816,16 +843,7 @@ const A={
   if(m.deletePending){delete m.deletePending;save();render();return notice('The match will be kept','ok')}
   const online=cloudReady(),live=!isFinal(m);
   const msg=(live?'This match is still in progress. ':'')+(online?'The scorecard and every ball will be removed from the live scoreboard, from the cloud copy and from this device.':'The scorecard and every ball will be removed from this device.');
-  if(!await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true}))return;
-  if(online){
-   if(!navigator.onLine)return markDelete(m);
-   try{await deletePublished(id)}
-   catch(err){
-    if(isNetErr(err))return markDelete(m);
-    if(!await confirmSheet('The server did not delete this match',`${classify(err).text}. Nothing has been removed. You can take it off this device only; other people may still see it.`,{ok:'Remove from this device only',danger:true}))return;
-   }
-  }
-  removeMatch(id);location.hash='#/matches';notice(online?'Match deleted. The server confirmed it':'Match deleted','ok');
+  if(await confirmSheet('Delete this match?',msg,{ok:'Delete',danger:true}))await deleteMatch(id);
  },
  async fixconflict(el){
   const m=matchById(el.dataset.id);if(!m?.conflict)return;
@@ -1390,7 +1408,7 @@ const A={
  async cancelassign(el){
   const v=await formSheet(`Cancel match — ${el.dataset.t}`,[{name:'reason',label:'Reason',required:true,maxlength:150,placeholder:'e.g. rain / walkover'}],{submit:'Cancel match',danger:true,note:'The match is taken off the public live page and nobody can score it any more.'});
   if(!v)return;
-  try{await cancelMatch(el.dataset.id,v.reason);notice('Match cancelled','ok');UM.ma?.close();await A.listmatches()}catch(err){notice(classify(err).text,'bad')}
+  try{await cancelMatch(el.dataset.id,v.reason);notice('Match cancelled','ok');UM.ma?.close();await offerRemoval(el.dataset.id);await A.listmatches()}catch(err){notice(classify(err).text,'bad')}
  },
  async matchrules(){
   if(!isSuperAdmin())return deny('change match rules');
@@ -1451,7 +1469,7 @@ const A={
 };
 
 /* ── Wire Qwick Match 2.0 actions (toss, repair, settings, queue, invites) into A ── */
-Object.assign(A,makeActions({
+Object.assign(A,makeActions({offerRemoval,
  S,
  notice,
  save,
