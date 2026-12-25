@@ -9,7 +9,7 @@ import {tourClashes,champion,pendingTies,sideLabel,isKnockout} from './tournamen
 import {playerDirectory} from './directory.js';
 import {canDeclareXi,canSeeApi} from './perms.js';
 import {xiOf} from './xi.js';
-import {fixtureCard,dateBlock} from './fixture-card.js';
+import {fixtureCard,dateBlock,whenParts} from './fixture-card.js';
 import {whenStr} from './dt.js';
 import {skelSquad} from './viewer.js';
 import {cardRow,playerCard} from './playercard.js';
@@ -175,13 +175,13 @@ export function player(id){
 /* ---------- TOURNAMENTS ---------- */
 /* Short team code for tight buttons: "(DSK)" if the name carries one, else word initials, else the first three letters. */
 const teamCode=n=>{const tag=/\(([A-Z0-9]{2,5})\)\s*$/.exec(n);if(tag)return tag[1];const w=String(n).replace(/\([^)]*\)/g,'').split(/[\s\-]+/).filter(x=>/^[A-Za-z]/.test(x));return(w.length>1?w.map(x=>x[0]).join('').slice(0,4):String(w[0]||n).slice(0,3)).toUpperCase()};
-function xiBar(f,m){if(m||!f.home||!f.away||['cancelled','played'].includes(f.status))return '';
+function xiBar(f,m,{print=true}={}){if(m||!f.home||!f.away||['cancelled','played'].includes(f.status))return '';
     const parts=['home','away'].map(k=>{const t=teamById(f[k]);return t?{t,ok:!!xiOf(f,t.id),can:canDeclareXi(t,f)}:null}).filter(Boolean);
     const btn=x=>`<button class="btn sm ${x.ok?'':'primary'}" data-act="declarexi" data-id="${esc(f.id)}" data-team="${esc(x.t.id)}" title="${esc(x.t.name)} · Playing XI" aria-label="${esc(x.t.name)} · Playing XI">${x.ok?icon('check'):icon('users')}<span>${esc(teamCode(x.t.name))} XI</span></button>`;
     const rest=parts.filter(x=>!x.can),ready=rest.filter(x=>x.ok).length;
     /* teams you cannot declare for collapse into one status chip ("Playing XI · 1/2 ready") instead of one chip per team */
     const chip=rest.length?`<span class="chip fx-xichip ${ready===rest.length?'done':''}" title="${esc(rest.map(x=>`${x.t.name}: ${x.ok?'ready':'pending'}`).join(' · '))}">${rest.length===1?`${esc(teamCode(rest[0].t.name))} · XI ${rest[0].ok?'ready':'pending'}`:`Playing XI · ${ready}/${rest.length} ready`}</span>`:'';
-    return `<div class="fx-xi" role="group" aria-label="Playing XI">${parts.filter(x=>x.can).map(btn).join('')}${chip}${[f.home,f.away].some(id=>xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}<span>Print team sheet</span></button>`:''}</div>`}
+    return `<div class="fx-xi" role="group" aria-label="Playing XI">${parts.filter(x=>x.can).map(btn).join('')}${chip}${print&&[f.home,f.away].some(id=>xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}<span>Print team sheet</span></button>`:''}</div>`}
 
 /* Playing XI page: the Team Admin's own upcoming fixtures, with one button per team they may declare for. */
 export function lineup(){
@@ -217,22 +217,22 @@ export function tournaments(){
   const STAT={scheduled:'Scheduled',played:'Played',live:'Live',cancelled:'Cancelled',postponed:'Postponed'};
   const fxRow=f=>{
     const m=f.matchId&&matchById(f.matchId),can=f.home&&f.away,wo=f.walkover&&f.winner,res=wo?`Walkover: ${name(f.winner)} won`:m&&outcome(m)?resultText(m,name):f.winner&&f.status==='played'?`${name(f.winner)} went through`:'';
-    const when=f.startsAt?(whenStr(f.startsAt)||f.startsAt):'Date TBD',meta=[f.label,when,f.venue||'Venue TBD'].filter(Boolean).map(esc).join(' · ');
+    const meta=[f.label,whenParts(f.startsAt)?.time,f.venue||'Venue TBD'].filter(Boolean).map(esc).join(' · ');
     const chipCls=f.status==='live'?'live':f.status==='cancelled'?'bad':f.status==='postponed'?'warn':'';
     const canStart=!m&&can&&['scheduled','postponed'].includes(f.status),editable=f.status!=='played'&&!m;
-    const more=[canStart?`<button class="btn sm" data-act="walkover" data-id="${esc(f.id)}">${icon('flag')}Walkover</button>`:'',wo?`<button class="btn sm" data-act="walkoverundo" data-id="${esc(f.id)}">${icon('undo')}Remove walkover</button>`:'',editable?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture">${icon('edit')}Edit</button>`:'',editable?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams">${icon('swap')}Swap teams</button>`:'',!m&&!wo?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture">${icon('trash')}Delete</button>`:''].join('');
+    const more=[!m&&can&&!wo?`<a class="btn sm" href="#/v/fixture/${esc(f.id)}">${icon('eye')}Preview</a>`:'',!m&&[f.home,f.away].some(id=>id&&xiOf(f,id))?`<button class="btn sm" data-act="printxi" data-id="${esc(f.id)}">${icon('download')}Print team sheet</button>`:'',canStart?`<button class="btn sm" data-act="walkover" data-id="${esc(f.id)}">${icon('flag')}Walkover</button>`:'',wo?`<button class="btn sm" data-act="walkoverundo" data-id="${esc(f.id)}">${icon('undo')}Remove walkover</button>`:'',editable?`<button class="btn sm" data-act="editfix" data-id="${esc(f.id)}" aria-label="Edit fixture">${icon('edit')}Edit</button>`:'',editable?`<button class="btn sm" data-act="swapfix" data-id="${esc(f.id)}" aria-label="Swap teams">${icon('swap')}Swap teams</button>`:'',!m&&!wo?`<button class="btn sm danger" data-act="delfix" data-id="${esc(f.id)}" aria-label="Delete fixture">${icon('trash')}Delete</button>`:''].join('');
     return `<div class="fxrow fxp" data-status="${esc(f.status)}">${dateBlock(f.startsAt,'sm')}
      <div class="fx-main">
       <div class="fx-t"><span>${side(f,'home')}</span><small>vs</small><span>${side(f,'away')}</span></div>
       <p class="fx-meta">${meta}</p>
       ${res?`<span class="fx-res">${icon('trophy')}${esc(res)}</span>`:''}
-      ${xiBar(f,m)}
      </div>
      <div class="fx-a">
       ${f.status==='scheduled'||f.status==='played'?'':`<span class="chip ${chipCls}">${esc(STAT[f.status]||f.status)}</span>`}
       ${m&&ties.has(f.id)?`<button class="btn sm primary" data-act="kowinner" data-id="${esc(f.id)}">${icon('trophy')}Set winner</button>`:''}
+      ${xiBar(f,m,{print:false})}
       ${canStart?`<button class="btn sm primary" data-act="startfix" data-id="${esc(f.id)}">${icon('zap')}Start</button>`:''}
-      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:can&&!wo?`<a class="btn sm" href="#/v/fixture/${esc(f.id)}">Preview</a>`:''}
+      ${m?`<a class="btn sm" href="#/match/${esc(m.id)}">${m.status==='completed'?'Result':'Open'}</a>`:''}
       ${more?`<details class="fx-more"><summary class="btn sm" aria-label="More actions" title="More actions">${icon('more')}</summary><div class="fx-menu">${more}</div></details>`:''}
      </div>
     </div>`};

@@ -38,6 +38,7 @@ test('tournament screen shows groups, placeholders for unknown knockout teams, a
  assert.equal(ko.length,3);assert.equal(grp.length,2);
  assert.ok(ko.every(r=>!r.querySelector('[data-act="startfix"]')),'no Start for undecided knockout fixtures');
  assert.ok(grp.every(r=>r.querySelector('[data-act="startfix"]')));
+ assert.ok(grp.every(r=>/#\/v\/fixture\//.test(r.querySelector('.fx-menu a')?.getAttribute('href'))),'Preview stays reachable from the three-dot menu');
 });
 
 test('a level knockout match offers Set winner; the champion is shown after the final',()=>{

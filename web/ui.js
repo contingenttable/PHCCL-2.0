@@ -51,7 +51,7 @@ export function inningsLine(m,inn){const p=project(inn,m.rules);return {team:inn
 export function matchCard(m){
  const live=!isFinal(m)&&m.status!=='postponed',postponed=m.status==='postponed',o=outcome(m),t=S.db.tournaments.find(x=>x.id===m.tournamentId),started=m.innings.some(i=>i.events.some(e=>e.type==='ball'));
  const last=m.innings.at(-1),rows=[m.teamA,m.teamB].map(tid=>{const inn=m.innings.find(i=>i.batting===tid),p=inn&&inn.events.some(e=>e.type==='ball')?project(inn,m.rules):null,cur=live&&last?.batting===tid;
-  return `<div class="mc-row${o&&o.winner===tid?' win':''}${cur?' cur':''}"><span class="mc-team">${av(tid,'sm')}<b>${esc(name(tid))}</b>${o&&o.winner===tid?icon('trophy','mc-tro'):''}</span><span class="mc-sc">${p?`<b>${p.runs}/${p.wickets}</b> <small>(${p.overs})</small>`:`<small>${inn?'Yet to bat':'Yet to bat'}</small>`}</span></div>`}).join('');
+  return `<div class="mc-row${o&&o.winner===tid?' win':''}${cur?' cur':''}"><span class="mc-team">${av(tid,'sm')}<b>${esc(name(tid))}</b>${o&&o.winner===tid?icon('trophy','mc-tro'):''}</span><span class="mc-sc">${p?`<b>${p.runs}/${p.wickets}</b> <small>(${p.overs})</small>`:`${started?'<small>Yet to bat</small>':''}`}</span></div>`}).join('');
  let foot='';if(o)foot=`<span class="res">${esc(resultText(m,name))}</span>`;
  else if(isNR(m))foot=`<span class="res">${esc(m.result||'No result')}</span>`;
  else if(last?.target){const c=chase(m,last);foot=`<span class="res">${esc(name(last.batting))} need ${c.need} from ${c.left} balls</span>`}
@@ -65,7 +65,7 @@ export function matchCard(m){
  const chipCls=m.conflict||m.deletePending?'bad':postponed?'warn':live?'live':'done';
  const chipLabel=m.deletePending?'WAITING TO DELETE':m.conflict?'NEEDS A CHOICE':postponed?'POSTPONED':live?(started?'LIVE':'UPCOMING'):isNR(m)?'NO RESULT':'RESULT';
  const state=postponed?'postponed':live?(started?'live':'upcoming'):'done';
- return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}" data-state="${state}" role="group" aria-label="${esc(name(m.teamA))} versus ${esc(name(m.teamB))}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc([t?.name||'Friendly',`${m.overs} ov`,m.venue].filter(Boolean).join(' · '))}</small></div>${rows}${chaseStrip}${schedLine}<div class="mc-foot">${foot}<a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
+ return `<div class="mc card${!started&&(live||postponed)?' mc-upcoming':''}" data-state="${state}" role="group" aria-label="${esc(name(m.teamA))} versus ${esc(name(m.teamB))}"><div class="mc-top"><span class="chip ${chipCls}">${chipLabel}</span><small>${esc([t?.name||'Friendly',`${m.overs} ov`,m.venue].filter(Boolean).join(' · '))}</small></div>${rows}${chaseStrip}<div class="mc-foot"><div class="mc-info">${!started&&live&&schedLine?'':foot}${schedLine}</div><a class="btn sm" href="#/match/${esc(m.id)}" aria-label="Open match centre" title="Open match centre">${icon('next','chev')}</a>${startBtn}</div></div>`;
 }
 
 export function shareText(m){return shareDataOf(m,S.db).text}
