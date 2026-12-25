@@ -3,7 +3,7 @@
    Serves dist/ (run `npm run build` first, or use `npm run e2e`), opens the REAL app in a headless browser in local mode
    (no Supabase), seeds the demo league and visits every studio screen on a phone (dark) and a desktop (light).
    Per screen it fails on: uncaught errors, console errors, horizontal overflow, icon-only buttons with no accessible name,
-   images with no alt, icons or header buttons out of line, and any visual change against visual/baseline/*.png.
+   images with no alt, icons or header buttons out of line, a last row hidden behind the bottom menu, and any visual change against visual/baseline/*.png.
      node scripts/e2e.mjs            compare with the baseline
      node scripts/e2e.mjs --update   accept the current look as the new baseline
      node scripts/e2e.mjs --only=team   run screens whose name contains "team"
@@ -121,6 +121,13 @@ await Promise.all(VIEWPORTS.flatMap(vp=>[[vp,db,`http://localhost:${port}/`,list
   if(a.askew.length)problems.push(`${a.askew.length} control(s) out of line, e.g. ${a.askew[0]}`);
   if(a.unnamed.length)problems.push(`${a.unnamed.length} control(s) with no accessible name, e.g. ${a.unnamed[0]}`);
   if(a.noAlt.length)problems.push(`${a.noAlt.length} image(s) without alt`);
+  /* scrolled to the very end, the last row of the page must stand clear of the bottom menu */
+  for(let i=0;i<2;i++){await page.evaluate(()=>scrollTo(0,1e6));await page.waitForTimeout(60)}
+  const hid=await page.evaluate(()=>{
+   const bar=[...document.querySelectorAll('.nav,.vnav')].find(n=>n.offsetHeight&&getComputedStyle(n).position==='fixed'&&n.offsetWidth>=innerWidth-1),top=bar?bar.getBoundingClientRect().top:innerHeight;
+   const end=Math.max(0,...[...document.querySelectorAll('#view>*')].filter(e=>e.offsetHeight&&getComputedStyle(e).position!=='fixed').map(e=>e.getBoundingClientRect().bottom));scrollTo(0,0);return Math.round(end-top)});
+  if(hid>0&&name!=='cloud-board')problems.push(`the last ${hid}px of the page stay behind the bottom menu`);
+  await page.waitForTimeout(60);
   const h=Math.min(MAX_H,await page.evaluate(()=>document.documentElement.scrollHeight));
   const shot=join(CUR,id+'.png');await page.screenshot({path:shot,clip:{x:0,y:0,width:vp.w,height:h}});
   if(UPDATE)await writeFile(join(BASE,id+'.png'),await readFile(shot));

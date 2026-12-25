@@ -8,7 +8,7 @@ export const HI={
  'Live':'लाइव','LIVE':'लाइव','Live scores':'लाइव स्कोर','Live now':'अभी लाइव','Matches':'मैच','Match':'मैच','Match centre':'मैच सेंटर','Match gallery':'मैच गैलरी',
  'Stats':'आँकड़े','Statistics':'आँकड़े','Statistics Hub':'आँकड़ा केंद्र','This over':'यह ओवर','Yet to bat':'बल्लेबाज़ी बाकी','Friendly':'दोस्ताना मैच',
  'Teams':'टीमें','Runs':'रन','Recent':'हाल के','Recent matches':'हाल के मैच','Latest results':'ताज़ा नतीजे','All results':'सभी नतीजे','Arena':'एरीना',
- 'Sign in':'साइन इन','Register':'रजिस्टर करें','Online':'ऑनलाइन','Offline':'ऑफ़लाइन','Home':'होम','Score':'स्कोर','Cups':'कप','More':'और',
+ 'Sign in':'साइन इन','Register':'रजिस्टर करें','Online':'ऑनलाइन','Offline':'ऑफ़लाइन','Home':'होम','Score':'स्कोर','Updated':'अपडेट','Teams & players':'टीमें और खिलाड़ी','Cups':'कप','More':'और',
  'Go live':'लाइव जाएँ','Quick match':'क्विक मैच','Starts in':'शुरू होने में','Waiting for first ball':'पहली गेंद का इंतज़ार','Broadcast':'प्रसारण',
  'No match is live right now':'अभी कोई मैच लाइव नहीं है','Upcoming':'आने वाले','Finished':'समाप्त','Top score':'सर्वाधिक स्कोर','No matches yet':'अभी कोई मैच नहीं',
  'Finished matches will be collected here.':'समाप्त मैच यहाँ दिखेंगे।','Match not found':'मैच नहीं मिला','Top batter':'टॉप बल्लेबाज़','Top bowler':'टॉप गेंदबाज़',
