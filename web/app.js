@@ -30,7 +30,7 @@ import {openSheet,confirmSheet,formSheet,pickPlayer,wicketSheet,extrasSheet,over
 const lazy=(load,fn)=>(...a)=>load().then(m=>m[fn](...a));
 const demoDb=lazy(()=>import('./demo.js'),'demoDb'),openUltimateCard=lazy(()=>import('./ultimate-card.js'),'openUltimateCard'),shareResultCard=lazy(()=>import('./resultcard.js'),'shareResultCard');
 const EX=()=>import('./exporter.js');
-import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,onSessionChange,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
+import {leagueDirectory,syncTeams,getCloud,putCloud,loggedIn,publish,unpublish,deletePublished,deleteTeamRecord,fetchPublicOne,listPublic,hasFeed,syncPublic,scheduleOf,listPlayerPublic,cloudReady,restoreSession,onSessionChange,grantScorer,revokeScorer,listScorers,loadRole,isAdmin,isSuperAdmin,isTeamAdmin,isPlayerRole,publishSchedule,fetchSchedule,SCHEDULE_ID,pullLeague,pushLeague,ensureAuthUser,assignScorerTeam,unassignScorerTeam,myTeams,grantRole,linkPlayer,unlinkPlayer,myProfile,listAllUsers,listTeams,createTeamRecord,updateTeamRecord,myRoles,hasRole,isScorerRole} from './cloud.js';
 import {fx as FX} from './fx.js';
 import * as VW from './viewer.js';
 import {ledMotion} from './led-motion.js';
@@ -43,6 +43,8 @@ import {setXi,clearXi,xiOf,xiLocked,sizeFor,copyXiToMatch,squadFor} from './xi.j
 import {canSeeApi,canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
 import {releaseDesk,doRestore} from './release-ui.js';
 import {presenceRoute} from './presence-ui.js';
+import {P} from './presence.js';
+import {paceMs} from './live-pace.js';
 import './luxe.js';
 import './lux-pro.js';
 import './luxe-max.js';
@@ -287,25 +289,27 @@ addEventListener('hashchange',()=>{BC.stopMesh();render()});addEventListener('on
 
 /* ---------- viewer data (public, read-only) ---------- */
 let pubFull=0,pubBusy=false,pubCache=new Map();
+/* A pause is for spectators. Signed-in scorers and Admins, and a ground screen they are signed in on, keep getting every ball. */
+const heeds=mode=>mode==='off'&&!(loggedIn()&&isScorerRole());
 async function refreshPub(){
- if(!cloudReady()||pubBusy)return;pubBusy=true;
- const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
+ if(!cloudReady()||pubBusy)return;pubBusy=true;lastPoll=Date.now();
+ const prev=VW.marks(),oldSig=VW.sigOf(),oldErr=S.pub.err,oldMode=S.pub.mode,first=S.pub.rows===null,oldRows=first?null:VW.snaps();
  try{
   // Only changed matches are downloaded in full; the schedule row rides along in the same list.
-  const full=Date.now()-pubFull>60000;                          // whole season once a minute, newest rows in between
-  const all=await syncPublic(pubCache,{quick:!full,onPart:first?part=>{S.pub.rows=part.filter(r=>r.id!==SCHEDULE_ID);S.pub.schedule=scheduleOf(part);S.pub.at=Date.now();const r=route();if(r.mode==='viewer')paint(r)}:null});
+  const full=!pubFull||!heeds(S.pub.mode)&&Date.now()-pubFull>(hasFeed()?300000:60000);   // the whole season now and then, the live feed in between
+  const all=await syncPublic(pubCache,{quick:!full,heeds,onMode:m=>{S.pub.mode=m;S.pub.paused=heeds(m)},onPart:first?part=>{S.pub.rows=part.filter(r=>r.id!==SCHEDULE_ID);S.pub.schedule=scheduleOf(part);S.pub.at=Date.now();const r=route();if(r.mode==='viewer')paint(r)}:null});
   if(full)pubFull=Date.now();
   if(all.some(r=>pubCache.get(r.id)?.updated_at!==r.updated_at))S.pub.changedAt=Date.now();
   pubCache=new Map(all.map(r=>[r.id,r]));
   S.pub.rows=all.filter(r=>r.id!==SCHEDULE_ID);
   S.pub.schedule=scheduleOf(all);
-  S.pub.err='';S.pub.okAt=Date.now();
+  S.pub.err='';if(!heeds(S.pub.mode))S.pub.okAt=Date.now();
  }catch(err){S.pub.err=err.message;S.pub.rows??=[];S.pub.schedule??=null}
- S.pub.at=Date.now();pubBusy=false;
+ if(!S.pub.paused)S.pub.at=Date.now();pubBusy=false;
  const r=route();if(r.mode!=='viewer'&&r.mode!=='broadcast')return;
  if(r.mode==='viewer'&&oldRows&&!S.pub.err){try{showMoments(momentsBetween(oldRows,VW.snaps()))}catch{}}
- const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':'live';
- if(first||oldErr!==S.pub.err){paint(r);return}
+ const sync=$('#vsync');if(sync)sync.dataset.state=S.pub.err?'error':S.pub.paused?'idle':'live';
+ if(first||oldErr!==S.pub.err||heeds(oldMode)!==heeds(S.pub.mode)){paint(r);return}
  if(VW.sigOf()===oldSig)return;
  badge();
  if(r.mode==='broadcast'){
@@ -315,12 +319,12 @@ async function refreshPub(){
  if(!VW.patch(r.page,r.arg,prev))paint(r);
 }
 setInterval(()=>{const a=$('#vago');if(a)a.textContent=VW.ago(S.pub.at);VW.tickCountdowns()},1000);
-/* Adaptive polling: fast while a match is live, slower otherwise (saves data and free-plan quota). */
+/* Ask for the score as often as the page and the audience call for (live-pace.js). */
 let lastPoll=0;
-setInterval(()=>{if(document.hidden||!navigator.onLine||route().mode!=='viewer')return;
- const quiet=Date.now()-(S.pub.changedAt||0)>3*60*1000; // nothing changed for 3 min -> relax
- const want=S.pub.rows===null?3000:VW.liveCount()>0?(quiet?20000:10000)/(route().page==='led'?2:1):30000;
- if(Date.now()-lastPoll<want-400)return;lastPoll=Date.now();refreshPub()},2500);
+const hot=r=>r.page==='live'||r.page==='led'||r.page==='match'&&VW.isLiveId(r.arg);
+setInterval(()=>{if(document.hidden||!navigator.onLine||route().mode!=='viewer')return;const r=route();
+ const want=paceMs({loaded:S.pub.rows!==null,mode:heeds(S.pub.mode)||S.pub.mode==='slow'?S.pub.mode:'auto',hot:VW.liveCount()>0&&hot(r),led:r.page==='led',online:P.online,since:Date.now()-(S.pub.changedAt||0)});
+ if(Date.now()-lastPoll<want-400)return;refreshPub()},1000);
 setInterval(()=>{if(document.hidden||route().mode!=='scorer'||document.querySelector('#sheetRoot .sheet-wrap'))return;if(['home','score'].includes(route().page)&&cloudReady()&&loggedIn()&&isScorerRole())refreshAssigned().catch(()=>{})},45000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&route().mode==='viewer')refreshPub()});
 
@@ -334,7 +338,13 @@ function updateGoLive(){
  el.querySelector('span').textContent=any?(S.sync.state==='syncing'?'Syncing…':S.sync.state==='error'?'Retry live':on?'LIVE':'Live (other)'):(autoLiveOn()?'Auto-live':'Go live');
  const b=$('#syncbar');if(b)b.dataset.state=any?S.sync.state:'off';
 }
-async function pushNow(){
+/* One upload at a time, and always the newest score last: a ball entered while the previous one is still on its way goes out right after it. */
+let pushing=null,pushAgain=false;
+function pushNow(){
+ if(pushing){pushAgain=true;return pushing}
+ return pushing=pushOnce().finally(()=>{pushing=null;if(pushAgain){pushAgain=false;return pushNow()}});
+}
+async function pushOnce(){
  const m=matchById(bcId);if(!m){setBc('');return setSync('off')}
  if(!navigator.onLine)return setSync('syncing','Offline — will sync when back online');
  const pm=m.parentId?S.db.matches.find(x=>x.id===m.parentId):null;           // a Super Over is published inside its match
@@ -346,7 +356,7 @@ async function pushNow(){
    notice(c.text,'bad');if(route().page==='score')render();
   }else{setSync('error',c.text);notice('Live sync failed: '+c.text,'bad')}}
 }
-function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,900)}
+function scheduleBroadcast(){if(!bcId||!loggedIn()||!cloudReady()||!isScorerRole())return;clearTimeout(bcTimer);setSync('syncing');bcTimer=setTimeout(pushNow,300)}
 hooks.persist.push(scheduleBroadcast);
 /* ---- Auto-live (opt-in, per device, OFF by default): goes live on the first ball of a match ---- */
 const ALKEY='phccl-autolive';
@@ -626,7 +636,7 @@ const fixCtx={notice,pickRole,
  }};
 /* Only a match that is already public is published again: a correction must not make a private match public. */
 async function republish(m){
- const pub=await fetchPublicOne(m.id),renamed=m.pubStale==='name';
+ const pub=await fetchPublicOne(m.id,{fresh:true}),renamed=m.pubStale==='name';
  /* after a new name only the names may differ: if the public score is not the one on this device, leave it alone */
  const same=()=>{const a=normalizeRow(pub).snap.innings,b=buildSnapshot(m,S.db,project).innings;return a.length===b.length&&a.every((x,i)=>x.runs===b[i].runs&&x.wickets===b[i].wickets&&x.balls===b[i].balls)};
  if(pub&&(!renamed||same()))await publish(m,S.db,project);
@@ -1297,10 +1307,11 @@ const A={
   const v=await formSheet('Change PIN',[{name:'cur',label:'Current PIN',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n1',label:'New PIN (4–8 digits)',type:'password',inputmode:'numeric',maxlength:8,required:true},{name:'n2',label:'Repeat new PIN',type:'password',inputmode:'numeric',maxlength:8,required:true}],{submit:'Update PIN',note:'This PIN only locks the scorer studio on this device.'});
   if(!v)return;try{await changePin(v.cur,v.n1,v.n2);notice('PIN updated','ok');if(['settings','me'].includes(route().page))render()}catch(err){notice(err.message,'bad')}},
  search(){return searchSheet()},
+ async livectl(){(await import('./live-control.js')).openLiveControl({notice})},
  async scoreapi(){(await import('./api-ui.js')).openApi({notice})},
  navmore(){const items=[['teams','users','Teams & players'],...(canAccessPage('tournaments')?[['tournaments','trophy','Tournaments']]:[])];
   const dark=document.documentElement.dataset.theme!=='light';
-  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}${canSeeApi()?`<button type="button" class="pick" data-act="scoreapi" data-close>${icon('link')}<span><b>Score API</b><small>Live scores for other websites and apps</small></span>${icon('next','chev')}</button>`:''}<button type="button" class="pick" data-act="toviewer" data-close>${icon('eye')}<span><b>Public viewer</b></span>${icon('next','chev')}</button><button type="button" class="pick" data-act="themetoggle" data-close>${icon(dark?'sun':'moon')}<span><b>${dark?'Light theme':'Dark theme'}</b></span></button></div>`,{cls:'sm'})},
+  const s=openSheet('More',`<div class="picklist">${items.map(([h,i,l])=>`<a class="pick" href="#/${h}" data-close>${icon(i)}<span><b>${l}</b></span>${icon('next','chev')}</a>`).join('')}${canSeeApi()?`<button type="button" class="pick" data-act="livectl" data-close>${icon('eye')}<span><b>Live score for viewers</b><small>Automatic, slow or paused</small></span>${icon('next','chev')}</button><button type="button" class="pick" data-act="scoreapi" data-close>${icon('link')}<span><b>Score API</b><small>Live scores for other websites and apps</small></span>${icon('next','chev')}</button>`:''}<button type="button" class="pick" data-act="toviewer" data-close>${icon('eye')}<span><b>Public viewer</b></span>${icon('next','chev')}</button><button type="button" class="pick" data-act="themetoggle" data-close>${icon(dark?'sun':'moon')}<span><b>${dark?'Light theme':'Dark theme'}</b></span></button></div>`,{cls:'sm'})},
  /* tabs & filters */
  mtab:el=>{S.ui.matchTab=el.dataset.v;swapTab(el)},settab:el=>{S.ui.setTab=el.dataset.v;render()},metab:el=>{S.ui.meTab=el.dataset.v;render()},ttab:el=>{S.ui.teamTab=el.dataset.v;swapTab(el)},tourtab:el=>{const [id,tb]=String(el.dataset.v).split('|');S.ui.tourTab={...(S.ui.tourTab||{}),[id]:tb};render()},tmtab:el=>{S.ui.teamsTab=el.dataset.v;render()},ptab:el=>{S.ui.playerTab=el.dataset.v;swapTab(el)},pfilt:el=>{S.ui.playerTeam=el.dataset.v;render()},psort:el=>{S.ui.playerSort=el.dataset.v;render()},prole:el=>{S.ui.playerRole=el.dataset.v;render()},pview:el=>{S.ui.playerView=el.dataset.v;try{localStorage.setItem('phccl-pview',el.dataset.v)}catch{}render()},pclear:()=>{S.ui.playerQ='';S.ui.playerTeam='all';S.ui.playerRole='all';render()},stab:el=>{S.ui.statsTab=el.dataset.v;swapTab(el)},
  mfilter:el=>{S.ui.matchFilter=el.dataset.v;render()},cinn:el=>{S.ui.cInn=+el.dataset.v;swapTab(el)},cfilter:el=>{S.ui.cFilter=el.dataset.v;swapTab(el)},
@@ -1525,7 +1536,7 @@ const A={
   if(!isScorerRole())return deny('go live');
   const c=current();if(!c)return notice('Start a match first');
   if(bcId===c.m.id){const pubId=c.m.parentId||c.m.id;if(!(await confirmSheet('Stop the live broadcast?','This match will be removed from the public live page.',{ok:'Stop broadcast',danger:true})))return;
-   clearTimeout(bcTimer);try{await unpublish(pubId)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(pubId).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
+   clearTimeout(bcTimer);pushAgain=false;try{await unpublish(pubId)}catch(err){return notice('Could not remove it: '+classify(err).text,'bad')}releaseScoring(pubId).catch(()=>{});setBc('');setSync('off');return notice('Broadcast stopped')}
   const blk=scoringBlock(c.m,myEmail(),myRoles());if(blk)return notice(blk,'bad');
   if(auto!==true&&!(await confirmSheet('Go live?','Team names, player names and the score of this match become visible to everyone, updating after every ball.',{ok:'Go live'})))return;
   const reg=await registerForMatch(c.m);if(!reg)return;               // the match must have ONE assigned scorer

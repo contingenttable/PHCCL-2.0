@@ -57,3 +57,11 @@ const r = await fetch('https://<your site>/api/v1/matches?status=live');
 const { data } = await r.json();
 for (const m of data) console.log(m.teams.join(' v '), m.innings.map(i => `${i.runs}/${i.wickets}`).join(', '));
 ```
+
+## The spectator pages' own feed
+
+The public pages do not use version 1. They ask `/api/live`, one small answer that is the same for everybody: which matches changed, the full score of matches changed in the last 15 minutes, and the Admin's live setting. The CDN keeps it for 2 seconds. Its shape can change at any time, so other websites should use version 1.
+
+How often a page asks is in `web/live-pace.js`: every 5 seconds with up to 30 people online, 10 seconds up to 100, 20 seconds up to 300, then 30. An Admin can choose **Automatic**, **Slow** or **Paused** under Home, **Live score for viewers**. Scoring, publishing, OBS graphics and version 1 are not affected by a pause. Signed-in scorers and Admins keep getting every ball, so a ground screen should be signed in with a scoring account.
+
+`node web/scripts/load.mjs --viewers=100` shows the delay and the number of requests for an audience, without touching the live site.
