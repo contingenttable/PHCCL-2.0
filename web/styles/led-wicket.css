@@ -1,0 +1,106 @@
+/* LED board: a wicket is shown the way it fell. Drawings: led-art.js. --hit is the instant it is out; everything else hangs on that.
+   Lengths inside the drawing are its own units (a stump is 270 tall). At rest each part is where it ends up. */
+@layer base{
+.lm-art,.lm-burst{position:absolute;overflow:visible;max-width:none;max-height:none}
+.lm-art{right:4vw;bottom:11%;width:calc(38*var(--u));height:calc(38*var(--u))}
+.lm-art *,.lm-xart *{transform-box:fill-box;transform-origin:50% 50%}
+.lm-art g[transform],.lm-xart g[transform],.lm-art .a-sp,.lm-burst .a-sp{transform-box:view-box;transform-origin:0 0}
+.lm-art path{fill:none}.lm-art .a-gr{stroke:#F3E9D2;stroke-width:4.5}.lm-art .a-cr{fill:#F3E9D2}
+.lm-art .a-st rect{fill:#F3E9D2}.lm-art .a-st .a-sh{fill:#CDBB94}.lm-art .a-bail rect{fill:var(--sb-acc)}
+.lm-art .a-lit,.lm-art .a-st .a-lit{fill:#FFFDF4;opacity:0}
+.lm-art .a-sp,.lm-burst .a-sp{fill:var(--sb-lite);opacity:0;animation:lmchip .75s calc(var(--hit,1s) + var(--age)) cubic-bezier(.1,.7,.3,1)}
+@keyframes lmchip{0%{opacity:1;transform:rotate(var(--r)) translateX(14px)}65%{opacity:1}100%{opacity:1;transform:rotate(var(--r)) translateX(var(--d)) scaleX(.02)}}
+.lm-burst .a-ring{fill:none;stroke:var(--sb-lite);stroke-width:5;opacity:0;animation:lmring .7s calc(var(--hit,1s) + var(--age)) cubic-bezier(.1,.7,.3,1)}
+@keyframes lmring{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(3.2)}}
+
+/* stumps with lights in them, as on television: they flash as the bails leave, then go out */
+.lm-art .a-lit{animation:lmlit 1.5s calc(var(--hit) + var(--age)) linear}
+@keyframes lmlit{0%,12%,24%,36%,48%{opacity:1}6%,18%,30%,42%{opacity:.1}70%{opacity:.75}100%{opacity:0}}
+.lm-art .a-st{transform-origin:50% 100%;transform:rotate(var(--a,0deg));animation:lmlean .65s calc(var(--hit) + var(--age)) cubic-bezier(.15,.9,.3,1.25) backwards}
+@keyframes lmlean{from{transform:none}}
+.lm-art .a-b1{transform:translate(var(--x1,-96px),268px) rotate(-8deg);animation:lmb1 1.35s calc(var(--hit) + var(--age)) linear backwards}
+.lm-art .a-b2{transform:translate(var(--x2,104px),268px) rotate(5deg);animation:lmb2 1.5s calc(var(--hit) + var(--age)) linear backwards}
+@keyframes lmb1{0%{transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}34%{transform:translate(calc(var(--x1,-96px)*.42),-150px) rotate(-330deg);animation-timing-function:cubic-bezier(.5,0,.9,.6)}76%{transform:translate(calc(var(--x1,-96px)*.86),268px) rotate(-700deg);animation-timing-function:ease-out}88%{transform:translate(calc(var(--x1,-96px)*.95),236px) rotate(-714deg);animation-timing-function:ease-in}100%{transform:translate(var(--x1,-96px),268px) rotate(-728deg)}}
+@keyframes lmb2{0%{transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}38%{transform:translate(calc(var(--x2,104px)*.42),-186px) rotate(410deg);animation-timing-function:cubic-bezier(.5,0,.9,.6)}78%{transform:translate(calc(var(--x2,104px)*.86),268px) rotate(1050deg);animation-timing-function:ease-out}89%{transform:translate(calc(var(--x2,104px)*.95),240px) rotate(1068deg);animation-timing-function:ease-in}100%{transform:translate(var(--x2,104px),268px) rotate(1085deg)}}
+
+/* the words arrive with the hit */
+.wkt .lm-in{padding-right:calc(9vw + 20*var(--u));padding-bottom:calc(9*var(--u));animation:lmshake .45s calc(var(--hit) + var(--age)) linear}
+@keyframes lmshake{0%,100%{transform:none}15%{transform:translate(calc(1.1*var(--u)),calc(-.4*var(--u)))}35%{transform:translate(calc(-.8*var(--u)),calc(.3*var(--u)))}60%{transform:translate(calc(.4*var(--u)),0)}80%{transform:translate(calc(-.2*var(--u)),0)}}
+.wkt .lm-word{font-size:min(20*var(--u),54*var(--u)/(var(--c)*.7))}.wkt .lm-word.two{font-size:min(14.5*var(--u),54*var(--u)/(var(--c)*.7))}
+.wkt .lm-word i{animation:lmthrow .7s calc(var(--hit) + .04s + (10 - var(--i))*.028s + var(--age)) var(--ease) backwards}
+@keyframes lmthrow{from{opacity:0;transform:translateX(45vw) skewX(-18deg)}}
+.wkt .lm-in:has(.two){padding-bottom:calc(13*var(--u))}
+.wkt .lm-cap{--cd:calc(var(--hit) + .8s);max-width:calc(60*var(--u))}
+.wkt .lm-who{max-width:calc(35*var(--u))}
+.wkt .lm-tot{margin-left:0;text-align:left}
+
+/* BOWLED: it pitches, time slows on the way to the top of off, and the middle stump goes cartwheeling */
+.k-bowled .a-bx{opacity:0;animation:lmbowlx .85s calc(var(--hit) - .85s + var(--age)) linear,lmbowlo .5s calc(var(--hit) + var(--age)) ease-out}
+.k-bowled .a-by{animation:lmbowly .85s calc(var(--hit) - .85s + var(--age)) linear backwards}
+.lm-art .a-bs{animation:lmspin .85s calc(var(--hit) - .85s + var(--age)) linear}
+@keyframes lmspin{0%{transform:rotate(-900deg)}40%{transform:rotate(-110deg)}100%{transform:none}}
+@keyframes lmbowlx{0%{opacity:1;transform:translateX(-800px)}40%{opacity:1;transform:translateX(-96px)}100%{opacity:1;transform:none}}
+@keyframes lmbowly{0%{transform:translateY(-120px);animation-timing-function:cubic-bezier(.5,0,1,.7)}24%{transform:translateY(128px);animation-timing-function:cubic-bezier(0,.4,.5,1)}40%{transform:translateY(24px)}100%{transform:none}}
+@keyframes lmbowlo{from{opacity:1;transform:none}to{opacity:1;transform:translate(420px,-150px)}}
+.k-bowled .a-s1{--a:-10deg}.k-bowled .a-s3{--a:13deg}
+.k-bowled .a-s2{opacity:0;transform-origin:50% 50%;animation:lmcart 1.2s calc(var(--hit) + var(--age)) linear backwards}
+@keyframes lmcart{0%{opacity:1;transform:none;animation-timing-function:cubic-bezier(.1,.6,.5,1)}45%{opacity:1;transform:translate(70px,-230px) rotate(200deg);animation-timing-function:cubic-bezier(.5,0,.9,.5)}100%{opacity:1;transform:translate(150px,560px) rotate(470deg)}}
+
+/* RUN OUT: the bat slides for the line and the throw gets there first */
+.lm-art .a-hd{stroke:var(--sb-deep);stroke-width:15;stroke-linecap:round}.lm-art .a-bl{fill:var(--sb-acc)}.lm-art .a-rd{stroke:var(--sb-deep);stroke-width:5}
+.k-run_out .a-bat{animation:lmdive 1.25s calc(var(--hit) - .8s + var(--age)) linear backwards}
+@keyframes lmdive{0%{transform:translateX(-760px);animation-timing-function:cubic-bezier(.3,.3,.6,.9)}40%{transform:translateX(-90px)}64%{transform:translateX(-44px);animation-timing-function:ease-out}100%{transform:none}}
+.lm-art .a-gap{stroke:var(--sb-lite);stroke-width:6;stroke-linecap:round;animation:lmfade .4s calc(var(--hit) + .75s + var(--age)) backwards}
+@keyframes lmfade{from{opacity:0}}
+.k-run_out .a-bx{opacity:0;animation:lmdirect .8s calc(var(--hit) - .8s + var(--age)) linear,lmbowlo .5s calc(var(--hit) + var(--age)) ease-out}
+@keyframes lmdirect{0%{opacity:1;transform:translate(-840px,-190px)}42%{opacity:1;transform:translate(-120px,-27px)}100%{opacity:1;transform:none}}
+.k-run_out .a-s1{--a:7deg}.k-run_out .a-s2{--a:12deg}.k-run_out .a-s3{--a:17deg}.k-run_out{--x1:-60px;--x2:70px}
+
+/* STUMPED: out of the ground, and the gloves whip the bails off */
+.lm-art .a-bt{fill:#F3E9D2}.lm-art .a-so{fill:var(--sb-deep)}.lm-art .a-la{stroke:var(--sb-deep);stroke-width:5;stroke-linecap:round}
+.lm-art .a-fi{stroke:var(--sb-acc);stroke-width:21;stroke-linecap:round}.lm-art .a-fo{stroke:#7A1022;stroke-width:31;stroke-linecap:round}.lm-art .a-pa{fill:var(--sb-acc)}
+.lm-art .a-cu{stroke:#F3E9D2;stroke-width:76}.lm-art .a-ar{stroke:#0B1120;stroke-width:64}
+.k-stumped .a-foot{animation:lmfoot 1.5s calc(var(--hit) - .75s + var(--age)) var(--ease) backwards}
+@keyframes lmfoot{0%{transform:translate(-420px,60px)}45%{transform:translate(-16px,0) rotate(6deg)}}
+.k-stumped .a-kg{animation:lmglove 1.05s calc(var(--hit) - .55s + var(--age)) linear backwards}
+@keyframes lmglove{0%{transform:translate(560px,-130px) rotate(16deg);animation-timing-function:cubic-bezier(.3,.2,.6,1)}34%{transform:translate(70px,-46px) rotate(9deg);animation-timing-function:cubic-bezier(.6,0,1,.6)}52%{transform:translate(-26px,4px) rotate(-3deg);animation-timing-function:ease-out}66%{transform:translate(-92px,14px) rotate(-7deg);animation-timing-function:ease-in-out}100%{transform:none}}
+.k-stumped .a-bx,.k-stumped .a-by,.k-stumped .a-bs{animation:none}
+.k-stumped{--x1:-150px;--x2:-40px}.k-stumped .a-s1{--a:-3deg}
+
+/* HIT WICKET: the batter's own bat comes round into the stumps */
+.k-hit_wicket .a-swing{transform-box:view-box;transform-origin:0 110px;animation:lmswing 1.1s calc(var(--hit) - .6s + var(--age)) linear backwards}
+@keyframes lmswing{0%{transform:translate(-300px,-40px) rotate(-190deg);animation-timing-function:cubic-bezier(.4,0,.8,.6)}38%{transform:translate(-20px,0) rotate(-40deg)}55%{transform:rotate(-4deg);animation-timing-function:ease-out}70%{transform:rotate(7deg)}}
+.k-hit_wicket .a-s1{--a:11deg}.k-hit_wicket .a-s2{--a:5deg}.k-hit_wicket{--x1:-40px}
+
+/* LBW: into the pad, then the pad turns to glass and the track runs on to middle stump */
+.lm-art .a-pd{fill:#F3E9D2}.lm-art .a-rb{stroke:#CDBB94;stroke-width:7}.lm-art .a-kr{stroke:var(--sb-deep);stroke-width:13;stroke-linecap:round}
+.k-lbw .a-st rect{fill:var(--sb-acc)}.k-lbw .a-st .a-sh{fill:var(--sb-deep)}.k-lbw .a-st .a-lit{fill:#FFFDF4}.k-lbw .a-st,.k-lbw .a-bail{transform:none;animation:none}
+.k-lbw .a-lit{animation-delay:calc(var(--hit) + 1.45s + var(--age))}
+.k-lbw .a-pad{opacity:.3;animation:lmpad .5s calc(var(--hit) + var(--age)) ease-out,lmsolid calc(var(--hit) + .85s) var(--age) linear backwards}
+@keyframes lmpad{0%{transform:none}18%{transform:translate(8px,-6px) rotate(2.5deg)}50%{transform:translate(-4px,2px) rotate(-1deg)}100%{transform:none}}
+@keyframes lmsolid{0%,72%{opacity:1}}
+.lm-art .a-trail{fill:var(--sb-lite);opacity:.8;animation:lmtrail .8s calc(var(--hit) + .65s + var(--age)) cubic-bezier(.3,0,.3,1) backwards}
+@keyframes lmtrail{from{clip-path:inset(100% 0 0 0)}}
+.k-lbw .a-bx{animation:lmlens .6s calc(var(--hit) - .6s + var(--age)) cubic-bezier(.2,.6,.5,1) backwards,lmhold .85s calc(var(--hit) + var(--age)) linear}
+@keyframes lmlens{from{transform:translate(-330px,520px) scale(9)}to{transform:translate(-8px,66px) scale(1.15)}}
+@keyframes lmhold{0%,45%{transform:translate(-8px,66px) scale(1.15)}100%{transform:none}}
+.k-lbw .a-bx{animation-fill-mode:backwards,none}
+
+/* CAUGHT: up out of the picture, down into waiting hands */
+.k-caught .a-hn{transform-box:view-box;transform-origin:200px 350px;transform:rotate(5deg);animation:lmclose .22s calc(var(--hit) - .06s + var(--age)) ease-in backwards}
+@keyframes lmclose{from{transform:rotate(-9deg)}}
+.k-caught .a-th{transform-box:view-box;transform-origin:118px 312px;animation:lmthumb .2s calc(var(--hit) + var(--age)) ease-in backwards}
+@keyframes lmthumb{from{transform:rotate(-78deg)}}
+.k-caught .a-bx{animation:lmflyx 1.5s calc(var(--hit) - 1.5s + var(--age)) linear backwards}.k-caught .a-by{animation:lmflyy 1.5s calc(var(--hit) - 1.5s + var(--age)) linear backwards}
+@keyframes lmflyx{from{transform:translateX(-820px)}}
+@keyframes lmflyy{0%{transform:translateY(180px);animation-timing-function:cubic-bezier(.2,.5,.5,1)}50%{transform:translateY(-420px);animation-timing-function:cubic-bezier(.5,0,.8,.5)}100%{transform:none}}
+.k-caught.led-moment .lm-art{animation:lmtake 1.1s calc(var(--hit) + var(--age)) linear}
+.k-caught .a-bs{animation:lmspin 1.5s calc(var(--hit) - 1.5s + var(--age)) linear}
+@keyframes lmtake{0%{transform:none;animation-timing-function:ease-out}18%{transform:translateY(calc(3.4*var(--u)));animation-timing-function:ease-in-out}55%{transform:translateY(calc(-3*var(--u)));animation-timing-function:ease-in-out}100%{transform:none}}
+
+@media (max-aspect-ratio:1/1){
+ .lm-art{right:auto;left:14vw;bottom:46%;width:72vw;height:72vw}
+ .wkt .lm-in{justify-content:flex-end;padding:24px}.wkt .lm-cap{max-width:none}
+ .wkt .lm-word{font-size:min(17vh,88vw/(var(--c)*.74))}.wkt .lm-word.two{font-size:min(11vh,88vw/(var(--c)*.74))}.wkt .lm-who{max-width:none}
+}
+}
