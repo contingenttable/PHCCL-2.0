@@ -139,3 +139,24 @@ test('a fixture that has not started opens a pre-match page: not started, squads
  const V=await import('../views.js');S.ui.matchFilter='all';assert.match(V.matches(),/#\/v\/fixture\/fx9/);
  const {readFileSync}=await import('node:fs');assert.match(readFileSync(new URL('../views2.js',import.meta.url),'utf8'),/#\/v\/fixture\/\$\{esc\(f\.id\)\}/,'admin tournament rows link to the preview');
 });
+test('playing roles and captaincy reach every public page that lists a player',()=>{
+ const db=mkDb(),[a,b,c]=db.players;Object.assign(a,{role:'All-rounder',designation:'Captain'});Object.assign(b,{role:'Wicket-keeper',designation:'Wicket-keeper'});c.role='Bowler';
+ db.fixtures=[{id:'f1',tournamentId:'u1',home:'t1',away:'t2',status:'scheduled',startsAt:'2099-01-09 09:00',venue:'',matchId:null}];
+ load(db);S.db=db;
+ S.pub.teamTab='squad';const team=VW.team('Alpha');S.pub.teamTab='overview';
+ assert.match(team,/All-rounder<\/span><span class="chip chip-xs gold">Captain/);
+ assert.equal((team.match(/<\/svg>Wicket-keeper</g)||[]).length,1);assert.ok(!/gold">Wicket-keeper/.test(team),'the same word is not shown twice');
+ S.pub.bTab='players';S.pub.q='captain';const found=VW.teams();S.pub.q='';assert.ok(found.includes('Player 1')&&!found.includes('Player 3'),'players can be searched by role');
+ S.pub.fTab='squads';const fx=VW.fixture('f1');S.pub.fTab='info';assert.match(fx,/All-rounder/);assert.match(fx,/Captain/);assert.match(fx,/Bowler/);
+ assert.match(VW.player('Player 1'),/All-rounder/);assert.ok(!/chip role|chip-xs role/.test(VW.player('Player 4')),'no role set: nothing is guessed');
+});
+test('only the known role words are published, never other text or private fields of a player',()=>{
+ const db=mkDb();Object.assign(db.players[0],{role:'<b>call 98350</b>',designation:'a@b.in',email:'x@y.in',mobile:'9835000000',office:'Block 4',legalName:'Full Name'});
+ const s=buildScheduleSnapshot(db);assert.deepEqual(s.teams[0],{name:'Alpha',players:['Player 1','Player 2'],roles:['',''],tags:['','']});
+ const got=scheduleOf([{id:SCHEDULE_ID,score_snapshot:{type:'schedule',items:[],teams:[{name:'A',players:['P'],roles:['<img>'],tags:[{}]},{name:'Old',players:['Q']}]}}]);
+ assert.deepEqual(got.teams.map(t=>[t.roles,t.tags]),[[[''],['']],[[],[]]],'bad and older published rows are read safely');
+});
+test('a name in two squads takes the role of the team being shown, and none when the team is unknown',()=>{
+ const db=mkDb();db.players[0].role='Batter';Object.assign(db.players[2],{name:'Player 1',role:'Bowler'});load(db);
+ S.pub.teamTab='squad';assert.match(VW.team('Alpha'),/Batter/);assert.ok(!/Batter/.test(VW.team('Bravo')));S.pub.teamTab='overview';
+});

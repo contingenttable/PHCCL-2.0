@@ -11,7 +11,11 @@
    NOTE: this is a UI guard. Real enforcement needs shared server tables with RLS (see audit). */
 import {S} from './state.js';
 import {xiLocked} from './xi.js';
-import {cloudReady,loggedIn,myRoles,isAdmin} from './cloud.js';
+import {cloudReady,loggedIn,myRoles,isAdmin,isScorerRole,myEmail} from './cloud.js';
+import {scoringBlock} from './assign.js';
+import {clampPerms} from './qm-config.js';
+import {isFinal} from './engine.js';
+import {editBlock} from './ball-edit.js';
 
 const owns=(ids,t)=>!!t&&(ids||[]).some(i=>i===t.id||i===t.cloudId);
 
@@ -48,3 +52,13 @@ export const canForceRelease=()=>open()||mayForceRelease(ctx().roles);
 export const canBroadcast=()=>open()||ctx().roles.some(r=>['super_admin','admin','team_admin','scorer'].includes(r));
 /* The score API is public and read-only; this only decides who is shown the page about it. It needs the cloud, so a PIN-only device has none. */
 export const canSeeApi=()=>cloudReady()&&loggedIn()&&isAdmin();
+
+/* Correcting an earlier ball: '' or the reason why not. The match setting "Edit past balls" (never above the league's ceiling) decides for the scorer; Admins may always. */
+export function fixBlock(m,ix,eventId){
+ if(!open()&&!(loggedIn()&&isScorerRole()))return 'Only the scorer of this match can correct a ball';
+ const blk=open()?'':scoringBlock(m,myEmail(),ctx().roles);if(blk)return blk;
+ if(m.parentId&&isFinal(m))return 'The Super Over is finished';
+ return editBlock(m,ix,eventId,{perm:clampPerms(m.permissions||{},S.settings?.perm_ceiling||null).editPastBalls,admin:open()||isAdmin()});
+}
+/* The person who is scoring this match, when that is somebody else */
+export const otherScorer=m=>!open()&&m.scorerEmail&&String(m.scorerEmail).toLowerCase()!==String(myEmail()||'').toLowerCase()?String(m.scorerEmail).split('@')[0]:'';

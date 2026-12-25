@@ -10,10 +10,11 @@ const HOW={bowled:'Bowled',caught:'Caught',lbw:'LBW',stumped:'Stumped',run_out:'
 const CREDIT=['bowled','caught','lbw','stumped','hit_wicket'];
 
 /* What just happened, or null. was/now are two marks() of the same match. Wicket beats milestone beats boundary beats maiden. */
-export const marks=(s,cur,done)=>({n:s.innings.length,balls:cur?.balls||0,runs:cur?.runs||0,w:cur?.wickets||0,done,out:(cur?.batters||[]).filter(b=>b.out).map(b=>b.name),bat:Object.fromEntries((cur?.batters||[]).map(b=>[b.name,b.runs]))});
+export const marks=(s,cur,done)=>({n:s.innings.length,nb:cur?.nb||0,balls:cur?.balls||0,runs:cur?.runs||0,w:cur?.wickets||0,done,out:(cur?.batters||[]).filter(b=>b.out).map(b=>b.name),bat:Object.fromEntries((cur?.batters||[]).map(b=>[b.name,b.runs]))});
 export function momentOf(was,now,s,cur){
  if(now.done&&!was.done)return{kind:'win',word:s.winner?'':'Full time',name:s.winner||'',note:s.result||'',facts:[]};
  if(now.done||!cur||now.n!==was.n||!(now.runs>was.runs||now.w>was.w||now.balls>was.balls)||now.balls-was.balls>1)return null;
+ if(now.nb&&was.nb&&now.nb!==was.nb+1)return null;                          // not one new delivery: an earlier ball was corrected, or several arrived at once
  const ev=cur.thisOver?.length?cur.thisOver:cur.recent||[],face=ev.length?ballFace(ev.at(-1)).c:'',log=cur.commentary||[],last=log.at(-1)?.ev||{};
  const bowler=n=>cur.bowlers?.find(b=>b.name===n),added=now.runs-was.runs;
  const batter=n=>cur.batters.find(b=>b.name===n),score=b=>b?[[String(b.runs),`(${b.balls})`]]:[],total=[cur.batting,`${cur.runs}/${cur.wickets}`];

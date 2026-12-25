@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
 import {demoDb} from '../demo.js';
+import {applyOps} from '../qm-events.js';
 import {startSim,session,USER} from './sim-cloud.mjs';
 const ONLY=(process.argv.find(a=>a.startsWith('--only='))||'').slice(7);
 const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,args:process.env.NOSANDBOX?['--no-sandbox','--disable-gpu']:[]});
@@ -165,6 +166,33 @@ const TESTS={
    if(may){await t.page.locator('#view a[href="#/broadcast"]').scrollIntoViewIfNeeded();if(api)await shot(t.page,'home');await tap('#view a[href="#/broadcast"]');await t.studio('broadcast');await t.page.locator('#bsRoot').waitFor()}
    if(api){await t.page.setViewportSize({width:1280,height:800});await t.page.goto(sim.url+'#/home');await t.page.waitForTimeout(500);await shot(t.page,'desk')}
    assert.deepEqual(t.errs,[]);await t.ctx.close();sim.close()}));
+ },
+ /* ---- correcting an earlier ball ---- */
+ async 'correct: an earlier ball, a missed ball and a change of bowler in mid-over reach the server in the right order'(){
+  const sim=await startSim(),db=league(),id=liveOf(db).id;sim.db.assign.set(id,{session:null,at:0});const a=await phone(sim,db),P=a.page;
+  const evs=()=>P.evaluate(id=>JSON.parse(localStorage.getItem('phccl2-data')).matches.find(m=>m.id===id).innings.map(i=>i.events),id),k=async v=>{await P.locator(`#sheetRoot .sheet-wrap:last-child [data-k="${v}"]`).tap();await P.waitForTimeout(300)};
+  const sent=what=>until(async()=>{const s=applyOps([...(sim.db.log.get(id)||[])].map(([seq,op])=>({...op,seq}))).innings,e=await evs();return same(s.map(x=>x.map(z=>z.id)),e.map(x=>x.map(z=>z.id)))&&s.flat().every((z,i)=>z.bat===e.flat()[i].bat&&z.strikerId===e.flat()[i].strikerId&&z.bowlerId===e.flat()[i].bowlerId)},what);
+  const row=async i=>{const r=P.locator('.cm-fix').nth(i);await r.evaluate(e=>{e.scrollIntoView();scrollBy(0,-190)});await r.tap({timeout:5000})};      // not under the fixed bars
+  await sent('start');const n=(await evs())[1].length;
+  await row(1);await P.waitForTimeout(300);await k('outcome');await k('5');await P.locator('[data-save]').tap();await sent('corrected ball');
+  await P.waitForTimeout(400);await row(2);await P.waitForTimeout(300);await k('before');await k('0');await shot(P,'fix');await P.locator('[data-save]').tap();await sent('missed ball in its place');assert.ok((await evs())[1].length>n);
+  await P.waitForTimeout(400);if(await P.locator('#sheetRoot .pp-pick:not([disabled])').count()){await P.locator('#sheetRoot .pp-pick:not([disabled])').first().tap();await P.waitForTimeout(400)}
+  const was=(await evs())[1].findLast(e=>e.type==='ball').bowlerId;await P.locator('[data-act=pick][data-role=bowler]').tap();await P.waitForTimeout(400);if(await P.locator('[data-k=new]').count())await k('new');
+  await P.locator('#sheetRoot .pp-pick:not([disabled])').first().tap();await P.waitForTimeout(400);await a.run(0);const now=(await evs())[1].findLast(e=>e.type==='ball').bowlerId;assert.notEqual(now,was);await sent('new bowler');
+  assert.deepEqual(a.errs,[]);await a.ctx.close();sim.close();
+ },
+ async 'correct: a finished match, by an Admin only; the public card follows, a match that is not public stays private'(){
+  for(const [role,pub] of[['super_admin',true],['admin',false],['scorer',true]]){
+   const sim=await startSim({roles:[role]}),t=await tab(sim,{role,roles:[role]}),id=doneOf(t.db).id,P=t.page;for(const m of t.db.matches)sim.db.assign.set(m.id,{session:null,at:0});
+   if(pub)sim.db.scores.set(id,{id,published:true,score_snapshot:{status:'completed',innings:[]},updated_at:'2026-01-01'});
+   await P.goto(sim.url+'#/match/'+id);await P.getByRole('tab',{name:'Commentary'}).click();await P.waitForTimeout(400);
+   if(role==='scorer'){assert.equal(await P.locator('.cm-fix').count(),0,'a scorer cannot change a finished match');await t.ctx.close();sim.close();continue}
+   await P.locator('.cm-fix').last().click();await P.waitForTimeout(300);await P.locator('[data-k=outcome]').click();await P.waitForTimeout(300);await P.locator('.fx-keys [data-k="5"]').click();await P.waitForTimeout(300);await shot(P,'final-'+role);await P.locator('[data-save]').click();
+   const score=await P.evaluate(id=>JSON.parse(localStorage.getItem('phccl2-data')).matches.find(m=>m.id===id).editedAt,id);assert.ok(score);
+   if(pub){await until(()=>sim.db.scores.get(id).score_snapshot.innings.length>0,'public card corrected');await until(()=>P.evaluate(id=>!JSON.parse(localStorage.getItem('phccl2-data')).matches.find(m=>m.id===id).pubStale,id),'marked as sent')}
+   else{await until(()=>P.evaluate(id=>!JSON.parse(localStorage.getItem('phccl2-data')).matches.find(m=>m.id===id).pubStale,id),'checked');assert.ok(!sim.db.scores.has(id),'still private')}
+   assert.deepEqual(t.errs,[]);await t.ctx.close();sim.close();
+  }
  },
  /* ---- staying signed in, on the same page, through a refresh ---- */
  async 'refresh: every role stays signed in, on the same page'(){

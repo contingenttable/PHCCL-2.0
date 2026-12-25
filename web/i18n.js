@@ -47,7 +47,8 @@ const SKIP=new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','CODE','PRE']);
 export function applyHindi(root){
  if(!root||getLang()!=='hi')return;
  const doc=root.ownerDocument||root;
- const w=doc.createTreeWalker(root,4/*SHOW_TEXT*/,{acceptNode:n=>n.parentElement&&!SKIP.has(n.parentElement.tagName)?1:2});
+ /* .av = initials in an avatar: S R is a person there, not "strike rate" */
+ const w=doc.createTreeWalker(root,4/*SHOW_TEXT*/,{acceptNode:n=>n.parentElement&&!SKIP.has(n.parentElement.tagName)&&!n.parentElement.classList?.contains('av')?1:2});
  const nodes=[];for(let n=w.nextNode();n;n=w.nextNode())nodes.push(n);
  for(const n of nodes){const t=tr(n.nodeValue);if(t!==n.nodeValue)n.nodeValue=t}
  const els=root.nodeType===1?[root,...root.querySelectorAll('[aria-label],[placeholder],[title]')]:[...root.querySelectorAll('[aria-label],[placeholder],[title]')];

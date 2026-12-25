@@ -84,3 +84,9 @@ test('LED styles: with animations off every moment is a finished still card, and
  assert.match(read('styles/led.css'),/\.led-scene\{[^}]*background:#0B1120/);
  assert.match(src('led-motion.js'),/timer=setTimeout\(\(\)=>m\.remove\(\),left\)/);
 });
+test('correcting an earlier ball changes the score without a celebration',()=>{
+ const g=game({runs:20,balls:9}),p=g.cur.batters[0];g.cur.nb=9;g.show();
+ g.cur.thisOver=[{...E,bat:4}];g.cur.runs+=4;p.runs+=4;p.fours=1;assert.equal(g.show().html,'');            // a dot became a four
+ g.cur.runs-=1;p.runs-=1;p.out='bowled';g.cur.wickets=1;assert.equal(g.show().html,'');                       // a single became a wicket
+ p.out=null;g.cur.wickets=0;g.show();g.cur.nb=10;assert.equal(g.play({bat:6}).kind,'six');
+});

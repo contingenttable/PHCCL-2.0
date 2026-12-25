@@ -15,7 +15,7 @@ import {S,load,persist,name,teamById,matchById,current,hooks,leagueEmpty,migrate
 import {LAST_PAGE} from './route-mode.js';
 import {$,esc,icon,oversStr,friendlyErr} from './util.js';
 import {fixHeadings} from './a11y.js';
-import {outcome,resultText,commentary,playerOfMatch} from './insights.js';
+import {outcome,resultText,playerOfMatch} from './insights.js';
 import {shareText} from './ui.js';
 import {matchLink} from './sharecard.js';
 import {ledPhoto} from './ledcard.js';
@@ -36,7 +36,7 @@ import {ledMotion} from './led-motion.js';
 import {momentsBetween,showMoments} from './moments.js';
 import * as BC from './broadcast.js';
 import * as TOUCH from './touch.js';
-import {startSO,needsSO,soWinner,standings} from './engine.js';
+import {startSO,needsSO,soWinner,standings,chaseResult} from './engine.js';
 import {xiSheet} from './xi-ui.js';
 import {setXi,clearXi,xiOf,xiLocked,sizeFor,copyXiToMatch,squadFor} from './xi.js';
 import {canSeeApi,canDeclareXi,canCreateTeam,canEditTeam,canEditPlayer,canWipeData,canSplitPlayer,canLinkPlayer,linkTeamOf,canReleasePlayer} from './perms.js';
@@ -55,13 +55,15 @@ import {listLeagueHistory,restoreLeagueHistory} from './cloud.js';
 const openWizard=lazy(()=>import('./qm-wizard.js'),'openWizard');
 import {makeActions} from './qm-actions.js';
 import {tossPage,mountToss,invitePage,mountInvite} from './qm-pages.js';
-import {normalizeRules,toEngineRules,wideEvent,noBallEvent,mayRetire} from './qm-config.js';
+import {normalizeRules,toEngineRules,wideEvent,wicketEvent,mayRetire} from './qm-config.js';
 import {tossFromServer,applyToss,tokenFromHash,inviteLinkUrl,localToss,sidesOf} from './qm-toss.js';
+import {applyPlan,prevOverBowlers} from './ball-edit.js';
+import {correctBall,chooseBall,changePlayer} from './ball-edit-ui.js';
 import {diffOps,ackOps,batches,toWire,reconcile,takeServer} from './qm-events.js';
 import {qrSvg} from './qm-ui.js';
 import {mountQr} from './qr-share.js';
 import {TIEBREAK_PRESETS,presetOf} from './engine.js';
-import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
+import {CUSTOM_FORMATS,buildCustomFormat,makeGroups,groupFixtures,buildKnockout,newFixture,roundRobin,resolveBracket,bracketSides,followCorrection,setKnockoutWinner,tourClashes,scheduleFixtures,applySchedule,matchMinutes,parseWhen,fmtWhen} from './tournament.js';
 const deny=(what)=>{notice(`Your role cannot ${what}`,'bad');return false};
 import {changeMyPassword,adminSetPassword,adminCreateUser,adminDeleteUser,revokeRole,myEmail,ALLOW_SELF_PASSWORD,mustChangePassword,loginUser} from './cloud.js';
 import {accountMenuHtml,openPasswordSheet,wireAccountUi} from './account-ui.js';
@@ -553,9 +555,9 @@ function addToRoster(teamId,pid){const t=teamById(teamId);if(t&&!t.roster.includ
 async function pickRole(role){
  const c=current();if(!c)return false;const{m,inn}=c,p=project(inn,m.rules),bp=bpOf(m),isBowl=role==='bowler';
  const other=role==='striker'?p.nonStriker:role==='nonStriker'?p.striker:null;
- const prevBowler=p.balls>0&&p.balls%bp===0?commentary(inn,m.rules).at(-1)?.e.bowlerId:null,max=m.rules.maxOversPerBowler;
+ const prevBowlers=prevOverBowlers(inn,m.rules),max=m.rules.maxOversPerBowler;
  const cands=squadFor(S.db,m,isBowl?inn.bowling:inn.batting).map(id=>{
-  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(id===prevBowler){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}else if(cantPlay(m,id,'bowl')){dis=true;note=cantPlay(m,id,'bowl')}
+  if(isBowl){const z=p.bowlers[id],used=z?z.balls:0;let dis=false,note='';if(prevBowlers.has(id)){dis=true;note='Bowled the previous over'}else if(max&&used>=max*bp){dis=true;note=`Already bowled ${max} overs`}else if(cantPlay(m,id,'bowl')){dis=true;note=cantPlay(m,id,'bowl')}
    return{id,today:!!used,sub:z?`${oversStr(used,bp)}-${z.runs}-${z.wickets}`:'Yet to bowl',disabled:dis,note}}
   const z=p.batters[id];let dis=false,note='';if(z?.out){dis=true;note='Already out'}else if(id===other){dis=true;note='At the crease'}else if(cantPlay(m,id,'bat')){dis=true;note=cantPlay(m,id,'bat')}else if(z?.retired){note='Retired hurt · may return'}
   return{id,sub:z?`${z.runs} (${z.balls})`:'Yet to bat',disabled:dis,note}});
@@ -600,6 +602,29 @@ async function addBall(d){
  if(d.wicket){const role=!q.striker?'striker':!q.nonStriker?'nonStriker':null;if(role)await pickRole(role)}
  if(overDone)await pickRole('bowler');
 }
+
+/* ---------- correcting an earlier ball (rules: ball-edit.js, sheets: ball-edit-ui.js) ---------- */
+const fixCtx={notice,pickRole,
+ newPlayer(n,teamId){const id=player(S.db,n,teamId);addToRoster(teamId,id);return id},
+ swap(){A.swap()},
+ async retire(id,kind){const c=current();if(!c)return;const{m,inn}=c;
+  try{retire(inn,{playerId:id,kind},m.rules)}catch(err){return notice(err.message,'bad')}
+  if(inningsState(m,inn).over){persist();return closeInnings()}
+  save();const q=project(inn,m.rules),role=!q.striker?'striker':!q.nonStriker?'nonStriker':null;if(role)await pickRole(role)},
+ async commit(m,plan,reason){
+  const was=isFinal(m),sides=bracketSides(S.db),f=S.db.fixtures.find(x=>x.matchId===m.id);
+  applyPlan(S.db,m,plan,{reason,by:loggedIn()?myEmail():''});
+  if(plan.reopen){m.soPending=false;if(f)f.status='live'}
+  else if(m.status==='completed'){if(!needsSO(m))m.soPending=false;if(m.so&&chaseResult(m,project(m.innings[0],m.rules),project(m.innings[1],m.rules))!=='tie'){m.soHistory=[...(m.soHistory||[]),m.so];delete m.so}m.result=resultText(m,name)}
+  const br=followCorrection(S.db,sides);
+  if(was&&bcId!==m.id)m.pubStale=true;                       // finished: nothing else would send the corrected card to the public page
+  save();
+  if(plan.ends){S.selected=m.id;closeInnings();return}
+  notice(br.started.length?`Correction saved. ${br.started.length} later knockout ${br.started.length===1?'match has':'matches have'} already started with the old result; check the fixtures`:plan.reopen?'Correction saved. The match is live again':'Correction saved · original kept','ok',br.started.length?9000:undefined);
+  if(route().page==='score'&&current()?.m===m&&!isFinal(m))await ensurePlayers();
+ }};
+/* Only a match that is already public is published again: a correction must not make a private match public. */
+async function republish(m){if(await fetchPublicOne(m.id))await publish(m,S.db,project);delete m.pubStale;persist({touch:false})}
 
 /* ---------- actions ---------- */
 
@@ -658,6 +683,7 @@ async function syncEvents(){
  if(evBusy)return queueEventSync();evBusy=true;let again=0;
  try{
   for(const m of [...S.db.matches]){
+   if(m.pubStale&&!m.deletePending)try{await republish(m)}catch(err){if(isNetErr(err))again=15000;else{delete m.pubStale;persist({touch:false});notice('The public page still shows the old score: '+classify(err).text,'bad')}}
    if(!m.scorerEmail||m.conflict||m.deletePending||isFinal(m)&&m.qmSynced)continue;
    try{for(let i=0;i<4;i++)if(await sendBalls(m)!=='again')break}
    catch(err){                                                       // one match the server refuses must not hold back the others
@@ -757,7 +783,9 @@ const A={
    S.selected=m.id;save();location.hash='#/score';render();setTimeout(()=>A.setup(),250)}
  },
  async setup(){await ensurePlayers()},
- pick(el){return pickRole(el.dataset.role)},
+ async pick(el){const c=current();if(!c)return;const role=el.dataset.role;if(c.inn.status==='live'&&await changePlayer(c.m,role,fixCtx))return;return pickRole(role)},
+ /* Correct an earlier ball: from a line of commentary, or from More (no ball given: choose one) */
+ fixball(el){const m=matchById(el.dataset.id)||current()?.m;if(!m)return;return el.dataset.ev?correctBall(m,+el.dataset.inn,el.dataset.ev,fixCtx):chooseBall(m,fixCtx)},
  /* The scorer's screen stays calm: no celebration on a four, six, wicket or win. Those play on the LED scoreboard (led-moments.js). */
  run(el){return addBall({bat:+el.dataset.v})},
  /* A plain wide is the commonest extra, so it is scored on the tap. Runs taken on it are added from the message, while it is still the last ball. */
@@ -779,9 +807,7 @@ const A={
   const q=project(c.inn,c.m.rules),roster=[...new Set([...squadFor(S.db,c.m,c.inn.bowling)])];
   const r=await wicketSheet({striker:q.striker,nonStriker:q.nonStriker,fielders:roster,freeHit:q.freeHit,bowler:q.bowler});if(!r)return;
   let fid=r.fielderId;if(r.newFielder){fid=player(S.db,r.newFielder,c.inn.bowling);addToRoster(c.inn.bowling,fid)}
-  const d={wicket:{kind:r.kind,playerId:r.playerId,fielderId:fid||null,assistId:r.assistId||null}};
-  {const rl=c.m.rules,n=r.kind==='run_out'?(r.runs||0):0;if(r.delivery==='wide')Object.assign(d,wideEvent(rl,n));else if(r.delivery==='noBall')Object.assign(d,noBallEvent(rl,n));else if(n)d.bat=n}
-  await addBall(d);
+  await addBall(wicketEvent(c.m.rules,r,fid));
  },
  swap(){const c=current();if(c&&c.inn.status==='live'&&!isFinal(c.m)){c.inn.events.push({id:uid(),type:'swap'});save()}},
  async endinn(){const c=current();if(!c)return;const last=c.m.innings.length>1;if(await confirmSheet(last?'End the match?':'End this innings?',last?'The result will be calculated from the current scores.':`${name(c.inn.batting)} will stop batting and ${name(c.inn.bowling)} will chase.`,{ok:last?'End match':'End innings'}))closeInnings()},
@@ -805,9 +831,10 @@ const A={
  async more(){
   const c=current();if(!c)return;const{m,inn}=c;if(isFinal(m)||inn.status!=='live')return notice('Scoring is locked for this match');
   const chasing=m.innings.length>1&&inn===m.innings[1];
-  const opts=[['retire_hurt','Batter retired hurt'],['retire_out','Batter retired out'],['timed_out','Batter timed out'],['penalty','Penalty runs'],['sub','Substitute player']];
+  const opts=[['fix','Correct an earlier ball'],['retire_hurt','Batter retired hurt'],['retire_out','Batter retired out'],['timed_out','Batter timed out'],['penalty','Penalty runs'],['sub','Substitute player']];
   if(chasing){opts.push(['revise',inn.revised?'Change revised target':'Revised target (rain / DLS)']);if(inn.revised)opts.push(['unrevise','Remove revised target'])}
   const v=await formSheet('More scoring options',[{name:'what',label:'What happened?',type:'select',options:opts}],{submit:'Next'});if(!v)return;
+  if(v.what==='fix')return chooseBall(m,fixCtx);
   const done=async()=>{if(inningsState(m,inn).over){persist();return closeInnings()}save();const q=project(inn,m.rules),role=!q.striker?'striker':!q.nonStriker?'nonStriker':null;if(role)await pickRole(role)};
   const teams=[[m.teamA,name(m.teamA)],[m.teamB,name(m.teamB)]];
   try{

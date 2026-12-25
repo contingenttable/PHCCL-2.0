@@ -152,3 +152,6 @@ export const friendlyErr=raw=>{
  if(/PGRST\d+|schema cache|could not find the (function|table)|relation \S+ does not exist/i.test(m))return 'A database update is needed — ask the administrator to apply the latest update first';
  return m.replace(/https?:\/\/\S+/gi,'').replace(HOSTISH,'').replace(VENDOR,'').replace(/\bPGRST\d+\b/g,'').replace(/\b(request|call)\s+to\s+(failed|error)/i,'$1 $2').replace(/\s{2,}/g,' ').replace(/\s+([.,])/g,'$1').trim();
 };
+
+/* The icon for a playing role, the same in the app and on the public pages. */
+export const roleIcon=r=>/keep/i.test(r)?'check':/all/i.test(r)?'zap':/bowl/i.test(r)?'ball':/bat/i.test(r)?'bat':'users';
