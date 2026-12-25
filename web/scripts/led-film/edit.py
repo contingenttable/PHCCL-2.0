@@ -7,7 +7,7 @@ FPS=25;W,H=960,540
 OPEN=[('c1',.6),('c2',.6),('c3',.6),('c4',.6),('c5',.6),('runup',1.1),('deliver',1.2),('swing',1.9),('soar',.6),('heroa',1.8),('herob',2.3),('faceoff',2.7)]
 FILM={ # (shot, from, to) in seconds
  'face':[(s,0,d) for s,d in OPEN],
- 'four':[('e4',0,2.1)],'six':[('e6',0,2.12),('efifty',.12,2.0)],
+ 'four':[('e4',0,2.08),('heroa',0,1.8)],'six':[('e6',0,2.08),('efifty',.08,2.0)],
  'bowled':[('ebowl',0,.8),('ebowled',0,2.0),('eroar',0,1.4)],
  'caught':[('e6',.72,1.44),('ecatch',0,2.08),('eroar',0,1.4)],
  'lbw':[('ebowl',.16,.8),('elbw',0,1.36),('eappeal',0,1.6)],
@@ -16,7 +16,7 @@ FILM={ # (shot, from, to) in seconds
  'hit_wicket':[('ebowl',.24,.8),('ehw',0,1.88),('eroar',0,1.4)],
  'other':[('eroar',0,1.4)],
  'hattrick':[('ebowled',0,.88),('ehw',.48,.96),('estump',.44,1.04),('eroar',0,1.4)],
- 'fifty':[('efifty',0,2.0)],'wide':[('ewide',0,1.68)],'nb':[('enb',0,1.6)],'fh':[('efh',0,1.36),('e6',0,1.84)]}
+ 'fifty':[('efifty',0,2.0),('heroa',0,1.8)],'wide':[('ewide',0,1.68)],'nb':[('enb',0,1.6)],'fh':[('efh',0,1.36),('e6',0,1.84)]}
 def frames(cut):
     for s,a,b in cut:
         for i in range(round(a*FPS),round(b*FPS)):yield s,i

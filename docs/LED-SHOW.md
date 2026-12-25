@@ -25,6 +25,10 @@ To set the ground's own board, open it on that machine and pick there once.
 
 A look is one block of variables and its layout in `web/styles/led-designs.css` plus its name in `web/led-looks.js`. The match, the 3D pictures and the sound are the same in all of them.
 
+## QR code
+
+The code in the corner of the board opens the match when scanned. It carries no button, but a click or tap on it opens the share options: phone share sheet, WhatsApp, copy link, download.
+
 ## Logos
 
 `web/led-logo.js` takes a plain background off a team's logo on the device, so it stands without a ring or a box, on the board and as a solid piece in 3D.

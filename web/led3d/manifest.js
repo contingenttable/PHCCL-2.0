@@ -6,9 +6,9 @@ export const HIT={strike:750,four:950,six:2900,bowled:1450,caught:1750,lbw:1150,
 /* moments that are filmed (led-film.js, scripts/led-film/). len: seconds of film, after which its last frame is held; up: which part a very wide wall keeps, 1 = the top; word: when the big word comes in, 0 = no word;
    hit: only where the film strikes at another time than the 3D scene */
 export const FILMS={
- face:{len:14.6,word:0},four:{len:2.1,word:2.7},six:{len:4.0,word:2.85},
+ face:{len:14.6,word:0},four:{len:3.88,word:2.7},six:{len:4.0,word:2.85},
  bowled:{len:4.2,word:3.2},caught:{len:4.2,word:3.5},lbw:{len:3.6,word:3.4},run_out:{len:4.0,word:3.2},stumped:{len:3.95,word:3.1},hit_wicket:{len:3.85,word:3.05},other:{len:1.4,word:1.45},
- hattrick:{len:3.35,word:2.3},fifty:{len:2.0,word:.95},hundred:{len:2.0,word:.95,file:'fifty'},wide:{len:1.7,word:.95},nb:{len:1.6,word:.95},fh:{len:3.2,word:.75,hit:2100}};
+ hattrick:{len:3.35,word:2.3},fifty:{len:3.8,word:.95},hundred:{len:3.8,word:.95,file:'fifty'},wide:{len:1.7,word:.95},nb:{len:1.6,word:.95},fh:{len:3.2,word:.75,hit:2100}};
 export const LITE_HIT={six:1550,four:1600,bowled:1350,run_out:1350,stumped:1250,hit_wicket:1150,lbw:1050,caught:1850,other:800};
 
 export const GROUPS={boundary:'Fours and sixes',wicket:'Wickets',milestone:'Milestones',extra:'Extras',match:'Match and ceremony'};
@@ -26,7 +26,7 @@ const rows={
  run_out:['Run out',6400,3300,6,'wicket',[['grass',0,.15,.5],['stumps','h',0,1],['boom','h',0,.5],['roar','h',.12,.7],['metal','h',1.8,.3]]],
  stumped:['Stumped',6400,3100,6,'wicket',[['whoosh','h',-.6,.3],['bails','h',0,1],['boom','h',0,.45],['roar','h',.15,.65],['metal','h',1.8,.3]]],
  hit_wicket:['Hit wicket',6400,3000,6,'wicket',[['whoosh','h',-.6,.45],['stumps','h',0,.95],['boom','h',0,.45],['ooh','h',.12,.7],['metal','h',1.8,.3]]],
- other:['Wicket',6400,2000,6,'wicket',[['bails','h',0,.7],['boom','h',0,.5],['cheer','h',.1,.6],['metal','h',.8,.3]]],
+ other:['Wicket',4600,2000,6,'wicket',[['bails','h',0,.7],['boom','h',0,.5],['cheer','h',.1,.6],['metal','h',.8,.3]]],
  hattrick:['Hat-trick',6000,2700,8,'wicket',[['stumps',0,.7,.75],['stumps',0,1.15,.85],['stumps',0,1.6,1],['boom',0,1.6,.8],['roar',0,1.7,.85],['metal',0,2.35,.45],['applause',0,2.7,.5]]],
  duck:['Golden duck',5000,1900,5,'wicket',[['boom',0,.45,.4],['metal',0,.5,.45],['ooh',0,.7,.55]]],
  fifty:['Fifty',6000,2300,6,'milestone',[['whoosh',0,.2,.35],['metal',0,1,.55],['boom',0,1,.5],['achieve',0,.9,.7],['applause',0,1.4,.7]]],

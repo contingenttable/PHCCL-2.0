@@ -141,7 +141,7 @@ function rest(){
  const wait=ambient?Math.max(400,ambient+TURN-Date.now()):1200;
  if(stage&&counted!==ctx.startsAt&&left>500&&left<wait+31000){idle=setTimeout(()=>{if(!layer||!ctx.startsAt)return;counted=ctx.startsAt;const n=Math.min(10,Math.round((ctx.startsAt-Date.now()-COVER)/1000));if(n>1)q.push([{key:`count:${ctx.startsAt}`,id:'countdown',count:n,word:'',name:`${ctx.teams[0].name} v ${ctx.teams[1].name}`,note:'Match starts now',facts:[]}],Date.now());ambient=Date.now();pump()},Math.max(0,left-10400));return}
  idle=setTimeout(()=>{if(!layer||cur||loading||!led().anim)return rest();const n=ambient=Date.now();
-  q.push([...(ctx.face?[{key:'face',id:'face',word:'',name:ctx.teams.map(x=>x.name).join(' v '),note:ctx.record||'',facts:[]}]:[]),...(s.toss?[tossEvent(s)]:[]),...(s.xi?xiEvents(s):[])].map(e=>({...e,key:`${e.key}:${n}`})),n);if(q.size)pump()},wait);
+  q.push([...(ctx.face?[{key:'face',id:'face',word:'',name:ctx.record||'',note:'',facts:[]}]:[]),...(s.toss?[tossEvent(s)]:[]),...(s.xi?xiEvents(s):[])].map(e=>({...e,key:`${e.key}:${n}`})),n);if(q.size)pump()},wait);
 }
 
 /* ---------- called after every redraw of the board (led-motion.js) ---------- */

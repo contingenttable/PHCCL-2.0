@@ -26,6 +26,7 @@
 /* 12.6 s: both, under the two players */
 .fm-duel{position:absolute;inset:auto 0 0;height:31vh;transition:transform .7s var(--ease)}
 .told>.fm-over .fm-duel{transform:translateY(calc(var(--bar)*-1))}.told.film.full .fm-duel{height:24vh}
+.film.full .ls-who strong{font-size:calc(2.9*var(--u));white-space:normal;text-wrap:balance}
 .fm-half{position:absolute;inset:0;display:flex;align-items:center;gap:calc(2.4*var(--u));background:var(--team);--cr:calc(12.5*var(--u));--fs:calc(4.6*var(--u));--w:calc(26*var(--u))}
 .fm-half.a{right:calc(50% - 2*var(--u));padding:0 calc(9*var(--u)) 0 calc(3*var(--u));clip-path:polygon(0 0,100% 0,calc(100% - 4*var(--u)) 100%,0 100%);animation:fminl .34s 12.28s cubic-bezier(.6,0,.9,.5) backwards}
 .fm-half.b{left:calc(50% - 2*var(--u));flex-direction:row-reverse;text-align:right;padding:0 calc(3*var(--u)) 0 calc(9*var(--u));clip-path:polygon(calc(4*var(--u)) 0,100% 0,100% 100%,0 100%);animation:fminr .34s 12.28s cubic-bezier(.6,0,.9,.5) backwards}
