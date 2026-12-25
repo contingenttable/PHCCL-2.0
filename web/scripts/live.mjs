@@ -87,6 +87,16 @@ const TESTS={
   await a.page.reload();await until(async()=>await look(a)==='pavilion','the design is kept');assert.equal(await look(b),'midnight','another screen keeps its own');
   assert.equal(sim.db.scores.size,(await startSim()).db.scores.size,'nothing is written to a match');assert.deepEqual([...a.errs,...b.errs],[]);await a.ctx.close();await b.ctx.close();
  },
+ async 'LED board: left open, it shows every new ball within seconds, and its animation'(){
+  const sim=await startSim(),db=league(),m=liveOf(db),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js'),inn=m.innings.at(-1);
+  const put=()=>sim.db.scores.set(m.id,{id:m.id,published:true,score_snapshot:JSON.parse(JSON.stringify(buildSnapshot(m,db,project))),updated_at:new Date().toISOString()});put();
+  for(const [who,signedIn,limit] of[['a spectator',null,6000],['the ground, signed in',{},3500]]){const {ctx,page,errs}=await tab(sim,signedIn);await page.addInitScript(()=>{globalThis.PHCCL_LED_DEBUG=1});
+  await page.goto(sim.url+'#/v/led/'+m.id);await page.waitForSelector('.led-root[data-state=live]');await page.waitForTimeout(1500);
+  for(const bat of[1,6,2]){const p=project(inn,m.rules);inn.events.push({id:who+bat,type:'ball',strikerId:p.striker,nonStrikerId:p.nonStriker,bowlerId:p.bowler||Object.keys(p.bowlers)[0],bat});const want=project(inn,m.rules).runs,t=Date.now();put();
+   await page.waitForFunction(n=>document.querySelector('.led-team.on .led-sc')?.innerHTML.replace(/<span class="led-d"><span[^>]*>.<\/span><span[^>]*>(.)<\/span><\/span>/g,'$1').startsWith(n+'<'),want,{timeout:limit});console.log(`   ${who}, ${bat}: on the board after ${((Date.now()-t)/1000).toFixed(1)} s`)}
+  assert.ok((await page.evaluate(()=>phcclLed.state().log.map(x=>x.id))).includes('six'));assert.deepEqual(errs,[]);await ctx.close()}
+  sim.close();
+ },
  async 'viewers: a ball arrives, an Admin pauses and resumes'(){
   const sim=await startSim(),db=league(),m=liveOf(db),{buildSnapshot}=await import('../snapshot.js'),{project}=await import('../engine.js');
   const put=runs=>{const s=JSON.parse(JSON.stringify(buildSnapshot(m,db,project)));s.innings.at(-1).runs=runs;sim.db.scores.set(m.id,{id:m.id,published:true,score_snapshot:s,updated_at:new Date().toISOString()})};put(101);

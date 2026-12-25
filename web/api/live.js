@@ -1,12 +1,12 @@
 /* GET /api/live  ->  {mode, rows:[{id,updated_at}], live:[{id,updated_at,score_snapshot}]}
    What every spectator page asks for while a match is on, in ONE request: which published matches changed, the full score of those that changed in the
    last minutes, and whether an Admin slowed or paused live updates. The answer is the same for everybody, so the CDN gives it to all of them and the
-   database is asked about once every two seconds however many people watch. Read-only: it uses the public key and takes nothing from the caller. */
+   database is asked about about once a second however many people watch. Read-only: it uses the public key and takes nothing from the caller. */
 import {upstream} from './_upstream.js';
 import {cleanMode} from '../live-pace.js';
 export const config={runtime:'edge'};
 export const CONTROL='00000000-0000-0000-0000-000000000002';               // the schedule row's id: phccl_broadcasts keeps the Admin's switch under it
-const RECENT_MS=15*60000,MAX_LIVE=4,MEMO_MS=1500,MODE_MS=8000;
+const RECENT_MS=15*60000,MAX_LIVE=4,MEMO_MS=900,MODE_MS=8000;
 const base='phccl_public_scores?published=eq.true';
 
 async function db(path){
@@ -38,6 +38,6 @@ function answer(){
 const reply=(status,body,cache)=>new Response(body,{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':cache}});
 export default async function handler(req){
  if(!['GET','HEAD'].includes(req.method))return reply(405,'{"message":"Method not allowed"}','no-store');
- try{const t=await answer();return reply(200,req.method==='HEAD'?null:t,'public, max-age=0, s-maxage=2, stale-while-revalidate=2')}
+ try{const t=await answer();return reply(200,req.method==='HEAD'?null:t,'public, max-age=0, s-maxage=1, stale-while-revalidate=1')}
  catch{return reply(503,'{"message":"Service unavailable"}','no-store')}
 }
